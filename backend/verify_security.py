@@ -9,6 +9,8 @@ import os
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
 from main import app
+import database
+database.M01_INDEX_STATUS = "ready"
 from services import generate_chat_response, generate_auto_title
 
 
@@ -41,6 +43,10 @@ def temporary_cookies(test_client, new_cookies):
         for cookie in old_cookies:
             test_client.cookies.jar.set_cookie(cookie)
 
+def _csrf_for(subject="anon", session_id="", origin="http://localhost:5173"):
+    import main
+    return main.create_csrf_token(subject=subject, session_id=session_id, origin=origin)
+
 client = TestClient(app)
 
 
@@ -58,13 +64,13 @@ class TestCYPHRSecurityAndRAG(unittest.IsolatedAsyncioTestCase):
 
         from main import get_current_user
         app.dependency_overrides[get_current_user] = lambda: {"email": "user@test.com"}
-        csrf_token = "mock-csrf-token"
+        csrf_token = _csrf_for()
 
         with temporary_cookies(client, {"csrf_token": csrf_token}):
             response = client.post(
                 "/chat",
                 json={"message": "Test message", "chat_id": "fake-123", "provider": "tokenforge", "model": "claude-opus-5"},
-                headers={"X-CSRF-Token": csrf_token}
+                headers={"X-CSRF-Token": csrf_token, "Origin": "http://localhost:5173"}
             )
 
         self.assertEqual(response.status_code, 200)
@@ -111,7 +117,7 @@ class TestCYPHRSecurityAndRAG(unittest.IsolatedAsyncioTestCase):
         mock_auto_title.return_value = "Mock title"
         from main import get_current_user
         app.dependency_overrides[get_current_user] = lambda: {"email": "user@test.com"}
-        csrf_token = "mock-csrf-token"
+        csrf_token = _csrf_for()
         test_cases = [
             ("gemini", "gemini-3.5-flash-lite"),
             ("tokenforge", "claude-opus-5"),
@@ -125,7 +131,7 @@ class TestCYPHRSecurityAndRAG(unittest.IsolatedAsyncioTestCase):
                 response = client.post(
                     "/chat",
                     json={"message": "Test message", "provider": prov, "model": mod},
-                    headers={"X-CSRF-Token": csrf_token}
+                    headers={"X-CSRF-Token": csrf_token, "Origin": "http://localhost:5173"}
                 )
 
             self.assertEqual(response.status_code, 200)
@@ -344,8 +350,8 @@ print("SET_COOKIE:", set_cookie)
         from main import get_current_user
         app.dependency_overrides[get_current_user] = lambda: {"email": "user@test.com"}
 
-        with temporary_cookies(client, {'csrf_token': 'abc'}):
-            response = client.post("/chat", json={"message": "Crash it"}, headers={'X-CSRF-Token': 'abc', 'Origin': 'http://localhost:5173'})
+        with temporary_cookies(client, {'csrf_token': _csrf_for()}):
+            response = client.post("/chat", json={"message": "Crash it"}, headers={'X-CSRF-Token': client.cookies.get('csrf_token', ''), 'Origin': 'http://localhost:5173'})
 
         app.dependency_overrides = {}
         self.assertEqual(response.status_code, 500)
@@ -364,7 +370,7 @@ print("SET_COOKIE:", set_cookie)
         mock_insert.return_value = None
         from main import get_current_user
         app.dependency_overrides[get_current_user] = lambda: {"email": "user@test.com"}
-        csrf_token = "mock-csrf-token"
+        csrf_token = _csrf_for()
         with temporary_cookies(client, {"csrf_token": csrf_token}):
             response = client.post(
                 "/chat",
@@ -373,7 +379,7 @@ print("SET_COOKIE:", set_cookie)
                 "provider": "groq",
                 "model": "openai/gpt-oss-120b"
                 },
-                headers={"X-CSRF-Token": csrf_token}
+                headers={"X-CSRF-Token": csrf_token, "Origin": "http://localhost:5173"}
             )
         self.assertEqual(response.status_code, 200)
         mock_generate_chat.assert_called_once_with(
@@ -390,7 +396,7 @@ print("SET_COOKIE:", set_cookie)
             response2 = client.post(
                 "/chat",
                 json={"message": "Hello2"},
-                headers={"X-CSRF-Token": csrf_token}
+                headers={"X-CSRF-Token": csrf_token, "Origin": "http://localhost:5173"}
             )
         self.assertEqual(response2.status_code, 200)
         mock_generate_chat.assert_called_once_with(
@@ -427,15 +433,16 @@ print("SET_COOKIE:", set_cookie)
 
     def test_10_csrf_post_incorrect_token(self):
         """5. POST with incorrect CSRF token"""
-        with temporary_cookies(client, {'csrf_token': 'abc'}):
+        with temporary_cookies(client, {'csrf_token': _csrf_for()}):
             response = client.post('/api/logout', headers={'X-CSRF-Token': 'def'})
         self.assertEqual(response.status_code, 403)
 
     @patch("main.chats_collection.insert_one", new_callable=AsyncMock)
     def test_11_csrf_valid_token_and_auth(self, mock_insert):
         """8, 14, 15. Valid CSRF token + Auth"""
-        cookies = {'csrf_token': 'match'}
-        headers = {'X-CSRF-Token': 'match', 'Origin': 'http://localhost:5173'}
+        _tok = _csrf_for()
+        cookies = {'csrf_token': _tok}
+        headers = {'X-CSRF-Token': _tok, 'Origin': 'http://localhost:5173'}
         # mock auth
         from main import get_current_user
         app.dependency_overrides[get_current_user] = lambda: {"email": "user@test.com"}
@@ -446,20 +453,20 @@ print("SET_COOKIE:", set_cookie)
 
     def test_12_csrf_missing_header(self):
         """9. Correct token in cookie but missing header"""
-        with temporary_cookies(client, {'csrf_token': 'abc'}):
+        with temporary_cookies(client, {'csrf_token': _csrf_for()}):
             response = client.post('/api/logout')
         self.assertEqual(response.status_code, 403)
 
     def test_13_csrf_mismatched_cookie(self):
         """10. Correct header but mismatched cookie"""
-        with temporary_cookies(client, {'csrf_token': 'abc'}):
+        with temporary_cookies(client, {'csrf_token': _csrf_for()}):
             response = client.post('/api/logout', headers={'X-CSRF-Token': 'xyz'})
         self.assertEqual(response.status_code, 403)
 
     def test_14_invalid_origin(self):
         """11. Invalid Origin"""
-        with temporary_cookies(client, {'csrf_token': 'abc'}):
-            response = client.post('/api/logout', headers={'X-CSRF-Token': 'abc', 'Origin': 'http://evil.com'})
+        with temporary_cookies(client, {'csrf_token': _csrf_for()}):
+            response = client.post('/api/logout', headers={'X-CSRF-Token': client.cookies.get('csrf_token', ''), 'Origin': 'http://evil.com'})
         self.assertEqual(response.status_code, 403)
 
     def test_15_options_preflight(self):
@@ -479,8 +486,8 @@ print("SET_COOKIE:", set_cookie)
         orig_max = main.MAX_PDF_SIZE_BYTES
         main.MAX_PDF_SIZE_BYTES = 100 # 100 bytes limit
 
-        with temporary_cookies(client, {'csrf_token': 'abc'}):
-            response = client.post('/upload', files={'file': ('test.pdf', b'A'*150, 'application/pdf')}, headers={'X-CSRF-Token': 'abc', 'Origin': 'http://localhost:5173'})
+        with temporary_cookies(client, {'csrf_token': _csrf_for()}):
+            response = client.post('/upload', files={'file': ('test.pdf', b'A'*150, 'application/pdf')}, headers={'X-CSRF-Token': client.cookies.get('csrf_token', ''), 'Origin': 'http://localhost:5173'})
 
         main.MAX_PDF_SIZE_BYTES = orig_max
         app.dependency_overrides = {}
@@ -494,8 +501,8 @@ print("SET_COOKIE:", set_cookie)
         from main import get_current_user
         app.dependency_overrides[get_current_user] = lambda: {"email": "user@test.com"}
 
-        with temporary_cookies(client, {'csrf_token': 'abc'}):
-            response = client.post('/upload', files={'file': ('test.txt', b'abc', 'text/plain')}, headers={'X-CSRF-Token': 'abc', 'Origin': 'http://localhost:5173'})
+        with temporary_cookies(client, {'csrf_token': _csrf_for()}):
+            response = client.post('/upload', files={'file': ('test.txt', b'abc', 'text/plain')}, headers={'X-CSRF-Token': client.cookies.get('csrf_token', ''), 'Origin': 'http://localhost:5173'})
         app.dependency_overrides = {}
 
         self.assertEqual(response.status_code, 400)
@@ -508,8 +515,8 @@ print("SET_COOKIE:", set_cookie)
         app.dependency_overrides[get_current_user] = lambda: {"email": "user@test.com"}
         mock_pdfreader.side_effect = Exception("corrupt")
 
-        with temporary_cookies(client, {'csrf_token': 'abc'}):
-            response = client.post('/upload', files={'file': ('test.pdf', b'bad', 'application/pdf')}, headers={'X-CSRF-Token': 'abc', 'Origin': 'http://localhost:5173'})
+        with temporary_cookies(client, {'csrf_token': _csrf_for()}):
+            response = client.post('/upload', files={'file': ('test.pdf', b'bad', 'application/pdf')}, headers={'X-CSRF-Token': client.cookies.get('csrf_token', ''), 'Origin': 'http://localhost:5173'})
         app.dependency_overrides = {}
 
         self.assertEqual(response.status_code, 400)
@@ -525,8 +532,8 @@ print("SET_COOKIE:", set_cookie)
         mock_reader_instance.pages = [MagicMock()] * 201
         mock_pdfreader.return_value = mock_reader_instance
 
-        with temporary_cookies(client, {'csrf_token': 'abc'}):
-            response = client.post('/upload', files={'file': ('test.pdf', b'bad', 'application/pdf')}, headers={'X-CSRF-Token': 'abc', 'Origin': 'http://localhost:5173'})
+        with temporary_cookies(client, {'csrf_token': _csrf_for()}):
+            response = client.post('/upload', files={'file': ('test.pdf', b'bad', 'application/pdf')}, headers={'X-CSRF-Token': client.cookies.get('csrf_token', ''), 'Origin': 'http://localhost:5173'})
         app.dependency_overrides = {}
 
         self.assertEqual(response.status_code, 413)
@@ -544,8 +551,8 @@ print("SET_COOKIE:", set_cookie)
         mock_reader_instance.pages = [mock_page]
         mock_pdfreader.return_value = mock_reader_instance
 
-        with temporary_cookies(client, {'csrf_token': 'abc'}):
-            response = client.post('/upload', files={'file': ('test.pdf', b'bad', 'application/pdf')}, headers={'X-CSRF-Token': 'abc', 'Origin': 'http://localhost:5173'})
+        with temporary_cookies(client, {'csrf_token': _csrf_for()}):
+            response = client.post('/upload', files={'file': ('test.pdf', b'bad', 'application/pdf')}, headers={'X-CSRF-Token': client.cookies.get('csrf_token', ''), 'Origin': 'http://localhost:5173'})
         app.dependency_overrides = {}
 
         self.assertEqual(response.status_code, 400)
@@ -564,8 +571,8 @@ print("SET_COOKIE:", set_cookie)
         mock_reader_instance.pages = [mock_page]
         mock_pdfreader.return_value = mock_reader_instance
 
-        with temporary_cookies(client, {'csrf_token': 'abc'}):
-            response = client.post('/upload', files={'file': ('test.pdf', b'bad', 'application/pdf')}, headers={'X-CSRF-Token': 'abc', 'Origin': 'http://localhost:5173'})
+        with temporary_cookies(client, {'csrf_token': _csrf_for()}):
+            response = client.post('/upload', files={'file': ('test.pdf', b'bad', 'application/pdf')}, headers={'X-CSRF-Token': client.cookies.get('csrf_token', ''), 'Origin': 'http://localhost:5173'})
         app.dependency_overrides = {}
 
         self.assertEqual(response.status_code, 413)
@@ -586,8 +593,8 @@ print("SET_COOKIE:", set_cookie)
 
         mock_embed.side_effect = Exception("API Timeout")
 
-        with temporary_cookies(client, {'csrf_token': 'abc'}):
-            response = client.post('/upload', files={'file': ('test.pdf', b'bad', 'application/pdf')}, headers={'X-CSRF-Token': 'abc', 'Origin': 'http://localhost:5173'})
+        with temporary_cookies(client, {'csrf_token': _csrf_for()}):
+            response = client.post('/upload', files={'file': ('test.pdf', b'bad', 'application/pdf')}, headers={'X-CSRF-Token': client.cookies.get('csrf_token', ''), 'Origin': 'http://localhost:5173'})
         app.dependency_overrides = {}
 
         self.assertEqual(response.status_code, 500)
@@ -612,8 +619,8 @@ print("SET_COOKIE:", set_cookie)
 
         mock_insert.side_effect = Exception("DB Down")
 
-        with temporary_cookies(client, {'csrf_token': 'abc'}):
-            response = client.post('/upload', files={'file': ('test.pdf', b'bad', 'application/pdf')}, headers={'X-CSRF-Token': 'abc', 'Origin': 'http://localhost:5173'})
+        with temporary_cookies(client, {'csrf_token': _csrf_for()}):
+            response = client.post('/upload', files={'file': ('test.pdf', b'bad', 'application/pdf')}, headers={'X-CSRF-Token': client.cookies.get('csrf_token', ''), 'Origin': 'http://localhost:5173'})
         app.dependency_overrides = {}
 
         self.assertEqual(response.status_code, 500)
@@ -628,8 +635,9 @@ print("SET_COOKIE:", set_cookie)
             mock_find.return_value = None  # user not found, will return 401
             import main
             main.limiter._storage.reset()
-            cookies = {'csrf_token': 'rl_token'}
-            headers = {'X-CSRF-Token': 'rl_token', 'Origin': 'http://localhost:5173', 'X-Forwarded-For': '192.168.1.1'}
+            _rl_csrf = _csrf_for()
+            cookies = {'csrf_token': _rl_csrf}
+            headers = {'X-CSRF-Token': _rl_csrf, 'Origin': 'http://localhost:5173', 'X-Forwarded-For': '192.168.1.1'}
 
             with temporary_cookies(client, cookies):
                 # 10 allowed
@@ -654,22 +662,22 @@ print("SET_COOKIE:", set_cookie)
         mock_find.return_value = {"title": "Test"}
         import main
         main.limiter._storage.reset()
-        cookies = {'csrf_token': 'rl_token', 'access_token': 'mock_token'}
-        headers = {'X-CSRF-Token': 'rl_token', 'Origin': 'http://localhost:5173'}
-
         from main import get_current_user
 
         # User A hits 20 chats
+        _csrf_a = _csrf_for(subject="usera@test.com", session_id="sid-a")
+        cookies_a = {'csrf_token': _csrf_a, 'access_token': 'mock_token'}
+        headers_a = {'X-CSRF-Token': _csrf_a, 'Origin': 'http://localhost:5173'}
         app.dependency_overrides[get_current_user] = lambda: {"email": "userA@test.com"}
-        with patch('auth.decode_access_token', return_value={"sub": "userA@test.com"}):
-            with temporary_cookies(client, cookies):
+        with patch('main.decode_access_token', return_value={"sub": "userA@test.com", "sid": "sid-a"}):
+            with temporary_cookies(client, cookies_a):
                 for _ in range(20):
-                    res = client.post('/chat', json={"message": "hi", "chat_id": "1"}, headers=headers)
+                    res = client.post('/chat', json={"message": "hi", "chat_id": "1"}, headers=headers_a)
                     self.assertEqual(res.status_code, 200)
 
                 # 21st should be 429 and downstream not called
                 mock_gen.reset_mock()
-                res = client.post('/chat', json={"message": "hi", "chat_id": "1"}, headers=headers)
+                res = client.post('/chat', json={"message": "hi", "chat_id": "1"}, headers=headers_a)
                 self.assertEqual(res.status_code, 429)
             self.assertIn("Too many chat requests", res.json()["detail"])
             self.assertIn("retry-after", res.headers)
@@ -678,10 +686,13 @@ print("SET_COOKIE:", set_cookie)
             mock_gen.assert_not_called()
 
         # User B should still be allowed
+        _csrf_b = _csrf_for(subject="userb@test.com", session_id="sid-b")
+        cookies_b = {'csrf_token': _csrf_b, 'access_token': 'mock_token'}
+        headers_b = {'X-CSRF-Token': _csrf_b, 'Origin': 'http://localhost:5173'}
         app.dependency_overrides[get_current_user] = lambda: {"email": "userB@test.com"}
-        with patch('auth.decode_access_token', return_value={"sub": "userB@test.com"}):
-            with temporary_cookies(client, cookies):
-                res = client.post('/chat', json={"message": "hi", "chat_id": "1"}, headers=headers)
+        with patch('main.decode_access_token', return_value={"sub": "userB@test.com", "sid": "sid-b"}):
+            with temporary_cookies(client, cookies_b):
+                res = client.post('/chat', json={"message": "hi", "chat_id": "1"}, headers=headers_b)
                 self.assertEqual(res.status_code, 200)
 
         app.dependency_overrides = {}
@@ -691,13 +702,14 @@ print("SET_COOKIE:", set_cookie)
         """Upload requests over limit return 429 and bypass processing"""
         import main
         main.limiter._storage.reset()
-        cookies = {'csrf_token': 'rl_token', 'access_token': 'mock_token'}
-        headers = {'X-CSRF-Token': 'rl_token', 'Origin': 'http://localhost:5173'}
+        _csrf_u = _csrf_for(subject="upload@test.com", session_id="sid-u")
+        cookies = {'csrf_token': _csrf_u, 'access_token': 'mock_token'}
+        headers = {'X-CSRF-Token': _csrf_u, 'Origin': 'http://localhost:5173'}
 
         from main import get_current_user
         app.dependency_overrides[get_current_user] = lambda: {"email": "upload@test.com"}
 
-        with patch('auth.decode_access_token', return_value={"sub": "upload@test.com"}):
+        with patch('main.decode_access_token', return_value={"sub": "upload@test.com", "sid": "sid-u"}):
             with temporary_cookies(client, cookies):
                 for _ in range(10):
                     res = client.post('/upload', files={'file': ('test.pdf', b'fake', 'application/pdf')}, headers=headers)
@@ -724,11 +736,13 @@ print("SET_COOKIE:", set_cookie)
         # Simulate chat not found
         mock_chats_find.return_value = None
 
-        headers = {"x-csrf-token": "dummy_csrf"}
-        cookies = {"access_token": "dummy_jwt", "csrf_token": "dummy_csrf"}
+        _csrf = _csrf_for(subject="test@example.com", session_id="sid-27")
+        headers = {"x-csrf-token": _csrf, "Origin": "http://localhost:5173"}
+        cookies = {"access_token": "dummy_jwt", "csrf_token": _csrf}
 
-        with temporary_cookies(client, cookies):
-            response = client.post("/chat", json={"message": "hello", "chat_id": "nonexistent_chat"}, headers=headers)
+        with patch('main.decode_access_token', return_value={"sub": "test@example.com", "sid": "sid-27"}):
+            with temporary_cookies(client, cookies):
+                response = client.post("/chat", json={"message": "hello", "chat_id": "nonexistent_chat"}, headers=headers)
 
         self.assertEqual(response.status_code, 404)
         self.assertIn("Chat not found", response.json()["detail"])
@@ -743,11 +757,13 @@ print("SET_COOKIE:", set_cookie)
         # Simulate an unexpected exception in chats_collection.find_one
         mock_chats_find.side_effect = Exception("SECRET_DB_CONNECTION_STRING_ERROR")
 
-        headers = {"x-csrf-token": "dummy_csrf"}
-        cookies = {"access_token": "dummy_jwt", "csrf_token": "dummy_csrf"}
+        _csrf = _csrf_for(subject="test@example.com", session_id="sid-28")
+        headers = {"x-csrf-token": _csrf, "Origin": "http://localhost:5173"}
+        cookies = {"access_token": "dummy_jwt", "csrf_token": _csrf}
 
-        with temporary_cookies(client, cookies):
-            response = client.post("/chat", json={"message": "hello", "chat_id": "existing_chat"}, headers=headers)
+        with patch('main.decode_access_token', return_value={"sub": "test@example.com", "sid": "sid-28"}):
+            with temporary_cookies(client, cookies):
+                response = client.post("/chat", json={"message": "hello", "chat_id": "existing_chat"}, headers=headers)
 
         self.assertEqual(response.status_code, 500)
         self.assertIn("Failed to generate response. Please try again.", response.json()["detail"])
@@ -776,11 +792,11 @@ print("SET_COOKIE:", set_cookie)
         main.COOKIE_SAMESITE = 'lax'
 
         client.cookies.clear()
-        res_csrf = client.get('/api/csrf')
+        res_csrf = client.get('/api/csrf', headers={'Origin': 'http://localhost:5173'})
         token = res_csrf.json()['csrf_token']
 
         with temporary_cookies(client, {'csrf_token': token}):
-            response = client.post('/api/register', json={"fullname": "test", "email": "new@test.com", "password": "123"}, headers={'X-CSRF-Token': token, 'Origin': 'http://localhost:5173'})
+            response = client.post('/api/register', json={"fullname": "test", "email": "new@test.com", "password": "password123"}, headers={'X-CSRF-Token': token, 'Origin': 'http://localhost:5173'})
         set_cookies = response.headers.get_list('set-cookie')
         access_cookie = next(c for c in set_cookies if c.startswith('access_token='))
 
@@ -796,11 +812,11 @@ print("SET_COOKIE:", set_cookie)
         mock_find.return_value = None
 
         client.cookies.clear()
-        res_csrf = client.get('/api/csrf')
+        res_csrf = client.get('/api/csrf', headers={'Origin': 'http://localhost:5173'})
         token = res_csrf.json()['csrf_token']
 
         with temporary_cookies(client, {'csrf_token': token}):
-            response = client.post('/api/register', json={"fullname": "test", "email": "new2@test.com", "password": "123"}, headers={'X-CSRF-Token': token, 'Origin': 'http://localhost:5173'})
+            response = client.post('/api/register', json={"fullname": "test", "email": "new2@test.com", "password": "password123"}, headers={'X-CSRF-Token': token, 'Origin': 'http://localhost:5173'})
         set_cookies = response.headers.get_list('set-cookie')
         access_cookie = next(c for c in set_cookies if c.startswith('access_token='))
         self.assertIn('samesite=none', access_cookie.lower())
@@ -895,8 +911,9 @@ print(main.IS_PRODUCTION)
 
     def test_33_logout_cookie_deletion(self):
         # 5. LOGOUT COOKIE DELETION
-        with temporary_cookies(client, {'csrf_token': 'rl_token'}):
-            response = client.post('/api/logout', headers={'X-CSRF-Token': 'rl_token', 'Origin': 'http://localhost:5173'})
+        _csrf = _csrf_for()
+        with temporary_cookies(client, {'csrf_token': _csrf}):
+            response = client.post('/api/logout', headers={'X-CSRF-Token': _csrf, 'Origin': 'http://localhost:5173'})
         set_cookies = response.headers.get_list('set-cookie')
 
         access_deleted = next((c for c in set_cookies if c.startswith('access_token=')), None)
@@ -930,7 +947,7 @@ print(main.IS_PRODUCTION)
     def test_35_csrf_flow(self):
         # 7. CSRF FLOW
         client.cookies.clear()
-        response1 = client.get('/api/csrf')
+        response1 = client.get('/api/csrf', headers={'Origin': 'http://localhost:5173'})
         json_token = response1.json().get('csrf_token')
 
         set_cookies = response1.headers.get_list('set-cookie')
@@ -958,24 +975,29 @@ print(main.IS_PRODUCTION)
 
         mock_post.return_value = MockResponse()
 
+        import main
+        _cb_uri = "http://localhost:8000/api/auth/google/callback"
         # Unverified email
-        mock_verify.return_value = {"email": "test@example.com", "name": "Test", "email_verified": False}
-        with temporary_cookies(client, {'google_oauth_state': 'valid_state'}):
-            response = client.get('/api/auth/google/callback?code=mock_code&state=valid_state', headers={'Origin': 'http://localhost:5173'}, follow_redirects=False)
+        mock_verify.return_value = {"sub": "g-sub-1", "email": "test@example.com", "name": "Test", "email_verified": False}
+        s1, tx1 = main.create_oauth_state("google", return_origin="http://localhost:5173", redirect_uri=_cb_uri)
+        with temporary_cookies(client, {'google_oauth_state': s1, 'google_oauth_tx': tx1, 'google_oauth_redirect_uri': _cb_uri}):
+            response = client.get(f'/api/auth/google/callback?code=mock_code&state={s1}', headers={'Origin': 'http://localhost:5173'}, follow_redirects=False)
         self.assertEqual(response.status_code, 307)
         self.assertIn("error=No+verified+email", response.headers["Location"])
 
         # Missing email_verified
-        mock_verify.return_value = {"email": "test@example.com", "name": "Test"}
-        with temporary_cookies(client, {'google_oauth_state': 'valid_state'}):
-            response2 = client.get('/api/auth/google/callback?code=mock_code&state=valid_state', headers={'Origin': 'http://localhost:5173'}, follow_redirects=False)
+        mock_verify.return_value = {"sub": "g-sub-1", "email": "test@example.com", "name": "Test"}
+        s2, tx2 = main.create_oauth_state("google", return_origin="http://localhost:5173", redirect_uri=_cb_uri)
+        with temporary_cookies(client, {'google_oauth_state': s2, 'google_oauth_tx': tx2, 'google_oauth_redirect_uri': _cb_uri}):
+            response2 = client.get(f'/api/auth/google/callback?code=mock_code&state={s2}', headers={'Origin': 'http://localhost:5173'}, follow_redirects=False)
         self.assertEqual(response2.status_code, 307)
         self.assertIn("error=No+verified+email", response2.headers["Location"])
 
         # Verified email
-        mock_verify.return_value = {"email": "test@example.com", "name": "Test", "email_verified": True}
-        with temporary_cookies(client, {'google_oauth_state': 'valid_state'}):
-            response3 = client.get('/api/auth/google/callback?code=mock_code&state=valid_state', headers={'Origin': 'http://localhost:5173'}, follow_redirects=False)
+        mock_verify.return_value = {"sub": "g-sub-1", "email": "test@example.com", "name": "Test", "email_verified": True}
+        s3, tx3 = main.create_oauth_state("google", return_origin="http://localhost:5173", redirect_uri=_cb_uri)
+        with temporary_cookies(client, {'google_oauth_state': s3, 'google_oauth_tx': tx3, 'google_oauth_redirect_uri': _cb_uri}):
+            response3 = client.get(f'/api/auth/google/callback?code=mock_code&state={s3}', headers={'Origin': 'http://localhost:5173'}, follow_redirects=False)
         self.assertEqual(response3.status_code, 307)
         self.assertIn("token=", response3.headers["Location"])
 
@@ -987,8 +1009,9 @@ print(main.IS_PRODUCTION)
         mock_find.side_effect = mock_none
         mock_verify.return_value = False
 
-        with temporary_cookies(client, {'csrf_token': 'a'}):
-            response = client.post('/api/login', json={"email": "nonexistent@test.com", "password": "abc"}, headers={'Origin': 'http://localhost:5173', 'X-CSRF-Token': 'a'})
+        _csrf = _csrf_for()
+        with temporary_cookies(client, {'csrf_token': _csrf}):
+            response = client.post('/api/login', json={"email": "nonexistent@test.com", "password": "abc"}, headers={'Origin': 'http://localhost:5173', 'X-CSRF-Token': _csrf})
         self.assertEqual(response.status_code, 401)
         self.assertTrue(mock_verify.called)
 
@@ -2504,7 +2527,7 @@ class TestProviderRegistry(unittest.IsolatedAsyncioTestCase):
         """a-e. Verify the full auto-title persistence chain."""
         from main import get_current_user
         app.dependency_overrides[get_current_user] = lambda: {"email": "user@test.com"}
-        csrf_token = "mock-csrf-token"
+        csrf_token = _csrf_for()
 
         # Mock DB state
         mock_find_one.return_value = {"chat_id": "fake-123", "user_email": "user@test.com", "title": "New Conversation"}
@@ -2523,7 +2546,7 @@ class TestProviderRegistry(unittest.IsolatedAsyncioTestCase):
             response = client.post(
                 "/chat",
                 json={"message": "First message", "chat_id": "fake-123", "provider": "tokenforge", "model": "claude-opus-5"},
-                headers={"X-CSRF-Token": csrf_token}
+                headers={"X-CSRF-Token": csrf_token, "Origin": "http://localhost:5173"}
             )
         self.assertEqual(response.status_code, 200)
 
@@ -2545,7 +2568,7 @@ class TestProviderRegistry(unittest.IsolatedAsyncioTestCase):
         # d. GET /api/chats returns the persisted title
         response_chats = client.get(
             "/api/chats",
-            headers={"X-CSRF-Token": csrf_token}
+            headers={"X-CSRF-Token": csrf_token, "Origin": "http://localhost:5173"}
         )
         self.assertEqual(response_chats.status_code, 200)
         self.assertEqual(response_chats.json()[0]["title"], "Generated Awesome Title")
@@ -2554,7 +2577,7 @@ class TestProviderRegistry(unittest.IsolatedAsyncioTestCase):
         with temporary_cookies(client, {"csrf_token": csrf_token}):
             response_chat = client.get(
                 "/api/chats/fake-123",
-                headers={"X-CSRF-Token": csrf_token}
+                headers={"X-CSRF-Token": csrf_token, "Origin": "http://localhost:5173"}
             )
         self.assertEqual(response_chat.status_code, 200)
         self.assertEqual(response_chat.json()["title"], "Generated Awesome Title")
@@ -2569,7 +2592,7 @@ class TestProviderRegistry(unittest.IsolatedAsyncioTestCase):
         """f. A subsequent message does not regenerate or overwrite the title."""
         from main import get_current_user
         app.dependency_overrides[get_current_user] = lambda: {"email": "user@test.com"}
-        csrf_token = "mock-csrf-token"
+        csrf_token = _csrf_for()
 
         mock_find_one.return_value = {"chat_id": "fake-123", "user_email": "user@test.com", "title": "Existing Title"}
         mock_generate_chat.return_value = "Mock answer"
@@ -2578,7 +2601,7 @@ class TestProviderRegistry(unittest.IsolatedAsyncioTestCase):
             response = client.post(
                 "/chat",
                 json={"message": "Subsequent message", "chat_id": "fake-123", "provider": "tokenforge", "model": "claude-opus-5"},
-                headers={"X-CSRF-Token": csrf_token}
+                headers={"X-CSRF-Token": csrf_token, "Origin": "http://localhost:5173"}
             )
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json().get("title"), "Existing Title")
@@ -2596,7 +2619,7 @@ class TestProviderRegistry(unittest.IsolatedAsyncioTestCase):
         """g. If auto-title fails, main RAG answer still succeeds and no title overwrite occurs."""
         from main import get_current_user
         app.dependency_overrides[get_current_user] = lambda: {"email": "user@test.com"}
-        csrf_token = "mock-csrf-token"
+        csrf_token = _csrf_for()
 
         mock_find_one.return_value = {"chat_id": "fake-123", "user_email": "user@test.com", "title": "New Conversation"}
         mock_generate_chat.return_value = "Mock answer"
@@ -2606,7 +2629,7 @@ class TestProviderRegistry(unittest.IsolatedAsyncioTestCase):
             response = client.post(
                 "/chat",
                 json={"message": "Test message", "chat_id": "fake-123", "provider": "tokenforge", "model": "claude-opus-5"},
-                headers={"X-CSRF-Token": csrf_token}
+                headers={"X-CSRF-Token": csrf_token, "Origin": "http://localhost:5173"}
             )
 
         self.assertEqual(response.status_code, 200)
@@ -2628,7 +2651,7 @@ class TestProviderRegistry(unittest.IsolatedAsyncioTestCase):
         """Regression test: an empty title response falls back to 'New Conversation'."""
         from main import get_current_user
         app.dependency_overrides[get_current_user] = lambda: {"email": "user@test.com"}
-        csrf_token = "mock-csrf-token"
+        csrf_token = _csrf_for()
 
         mock_find_one.return_value = {"chat_id": "fake-123", "user_email": "user@test.com", "title": "New Conversation"}
         mock_generate_chat.return_value = "Mock answer"
@@ -2645,7 +2668,7 @@ class TestProviderRegistry(unittest.IsolatedAsyncioTestCase):
             response = client.post(
                 "/chat",
                 json={"message": "Test message", "chat_id": "fake-123", "provider": "tokenforge", "model": "claude-opus-5"},
-                headers={"X-CSRF-Token": csrf_token}
+                headers={"X-CSRF-Token": csrf_token, "Origin": "http://localhost:5173"}
             )
 
         self.assertEqual(response.status_code, 200)
@@ -2667,7 +2690,7 @@ class TestProviderRegistry(unittest.IsolatedAsyncioTestCase):
         """Verify a concrete generated title such as 'Printing History' survives through."""
         from main import get_current_user
         app.dependency_overrides[get_current_user] = lambda: {"email": "user@test.com"}
-        csrf_token = "mock-csrf-token"
+        csrf_token = _csrf_for()
 
         mock_find_one.return_value = {"chat_id": "fake-123", "user_email": "user@test.com", "title": "New Conversation"}
         mock_generate_chat.return_value = "Mock answer"
@@ -2683,7 +2706,7 @@ class TestProviderRegistry(unittest.IsolatedAsyncioTestCase):
             response = client.post(
                 "/chat",
                 json={"message": "Tell me about printing", "chat_id": "fake-123", "provider": "tokenforge", "model": "claude-opus-5"},
-                headers={"X-CSRF-Token": csrf_token}
+                headers={"X-CSRF-Token": csrf_token, "Origin": "http://localhost:5173"}
             )
 
         self.assertEqual(response.status_code, 200)
@@ -2843,7 +2866,7 @@ class TestDynamicDualAuthAndMultiDomain(unittest.IsolatedAsyncioTestCase):
         mock_find.return_value = {"email": "login@test.com", "fullname": "Login User", "hashed_password": "hash"}
         mock_verify.return_value = True
 
-        res_csrf = client.get('/api/csrf')
+        res_csrf = client.get('/api/csrf', headers={'Origin': 'http://localhost:5173'})
         csrf = res_csrf.json()['csrf_token']
 
         with temporary_cookies(client, {'csrf_token': csrf}):
@@ -2864,7 +2887,7 @@ class TestDynamicDualAuthAndMultiDomain(unittest.IsolatedAsyncioTestCase):
     @patch('main.users_collection.insert_one', new_callable=AsyncMock)
     def test_register_returns_dual_token_payload(self, mock_insert, mock_find):
         mock_find.return_value = None
-        res_csrf = client.get('/api/csrf')
+        res_csrf = client.get('/api/csrf', headers={'Origin': 'http://localhost:5173'})
         csrf = res_csrf.json()['csrf_token']
 
         with temporary_cookies(client, {'csrf_token': csrf}):
@@ -2900,9 +2923,9 @@ class TestDynamicDualAuthAndMultiDomain(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(response.headers.get('Access-Control-Allow-Credentials'), 'true')
 
     def test_cors_preflight_vercel_app(self):
-        headers = {'Origin': 'https://cyphr-rag-preview.vercel.app', 'Access-Control-Request-Method': 'POST'}
+        headers = {'Origin': 'https://cyphr-rag.vercel.app', 'Access-Control-Request-Method': 'POST'}
         response = client.options('/api/login', headers=headers)
-        self.assertEqual(response.headers.get('Access-Control-Allow-Origin'), 'https://cyphr-rag-preview.vercel.app')
+        self.assertEqual(response.headers.get('Access-Control-Allow-Origin'), 'https://cyphr-rag.vercel.app')
         self.assertEqual(response.headers.get('Access-Control-Allow-Credentials'), 'true')
 
     def test_cors_preflight_attacker_blocked(self):
@@ -3030,21 +3053,35 @@ class TestDynamicDualAuthAndMultiDomain(unittest.IsolatedAsyncioTestCase):
     def test_github_oauth_success_uses_hash_fragment_and_evicts_cookie(
         self, mock_insert, mock_find, mock_http_get, mock_http_post
     ):
-        mock_find.return_value = {"email": "gh_user@test.com", "fullname": "GH User"}
+        mock_find.return_value = {
+            "email": "gh_user@test.com",
+            "fullname": "GH User",
+            "auth_provider": "github",
+            "provider_id": "12345",
+            "oauth_providers": {"github": "12345"},
+            "email_verified": True,
+        }
 
         # Mock token response
         mock_token_resp = MagicMock()
         mock_token_resp.json.return_value = {"access_token": "gh_access_token_123"}
         mock_http_post.return_value = mock_token_resp
 
-        # Mock user profile response
+        # Mock user profile + verified /user/emails responses
         mock_user_resp = MagicMock()
-        mock_user_resp.json.return_value = {"email": "gh_user@test.com", "name": "GH User"}
-        mock_http_get.return_value = mock_user_resp
+        mock_user_resp.status_code = 200
+        mock_user_resp.json.return_value = {"id": 12345, "email": "gh_user@test.com", "name": "GH User"}
+        mock_emails_resp = MagicMock()
+        mock_emails_resp.status_code = 200
+        mock_emails_resp.json.return_value = [{"email": "gh_user@test.com", "primary": True, "verified": True}]
+        mock_http_get.side_effect = [mock_user_resp, mock_emails_resp]
 
-        with temporary_cookies(client, {'github_oauth_state': 'valid_state'}):
+        import main
+        _gh_cb = "http://localhost:8000/api/auth/github/callback"
+        gh_state, gh_tx = main.create_oauth_state("github", return_origin="http://localhost:5173", redirect_uri=_gh_cb)
+        with temporary_cookies(client, {'github_oauth_state': gh_state, 'github_oauth_tx': gh_tx, 'github_oauth_redirect_uri': _gh_cb}):
             response = client.get(
-                '/api/auth/github/callback?code=good_code&state=valid_state',
+                f'/api/auth/github/callback?code=good_code&state={gh_state}',
                 follow_redirects=False
             )
 
@@ -3100,9 +3137,12 @@ class TestDynamicDualAuthAndMultiDomain(unittest.IsolatedAsyncioTestCase):
 
     @patch('main.GOOGLE_CLIENT_SECRET', None)
     def test_google_callback_missing_secret_returns_error(self):
-        with temporary_cookies(client, {'google_oauth_state': 'valid_state'}):
+        import main
+        _g_cb = "http://localhost:8000/api/auth/google/callback"
+        g_state, g_tx = main.create_oauth_state("google", return_origin="http://localhost:5173", redirect_uri=_g_cb)
+        with temporary_cookies(client, {'google_oauth_state': g_state, 'google_oauth_tx': g_tx, 'google_oauth_redirect_uri': _g_cb}):
             response = client.get(
-                '/api/auth/google/callback?code=mock_code&state=valid_state',
+                f'/api/auth/google/callback?code=mock_code&state={g_state}',
                 follow_redirects=False
             )
         self.assertEqual(response.status_code, 307)
@@ -3116,19 +3156,24 @@ class TestDynamicDualAuthAndMultiDomain(unittest.IsolatedAsyncioTestCase):
     def test_google_oauth_success_multi_domain_hash_token(
         self, mock_insert, mock_find, mock_verify, mock_http_post
     ):
-        mock_find.return_value = {"email": "google_user@test.com", "fullname": "Google User"}
+        mock_find.return_value = {"email": "google_user@test.com", "fullname": "Google User", "auth_provider": "google", "provider_id": "g-sub-1", "email_verified": True}
         mock_token_resp = MagicMock()
         mock_token_resp.json.return_value = {"id_token": "valid_mock_id_token"}
         mock_http_post.return_value = mock_token_resp
-        mock_verify.return_value = {"email": "google_user@test.com", "name": "Google User", "email_verified": True}
+        mock_verify.return_value = {"sub": "g-sub-1", "email": "google_user@test.com", "name": "Google User", "email_verified": True}
 
+        import main
+        _g_cb = "http://localhost:8000/api/auth/google/callback"
+        g_state, g_tx = main.create_oauth_state("google", return_origin="https://cyphr-rag.vercel.app", redirect_uri=_g_cb)
         cookies = {
-            'google_oauth_state': 'valid_state',
-            'google_oauth_return_to': 'https://cyphr-rag.vercel.app'
+            'google_oauth_state': g_state,
+            'google_oauth_tx': g_tx,
+            'google_oauth_return_to': 'https://cyphr-rag.vercel.app',
+            'google_oauth_redirect_uri': _g_cb,
         }
         with temporary_cookies(client, cookies):
             response = client.get(
-                '/api/auth/google/callback?code=good_code&state=valid_state',
+                f'/api/auth/google/callback?code=good_code&state={g_state}',
                 follow_redirects=False
             )
 
@@ -3237,12 +3282,12 @@ class TestDynamicDualAuthAndMultiDomain(unittest.IsolatedAsyncioTestCase):
         }
         mock_generate.return_value = "Here are the remaining 3 projects: EazyShop, KRYPTON, House Price."
 
-        csrf_token = "mock-csrf-token"
+        csrf_token = _csrf_for()
         with temporary_cookies(client, {"csrf_token": csrf_token}):
             response = client.post(
                 "/chat",
                 json={"message": "Only 2 projects ??", "chat_id": "thread-123"},
-                headers={"X-CSRF-Token": csrf_token}
+                headers={"X-CSRF-Token": csrf_token, "Origin": "http://localhost:5173"}
             )
         self.assertEqual(response.status_code, 200)
         mock_generate.assert_called_once()
@@ -3552,7 +3597,7 @@ class TestDynamicDualAuthAndMultiDomain(unittest.IsolatedAsyncioTestCase):
         mock_find.side_effect = mock_none
 
         client.cookies.clear()
-        res_csrf = client.get('/api/csrf')
+        res_csrf = client.get('/api/csrf', headers={'Origin': 'http://localhost:5173'})
         self.assertEqual(res_csrf.status_code, 200)
         token = res_csrf.json()['csrf_token']
 
@@ -3577,7 +3622,7 @@ class TestDynamicDualAuthAndMultiDomain(unittest.IsolatedAsyncioTestCase):
         mock_insert.side_effect = mock_none
 
         client.cookies.clear()
-        res_csrf = client.get('/api/csrf')
+        res_csrf = client.get('/api/csrf', headers={'Origin': 'http://localhost:5173'})
         token = res_csrf.json()['csrf_token']
 
         # Clear cookies to simulate third-party cookie blocking
@@ -3606,7 +3651,7 @@ class TestDynamicDualAuthAndMultiDomain(unittest.IsolatedAsyncioTestCase):
     def test_csrf_cookie_blocked_tampered_signature_rejected(self):
         """Verify that a token with a tampered HMAC signature without a cookie is rejected with 403."""
         client.cookies.clear()
-        res_csrf = client.get('/api/csrf')
+        res_csrf = client.get('/api/csrf', headers={'Origin': 'http://localhost:5173'})
         token = res_csrf.json()['csrf_token']
         client.cookies.clear()
 
@@ -3657,7 +3702,7 @@ class TestDynamicDualAuthAndMultiDomain(unittest.IsolatedAsyncioTestCase):
     def test_csrf_cookie_blocked_invalid_origin_rejected(self):
         """Verify that even with a valid signed token, requests from disallowed origins are rejected with 403."""
         client.cookies.clear()
-        res_csrf = client.get('/api/csrf')
+        res_csrf = client.get('/api/csrf', headers={'Origin': 'http://localhost:5173'})
         token = res_csrf.json()['csrf_token']
         client.cookies.clear()
 

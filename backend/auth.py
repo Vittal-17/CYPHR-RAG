@@ -4,6 +4,7 @@ import os
 import bcrypt
 import jwt
 import hashlib
+import secrets
 
 
 # FATAL CRASH if secret is missing
@@ -27,11 +28,20 @@ def hash_password(password: str) -> str:
 get_password_hash = hash_password
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
-    pre_hashed = hashlib.sha256(plain_password.encode("utf-8")).hexdigest().encode("utf-8")
-    return bcrypt.checkpw(pre_hashed, hashed_password.encode("utf-8"))
+    """Verify a plaintext password against a stored bcrypt hash, returning False on corrupted hashes."""
+    if not plain_password or not isinstance(plain_password, str):
+        return False
+    if not hashed_password or not isinstance(hashed_password, str):
+        return False
+    try:
+        pre_hashed = hashlib.sha256(plain_password.encode("utf-8")).hexdigest().encode("utf-8")
+        return bcrypt.checkpw(pre_hashed, hashed_password.encode("utf-8"))
+    except (ValueError, TypeError):
+        return False
 
 def create_access_token(data: dict, expires_delta: timedelta = None):
     to_encode = data.copy()
+    to_encode.setdefault("sid", secrets.token_hex(16))
     expire = datetime.now(timezone.utc) + (expires_delta if expires_delta else timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES))
     to_encode.update({"exp": expire})
     return jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)

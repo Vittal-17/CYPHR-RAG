@@ -1,14 +1,17 @@
+from collections import OrderedDict
 import config
 from fastapi import FastAPI, UploadFile, File, HTTPException, Response, Depends, Cookie, Header
 from fastapi.middleware.cors import CORSMiddleware
-from database import check_db_connection, users_collection, chats_collection, collection
+import database
+from database import check_db_connection, ensure_m01_indexes, users_collection, chats_collection, collection
 from llm_providers import get_public_provider_catalog
 from services import process_and_store_document, generate_chat_response, generate_auto_title
 from auth import get_password_hash, verify_password, create_access_token, decode_access_token, SECRET_KEY
 import uvicorn
 import uuid
 import re
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, EmailStr, Field, field_validator
+from pymongo.errors import DuplicateKeyError
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 import os
@@ -18,7 +21,7 @@ import time
 import hashlib
 import inspect
 from fastapi.responses import RedirectResponse
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlparse
 import logging
 from google.oauth2 import id_token
 from google.auth.transport import requests as google_requests
@@ -39,20 +42,82 @@ RATE_LIMIT_UPLOAD = os.getenv("RATE_LIMIT_UPLOAD", "10/hour")
 RATE_LIMIT_CHAT = os.getenv("RATE_LIMIT_CHAT", "20/minute")
 RATE_LIMIT_GENERAL = os.getenv("RATE_LIMIT_GENERAL", "100/minute")
 
+
+def resolve_request_credentials(request: Request) -> dict:
+    """
+    Unified credential resolver for auth, CSRF, and rate limiting.
+    Rejects conflicting valid credentials (different subjects in cookie vs Bearer).
+    """
+    cookie_token = request.cookies.get("access_token")
+    auth_header = request.headers.get("authorization") or request.headers.get("Authorization") or ""
+    bearer_token = None
+    if auth_header:
+        parts = auth_header.split()
+        if len(parts) == 2 and parts[0].lower() == "bearer":
+            bearer_token = parts[1].strip()
+
+    cookie_payload = decode_access_token(cookie_token) if cookie_token else None
+    bearer_payload = decode_access_token(bearer_token) if bearer_token else None
+
+    cookie_sub = (cookie_payload.get("sub") or "").strip().lower() if cookie_payload else None
+    bearer_sub = (bearer_payload.get("sub") or "").strip().lower() if bearer_payload else None
+
+    has_cookies = bool(cookie_token or request.cookies.get("csrf_token"))
+
+    if cookie_sub and bearer_sub and cookie_sub != bearer_sub:
+        return {
+            "status": "conflict",
+            "sub": None,
+            "session_id": None,
+            "payload": None,
+            "auth_mode": None,
+            "has_bearer": bool(bearer_token),
+            "has_cookies": has_cookies,
+            "has_any_token": True,
+        }
+
+    if cookie_payload and cookie_sub:
+        sid = cookie_payload.get("sid") or hashlib.sha256(cookie_token.encode("utf-8")).hexdigest()[:16]
+        return {
+            "status": "authenticated",
+            "sub": cookie_sub,
+            "session_id": str(sid),
+            "payload": cookie_payload,
+            "auth_mode": "cookie",
+            "has_bearer": bool(bearer_token),
+            "has_cookies": has_cookies,
+            "has_any_token": True,
+        }
+
+    if bearer_payload and bearer_sub:
+        sid = bearer_payload.get("sid") or hashlib.sha256(bearer_token.encode("utf-8")).hexdigest()[:16]
+        return {
+            "status": "authenticated",
+            "sub": bearer_sub,
+            "session_id": str(sid),
+            "payload": bearer_payload,
+            "auth_mode": "bearer",
+            "has_bearer": True,
+            "has_cookies": has_cookies,
+            "has_any_token": True,
+        }
+
+    return {
+        "status": "invalid" if (cookie_token or bearer_token) else "anonymous",
+        "sub": None,
+        "session_id": None,
+        "payload": None,
+        "auth_mode": None,
+        "has_bearer": bool(bearer_token),
+        "has_cookies": has_cookies,
+        "has_any_token": bool(cookie_token or bearer_token),
+    }
+
+
 def dynamic_key_func(request: Request):
-    token = request.cookies.get("access_token")
-    if not token:
-        auth_header = request.headers.get("authorization") or request.headers.get("Authorization") or ""
-        if auth_header.lower().startswith("bearer "):
-            token = auth_header[7:].strip()
-    if token:
-        try:
-            from auth import decode_access_token
-            payload = decode_access_token(token)
-            if payload and payload.get("sub"):
-                return f"user:{payload['sub']}"
-        except Exception:
-            pass
+    creds = resolve_request_credentials(request)
+    if creds["status"] == "authenticated" and creds["sub"]:
+        return f"user:{creds['sub']}"
     return f"ip:{get_remote_address(request)}"
 
 limiter = Limiter(key_func=dynamic_key_func)
@@ -95,8 +160,16 @@ def custom_rate_limit_handler(request: Request, exc: RateLimitExceeded) -> Respo
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    if int(os.getenv("WEB_CONCURRENCY", "1") or "1") > 1:
+        raise RuntimeError(
+            "FATAL: WEB_CONCURRENCY > 1 is not supported with process-local OAuth state store. "
+            "Run single-worker uvicorn."
+        )
     await check_db_connection()
+    await ensure_m01_indexes()
     if IS_PRODUCTION:
+        validate_production_backend_url(BACKEND_URL)
+        validate_production_origin_url(FRONTEND_URL, "FRONTEND_URL")
         if GOOGLE_CLIENT_ID and not GOOGLE_CLIENT_SECRET:
             logger.error("FATAL: GOOGLE_CLIENT_SECRET is missing in production environment!")
             raise ValueError("FATAL: GOOGLE_CLIENT_SECRET must be configured when GOOGLE_CLIENT_ID is set in production.")
@@ -137,6 +210,24 @@ if BACKEND_URL:
     BACKEND_URL = BACKEND_URL.rstrip('/')
 
 
+def validate_production_origin_url(url: str | None, name: str = "URL") -> str:
+    """Validate that a configured production origin URL is a clean https:// origin."""
+    if not url or not isinstance(url, str) or not url.strip():
+        raise ValueError(f"FATAL: {name} environment variable must be set in production")
+    clean = url.strip().rstrip("/")
+    parsed = urlparse(clean)
+    if not parsed.netloc or parsed.username or parsed.password or parsed.path not in ("", "/") or parsed.query or parsed.fragment:
+        raise ValueError(f"FATAL: {name} must be a clean origin URL without path, credentials, query, or fragment")
+    if parsed.scheme != "https":
+        raise ValueError(f"FATAL: {name} must use https:// in production")
+    return clean
+
+
+def validate_production_backend_url(url: str | None) -> str:
+    """Validate that BACKEND_URL is configured and safe for production OAuth callbacks."""
+    return validate_production_origin_url(url, "BACKEND_URL")
+
+
 if IS_PRODUCTION:
     COOKIE_SAMESITE = os.getenv("COOKIE_SAMESITE", "none").lower()
 else:
@@ -155,11 +246,8 @@ if not FRONTEND_URL:
 FRONTEND_URL = FRONTEND_URL.rstrip('/')
 ALLOWED_ORIGIN = FRONTEND_URL
 
-from urllib.parse import urlparse
-
+_SLUG_RE = re.compile(r"^[a-zA-Z0-9-]+$")
 VERCEL_PROJECT_NAME = os.getenv("VERCEL_PROJECT_NAME", "cyphr-rag").strip()
-_escaped_vercel_project = re.escape(VERCEL_PROJECT_NAME)
-VERCEL_ORIGIN_REGEX = re.compile(rf"^https://({_escaped_vercel_project}|{_escaped_vercel_project}-[a-zA-Z0-9_\-]+)\.vercel\.app$")
 
 def _extract_hostname(origin_or_referer: str) -> str:
     if not origin_or_referer:
@@ -195,16 +283,18 @@ def get_allowed_origins() -> list[str]:
         ALLOWED_ORIGIN,
         "https://cyphr.cfd",
         "https://www.cyphr.cfd",
-        "http://localhost:5173",
-        "http://localhost:3000",
-        "http://localhost:8000",
-        "http://localhost",
-        "http://127.0.0.1:5173",
-        "http://127.0.0.1:8000",
-        "http://127.0.0.1",
     }
+    if VERCEL_PROJECT_NAME and _SLUG_RE.match(VERCEL_PROJECT_NAME):
+        origins.add(f"https://{VERCEL_PROJECT_NAME}.vercel.app")
     if not IS_PRODUCTION:
         origins.update({
+            "http://localhost:5173",
+            "http://localhost:3000",
+            "http://localhost:8000",
+            "http://localhost",
+            "http://127.0.0.1:5173",
+            "http://127.0.0.1:8000",
+            "http://127.0.0.1",
             "http://cyphr.cfd",
             "http://www.cyphr.cfd",
         })
@@ -213,42 +303,60 @@ def get_allowed_origins() -> list[str]:
         for o in addl.split(","):
             clean_o = o.strip().rstrip("/")
             if clean_o:
-                # In production, block insecure unencrypted HTTP origins for remote hosts
-                if IS_PRODUCTION and not clean_o.startswith("https://"):
-                    parsed = urlparse(clean_o)
-                    if parsed.hostname not in ("localhost", "127.0.0.1"):
-                        logger.warning("Ignoring insecure plaintext HTTP origin in production: %s", clean_o)
+                if IS_PRODUCTION:
+                    try:
+                        clean_o = validate_production_origin_url(clean_o, "ADDITIONAL_ALLOWED_ORIGINS")
+                    except ValueError:
+                        logger.warning("Ignoring invalid or insecure origin in production: %s", clean_o)
                         continue
                 origins.add(clean_o)
     return [o.rstrip("/") for o in origins if o]
 
 def is_origin_allowed(origin: str | None) -> bool:
-    if not origin:
+    if not origin or not isinstance(origin, str):
         return False
-    clean_origin = origin.rstrip("/")
-    if clean_origin == ALLOWED_ORIGIN or clean_origin in get_allowed_origins():
-        return True
-    if VERCEL_ORIGIN_REGEX.match(clean_origin):
+    clean_origin = origin.strip().rstrip("/")
+    if not clean_origin:
+        return False
+    if clean_origin in get_allowed_origins():
         return True
     return False
 
 def get_canonical_backend_url(request: Request) -> str:
     """
     Returns the deterministic base URL for backend OAuth callback endpoints.
-    Priority:
-    1. BACKEND_URL environment variable if configured.
-    2. Derived safely from x-forwarded-proto and x-forwarded-host headers (or request.url).
-       In production, unencrypted http:// is upgraded to https:// unless localhost.
+    In production, BACKEND_URL is required and X-Forwarded-Host is never trusted.
     """
+    if IS_PRODUCTION:
+        try:
+            return validate_production_backend_url(BACKEND_URL)
+        except ValueError as exc:
+            logger.error("Canonical backend URL error: %s", exc)
+            raise HTTPException(status_code=500, detail="Server misconfigured") from exc
     if BACKEND_URL:
         return BACKEND_URL
-    scheme = request.headers.get("x-forwarded-proto", request.url.scheme)
-    host = request.headers.get("x-forwarded-host", request.url.netloc)
-    if IS_PRODUCTION and scheme == "http":
-        h_name = (host.split(":")[0] if host else "").lower()
-        if h_name not in ("localhost", "127.0.0.1"):
-            scheme = "https"
-    return f"{scheme}://{host}".rstrip('/')
+    return f"{request.url.scheme}://{request.url.netloc}".rstrip('/')
+
+
+def _extract_safe_origin(raw_url: str | None, *, require_origin_only: bool = False) -> str | None:
+    if not raw_url or not isinstance(raw_url, str):
+        return None
+    clean = raw_url.strip()
+    if not clean:
+        return None
+    try:
+        parsed = urlparse(clean)
+    except Exception:
+        return None
+    if parsed.scheme not in ("http", "https") or not parsed.netloc:
+        return None
+    if parsed.username or parsed.password:
+        return None
+    if require_origin_only and (parsed.path not in ("", "/") or parsed.query or parsed.fragment):
+        return None
+    candidate = f"{parsed.scheme}://{parsed.netloc}".rstrip("/")
+    return candidate if is_origin_allowed(candidate) else None
+
 
 def resolve_frontend_return_url(request: Request, return_to: str | None = None) -> str:
     """
@@ -257,21 +365,16 @@ def resolve_frontend_return_url(request: Request, return_to: str | None = None) 
     Falls back safely to FRONTEND_URL.
     """
     if return_to:
-        clean_return = return_to.strip().rstrip('/')
-        if is_origin_allowed(clean_return):
-            return clean_return
-        logger.warning("Untrusted return_to origin rejected: %s. Falling back to FRONTEND_URL.", clean_return)
+        safe = _extract_safe_origin(return_to, require_origin_only=True)
+        if safe:
+            return safe
+        logger.warning("Untrusted return_to origin rejected: %s. Falling back to FRONTEND_URL.", return_to)
 
-    # Check origin/referer header
     origin_hdr = request.headers.get("origin") or request.headers.get("referer") or ""
     if origin_hdr:
-        try:
-            parsed = urlparse(origin_hdr)
-            candidate = f"{parsed.scheme}://{parsed.netloc}".rstrip('/')
-            if is_origin_allowed(candidate):
-                return candidate
-        except Exception:
-            pass
+        safe = _extract_safe_origin(origin_hdr, require_origin_only=False)
+        if safe:
+            return safe
 
     return FRONTEND_URL
 
@@ -347,29 +450,77 @@ def delete_secure_cookie(
         samesite=samesite,
     )
 
-def create_csrf_token() -> str:
+CSRF_TOKEN_MAX_AGE_SECONDS = int(os.getenv("CSRF_TOKEN_MAX_AGE_SECONDS", "3600"))
+
+
+def _csrf_binding(subject: str, session_id: str, origin: str) -> str:
+    return hashlib.sha256(f"{subject}:{session_id}:{origin}".encode("utf-8")).hexdigest()[:16]
+
+
+def _extract_request_origin(request: Request) -> str | None:
+    origin_hdr = request.headers.get("origin")
+    if origin_hdr:
+        clean = origin_hdr.strip().rstrip("/")
+        if clean:
+            return clean
+    referer_hdr = request.headers.get("referer")
+    if referer_hdr:
+        try:
+            parsed = urlparse(referer_hdr.strip())
+            if parsed.scheme in ("http", "https") and parsed.netloc:
+                return f"{parsed.scheme}://{parsed.netloc}".rstrip("/")
+        except Exception:
+            return None
+    return None
+
+
+def _resolve_get_csrf_origin(request: Request) -> str:
+    """Resolve origin for GET /api/csrf even when same-origin browsers omit Origin/Referer."""
+    req_origin = _extract_request_origin(request)
+    if req_origin and is_origin_allowed(req_origin):
+        return req_origin
+    host_hdr = (request.headers.get("host") or "").strip()
+    if host_hdr:
+        scheme = "https" if IS_PRODUCTION else request.url.scheme
+        candidate = f"{scheme}://{host_hdr}".rstrip("/")
+        if is_origin_allowed(candidate):
+            return candidate
+    return ALLOWED_ORIGIN
+
+
+def create_csrf_token(subject: str = "anon", session_id: str = "", origin: str = "") -> str:
     """
-    Generates a cryptographically signed, timestamped stateless CSRF token:
-    format: <entropy>.<timestamp>.<signature>
+    Generates a cryptographically signed, timestamped, session+origin-bound CSRF token:
+    format: <entropy>.<timestamp>.<binding>.<signature>
     Signed with SECRET_KEY using HMAC-SHA256.
     """
     entropy = secrets.token_hex(16)
     timestamp = int(time.time())
-    payload = f"{entropy}.{timestamp}"
+    binding = _csrf_binding(subject, session_id, origin)
+    payload = f"{entropy}.{timestamp}.{binding}"
     signature = hmac.new(SECRET_KEY.encode("utf-8"), payload.encode("utf-8"), hashlib.sha256).hexdigest()
     return f"{payload}.{signature}"
 
-def verify_csrf_token(token: str, max_age_seconds: int = 86400) -> bool:
+
+def verify_csrf_token(
+    token: str,
+    *,
+    expected_subject: str | None = None,
+    expected_session_id: str | None = None,
+    expected_origin: str | None = None,
+    max_age_seconds: int = CSRF_TOKEN_MAX_AGE_SECONDS,
+) -> bool:
     """
-    Validates the cryptographic HMAC signature and freshness of a CSRF token.
-    Allows up to max_age_seconds (default 24h) and 300s clock skew.
+    Validates the cryptographic HMAC signature, freshness, and unique session+origin binding of a CSRF token.
     """
     if not token or not isinstance(token, str):
         return False
     parts = token.split(".")
-    if len(parts) != 3:
+    if len(parts) != 4:
         return False
-    entropy, ts_str, signature = parts
+    entropy, ts_str, binding, signature = parts
+    if not entropy or not binding or not signature:
+        return False
     try:
         timestamp = int(ts_str)
     except ValueError:
@@ -377,34 +528,78 @@ def verify_csrf_token(token: str, max_age_seconds: int = 86400) -> bool:
     now = int(time.time())
     if (now - timestamp) > max_age_seconds or timestamp > (now + 300):
         return False
-    payload = f"{entropy}.{timestamp}"
+    payload = f"{entropy}.{timestamp}.{binding}"
     expected_sig = hmac.new(SECRET_KEY.encode("utf-8"), payload.encode("utf-8"), hashlib.sha256).hexdigest()
-    return hmac.compare_digest(signature, expected_sig)
+    if not hmac.compare_digest(signature, expected_sig):
+        return False
+    if expected_subject is not None and expected_origin is not None:
+        expected_binding = _csrf_binding(expected_subject, expected_session_id or "", expected_origin)
+        if not hmac.compare_digest(binding, expected_binding):
+            return False
+    return True
+
+
+def _issue_csrf_cookie(response: Response, request: Request, *, subject: str, session_id: str, origin: str) -> str:
+    token = create_csrf_token(subject=subject, session_id=session_id, origin=origin)
+    samesite = get_cookie_samesite(request)
+    secure_flag = IS_PRODUCTION or (samesite == "none")
+    set_secure_cookie(
+        response,
+        key="csrf_token",
+        value=token,
+        httponly=False,
+        samesite=samesite,
+        secure=secure_flag,
+    )
+    return token
+
+
+class InnerErrorHandlingMiddleware(BaseHTTPMiddleware):
+    """Catch unhandled route/dependency exceptions inside CORS and SecurityHeaders middleware."""
+
+    async def dispatch(self, request, call_next):
+        try:
+            return await call_next(request)
+        except Exception:
+            logger.exception("Unhandled application exception")
+            return JSONResponse(
+                status_code=500,
+                content={"detail": "Internal server error. Please try again later."},
+            )
+
 
 class CSRFMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request, call_next):
         if request.method == "OPTIONS":
             return await call_next(request)
 
+        creds = resolve_request_credentials(request)
+        if creds["status"] == "conflict":
+            logger.warning("Auth/CSRF validation failed: conflicting credentials")
+            return JSONResponse(status_code=401, content={"detail": "Conflicting authentication credentials"})
+
+        request_origin = _extract_request_origin(request)
+        subject = creds["sub"] or "anon"
+        session_id = creds["session_id"] or ""
+
         if request.method in ["POST", "PUT", "PATCH", "DELETE"]:
-            origin = request.headers.get("origin")
-            origin = origin.rstrip('/') if origin else origin
-            if origin and not is_origin_allowed(origin):
-                logger.warning("CSRF validation failed: invalid origin %s", origin)
+            if request_origin and not is_origin_allowed(request_origin):
+                logger.warning("CSRF validation failed: invalid origin %s", request_origin)
                 return JSONResponse(status_code=403, content={"detail": "CSRF validation failed."})
 
             csrf_cookie = request.cookies.get("csrf_token")
             csrf_header = request.headers.get("x-csrf-token")
 
-            # Check if this request is using Bearer token without any cookies (fallback mirror mode)
-            auth_header = request.headers.get("authorization") or request.headers.get("Authorization") or ""
-            has_bearer = bool(auth_header.lower().startswith("bearer "))
-            has_cookies = bool(request.cookies.get("access_token") or csrf_cookie)
+            has_valid_bearer = creds["status"] == "authenticated" and creds["auth_mode"] == "bearer"
+            has_cookies = creds["has_cookies"]
 
-            # If request relies on cookies (standard mode) or does not have a Bearer token:
-            # strictly enforce CSRF verification.
-            if has_cookies or not has_bearer:
-                # Mode A: Browser sent a CSRF cookie (Standard Double-Submit Cookie pattern)
+            # Enforce CSRF for cookie-bearing (including dual-auth) requests or any request without a valid Bearer token
+            if has_cookies or not has_valid_bearer:
+                if not request_origin or not is_origin_allowed(request_origin):
+                    logger.warning("CSRF validation failed: missing or untrusted Origin/Referer")
+                    return JSONResponse(status_code=403, content={"detail": "CSRF validation failed."})
+
+                # Mode A: Browser sent a CSRF cookie (Double-Submit + HMAC + unique session+origin binding)
                 if csrf_cookie:
                     if not csrf_header:
                         logger.warning("CSRF validation failed: missing header")
@@ -416,25 +611,49 @@ class CSRFMiddleware(BaseHTTPMiddleware):
                             len(csrf_header),
                         )
                         return JSONResponse(status_code=403, content={"detail": "CSRF validation failed."})
-                # Mode B: Browser blocked 3rd-party cookies (Helium, Mobile Chrome, Safari, Brave)
+                    if not verify_csrf_token(
+                        csrf_cookie,
+                        expected_subject=subject,
+                        expected_session_id=session_id,
+                        expected_origin=request_origin,
+                    ):
+                        logger.warning("CSRF validation failed: invalid, expired, or unbound Mode A token")
+                        return JSONResponse(status_code=403, content={"detail": "CSRF validation failed."})
+                # Mode B: Browser blocked 3rd-party cookies (require authentic, expiring, session+origin-bound token)
                 else:
                     if not csrf_header:
                         logger.warning("CSRF validation failed: missing both cookie and header")
                         return JSONResponse(status_code=403, content={"detail": "CSRF validation failed."})
-                    if not verify_csrf_token(csrf_header):
-                        logger.warning("CSRF validation failed: invalid or expired cryptographic token in header")
+                    if not verify_csrf_token(
+                        csrf_header,
+                        expected_subject=subject,
+                        expected_session_id=session_id,
+                        expected_origin=request_origin,
+                    ):
+                        logger.warning("CSRF validation failed: invalid, expired, or unbound Mode B token")
                         return JSONResponse(status_code=403, content={"detail": "CSRF validation failed."})
 
+        origin_for_binding = _resolve_get_csrf_origin(request)
         csrf_token = request.cookies.get("csrf_token")
         is_new_token = False
-        if not csrf_token:
-            csrf_token = create_csrf_token()
+        if not csrf_token or not verify_csrf_token(
+            csrf_token,
+            expected_subject=subject,
+            expected_session_id=session_id,
+            expected_origin=origin_for_binding,
+        ):
+            csrf_token = create_csrf_token(subject=subject, session_id=session_id, origin=origin_for_binding)
             is_new_token = True
 
         request.state.csrf_token = csrf_token
         response = await call_next(request)
 
-        if is_new_token:
+        # Avoid overwriting a CSRF token explicitly rotated by login/register/logout handlers
+        has_csrf_set_cookie = any(
+            h_name.lower() == b"set-cookie" and h_val.startswith(b"csrf_token=")
+            for h_name, h_val in response.raw_headers
+        )
+        if is_new_token and not has_csrf_set_cookie:
             samesite = get_cookie_samesite(request)
             secure_flag = IS_PRODUCTION or (samesite == "none")
             set_secure_cookie(
@@ -448,6 +667,8 @@ class CSRFMiddleware(BaseHTTPMiddleware):
 
         return response
 
+
+app.add_middleware(InnerErrorHandlingMiddleware)
 app.add_middleware(CSRFMiddleware)
 
 class SecurityHeadersMiddleware(BaseHTTPMiddleware):
@@ -466,7 +687,6 @@ app.add_middleware(SecurityHeadersMiddleware)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=get_allowed_origins(),
-    allow_origin_regex=VERCEL_ORIGIN_REGEX.pattern,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -474,22 +694,37 @@ app.add_middleware(
 )
 
 class RegisterRequest(BaseModel):
-    fullname: str
+    fullname: str = Field(..., min_length=1, max_length=120)
     email: EmailStr
-    password: str
+    password: str = Field(..., min_length=8, max_length=1024)
+
+    @field_validator("fullname")
+    @classmethod
+    def _validate_fullname(cls, v: str) -> str:
+        stripped = v.strip()
+        if not stripped:
+            raise ValueError("Full name must not be empty")
+        return stripped
 
 class LoginRequest(BaseModel):
     email: EmailStr
-    password: str
+    password: str = Field(..., min_length=1, max_length=1024)
 
 class GoogleAuthRequest(BaseModel):
-    credential: str
+    credential: str = Field(..., min_length=1, max_length=8192)
 
 class ChatRequest(BaseModel):
-    message: str
-    chat_id: str | None = None
-    provider: str | None = None
-    model: str | None = None
+    message: str = Field(..., min_length=1, max_length=16000)
+    chat_id: str | None = Field(default=None, max_length=128)
+    provider: str | None = Field(default=None, max_length=64)
+    model: str | None = Field(default=None, max_length=128)
+
+    @field_validator("message")
+    @classmethod
+    def _validate_message(cls, v: str) -> str:
+        if not v.strip():
+            raise ValueError("Message must not be empty")
+        return v
 
 
 @app.get("/api/csrf")
@@ -497,60 +732,204 @@ class ChatRequest(BaseModel):
 async def get_csrf(request: Request):
     return {"message": "CSRF cookie set", "csrf_token": request.state.csrf_token}
 
-async def get_current_user(
-    access_token: str | None = Cookie(None),
-    authorization: str | None = Header(None)
-):
-    token = access_token
-    token_from_header = None
-    if authorization:
-        parts = authorization.split()
-        if len(parts) == 2 and parts[0].lower() == "bearer":
-            token_from_header = parts[1]
+def _require_m01_indexes_ready() -> None:
+    if database.M01_INDEX_STATUS != "ready":
+        raise HTTPException(
+            status_code=503,
+            detail="Authentication unavailable: mandatory identity index verification not ready.",
+        )
 
-    if not token:
-        token = token_from_header
 
-    if not token:
-        raise HTTPException(status_code=401, detail="Not authenticated")
-
-    payload = decode_access_token(token)
-    # If cookie was present but expired/invalid, try the Bearer header fallback if available
-    if not payload and access_token and token_from_header:
-        token = token_from_header
-        payload = decode_access_token(token)
-
-    if not payload:
+async def get_current_user(request: Request):
+    _require_m01_indexes_ready()
+    creds = resolve_request_credentials(request)
+    if creds["status"] == "conflict":
+        raise HTTPException(status_code=401, detail="Conflicting authentication credentials")
+    if creds["status"] != "authenticated" or not creds["sub"]:
+        if not creds["has_any_token"]:
+            raise HTTPException(status_code=401, detail="Not authenticated")
         raise HTTPException(status_code=401, detail="Invalid token")
-    email = payload.get("sub")
-    if not email:
-        raise HTTPException(status_code=401, detail="Invalid token payload")
+
+    email = creds["sub"]
     user = await users_collection.find_one({"email": email})
     if not user:
         raise HTTPException(status_code=401, detail="User not found")
+    if _is_ambiguous_mixed_auth(user):
+        raise HTTPException(status_code=403, detail="Account requires ownership verification before access.")
     return {"email": user["email"], "fullname": user["fullname"]}
+
+OAUTH_STATE_MAX_ENTRIES = int(os.getenv("OAUTH_STATE_MAX_ENTRIES", "10000"))
+# Single-worker in-memory OAuth transaction store (single-process uvicorn deployment)
+_oauth_state_store: OrderedDict[str, dict] = OrderedDict()
+
+
+def create_oauth_state(
+    provider: str,
+    *,
+    return_origin: str = "",
+    redirect_uri: str = "",
+    ttl_seconds: int = 300,
+) -> tuple[str, str]:
+    """Create a bounded, single-use OAuth state bound to browser tx, provider, return origin, and callback URI."""
+    now = time.time()
+    expired = [k for k, v in _oauth_state_store.items() if v["expires_at"] < now]
+    for k in expired:
+        _oauth_state_store.pop(k, None)
+    while len(_oauth_state_store) >= OAUTH_STATE_MAX_ENTRIES:
+        _oauth_state_store.popitem(last=False)
+
+    state = secrets.token_urlsafe(24)
+    tx_nonce = secrets.token_urlsafe(24)
+    _oauth_state_store[state] = {
+        "provider": provider,
+        "tx_hash": hashlib.sha256(tx_nonce.encode("utf-8")).hexdigest(),
+        "return_origin": return_origin,
+        "redirect_uri": redirect_uri,
+        "expires_at": now + ttl_seconds,
+    }
+    return state, tx_nonce
+
+
+def consume_oauth_state(
+    provider: str,
+    state: str | None,
+    *,
+    tx_nonce: str | None = None,
+    return_origin: str = "",
+    redirect_uri: str = "",
+) -> bool:
+    """Atomically consume and verify an OAuth state transaction against all bound parameters."""
+    if not state or not isinstance(state, str):
+        return False
+    if not tx_nonce or not isinstance(tx_nonce, str):
+        return False
+    entry = _oauth_state_store.pop(state, None)
+    if not entry:
+        return False
+    if time.time() > entry["expires_at"]:
+        return False
+    if entry["provider"] != provider:
+        return False
+    expected_tx_hash = hashlib.sha256(tx_nonce.encode("utf-8")).hexdigest()
+    if not hmac.compare_digest(entry["tx_hash"], expected_tx_hash):
+        return False
+    if entry["return_origin"] != return_origin:
+        return False
+    if entry["redirect_uri"] != redirect_uri:
+        return False
+    return True
+
+
+def _is_ambiguous_mixed_auth(user: dict) -> bool:
+    """Return True if a legacy account has both password and OAuth auth without verified ownership."""
+    has_password = bool(user.get("hashed_password"))
+    has_oauth = user.get("auth_provider") in ("google", "github") or bool(user.get("oauth_providers"))
+    return has_password and has_oauth and user.get("ownership_verified") is not True
+
+
+async def _find_or_create_oauth_user(*, provider: str, provider_id: str, email: str, name: str) -> tuple[dict | None, str | None]:
+    """
+    Resolve an OAuth user strictly by stable provider identity.
+    Never performs email-only linking, provider-subject reassignment, or ambiguous mixed-auth login.
+    """
+    canonical_email = email.strip().lower()
+    user = await users_collection.find_one({f"oauth_providers.{provider}": provider_id})
+    if user:
+        if user.get("auth_provider") == provider and user.get("provider_id") and user.get("provider_id") != provider_id:
+            logger.warning("%s OAUTH BLOCKED: conflicting provider_id for %s", provider.upper(), canonical_email)
+            return None, "Provider identity conflict for this account."
+        if _is_ambiguous_mixed_auth(user):
+            logger.warning("%s OAUTH BLOCKED: ambiguous mixed-auth account for %s", provider.upper(), canonical_email)
+            return None, "Account requires ownership verification before sign-in."
+        if user.get("email_verified") is not True:
+            logger.warning("%s OAUTH BLOCKED: unverified account for %s", provider.upper(), canonical_email)
+            return None, "Account verification required before sign-in."
+        return user, None
+
+    user = await users_collection.find_one({"auth_provider": provider, "provider_id": provider_id})
+    if user:
+        existing_mapped = (user.get("oauth_providers") or {}).get(provider)
+        if existing_mapped and existing_mapped != provider_id:
+            logger.warning("%s OAUTH BLOCKED: conflicting oauth_providers mapping for %s", provider.upper(), canonical_email)
+            return None, "Provider identity conflict for this account."
+        if _is_ambiguous_mixed_auth(user):
+            logger.warning("%s OAUTH BLOCKED: ambiguous mixed-auth account for %s", provider.upper(), canonical_email)
+            return None, "Account requires ownership verification before sign-in."
+        if user.get("email_verified") is not True:
+            logger.warning("%s OAUTH BLOCKED: unverified account for %s", provider.upper(), canonical_email)
+            return None, "Account verification required before sign-in."
+        if not existing_mapped:
+            await users_collection.update_one(
+                {"_id": user["_id"]},
+                {"$set": {f"oauth_providers.{provider}": provider_id}},
+            )
+        return user, None
+
+    existing = await users_collection.find_one({"email": canonical_email})
+    if existing:
+        if _is_ambiguous_mixed_auth(existing):
+            logger.warning("%s OAUTH BLOCKED: ambiguous mixed-auth account for %s", provider.upper(), canonical_email)
+            return None, "Account requires ownership verification before sign-in."
+        if existing.get("hashed_password"):
+            logger.warning("%s OAUTH BLOCKED: existing password account for %s", provider.upper(), canonical_email)
+            return None, "An account with this email already exists. Please sign in with your password."
+        existing_provider = existing.get("auth_provider")
+        existing_pid = existing.get("provider_id")
+        if existing_provider == provider and existing_pid and existing_pid != provider_id:
+            logger.warning("%s OAUTH BLOCKED: provider_id mismatch for %s", provider.upper(), canonical_email)
+            return None, "Provider identity mismatch for this account."
+        logger.warning("%s OAUTH BLOCKED: implicit email-only linking prohibited for %s", provider.upper(), canonical_email)
+        return None, "Account linking is disabled. Please sign in with your existing method."
+
+    user_doc = {
+        "email": canonical_email,
+        "fullname": name,
+        "hashed_password": None,
+        "auth_provider": provider,
+        "provider_id": provider_id,
+        "oauth_providers": {provider: provider_id},
+        "email_verified": True,
+        "created_at": datetime.now(timezone.utc),
+    }
+    try:
+        await users_collection.insert_one(user_doc)
+        return user_doc, None
+    except DuplicateKeyError:
+        existing = await users_collection.find_one({f"oauth_providers.{provider}": provider_id})
+        if existing and not _is_ambiguous_mixed_auth(existing) and existing.get("email_verified") is True:
+            return existing, None
+        return None, "An account with this email already exists. Please sign in with your existing method."
+
 
 @app.post("/api/register")
 @limiter.limit(RATE_LIMIT_REGISTER)
 async def register(request: Request, body_req: RegisterRequest, response: Response):
-    # Fix request obj access
+    _require_m01_indexes_ready()
     request_obj = request
     request = body_req
-    existing_user = await users_collection.find_one({"email": request.email})
+    canonical_email = str(request.email).strip().lower()
+    existing_user = await users_collection.find_one({"email": canonical_email})
     if existing_user:
         raise HTTPException(status_code=400, detail="Email already registered")
 
     hashed_password = get_password_hash(request.password)
     user_doc = {
         "fullname": request.fullname,
-        "email": request.email,
+        "email": canonical_email,
         "hashed_password": hashed_password,
-        "created_at": datetime.now(timezone.utc)
+        "auth_provider": "password",
+        "email_verified": False,
+        "created_at": datetime.now(timezone.utc),
     }
 
-    await users_collection.insert_one(user_doc)
+    try:
+        await users_collection.insert_one(user_doc)
+    except DuplicateKeyError:
+        raise HTTPException(status_code=400, detail="Email already registered")
 
-    access_token = create_access_token(data={"sub": request.email})
+    access_token = create_access_token(data={"sub": canonical_email})
+    payload = decode_access_token(access_token) or {}
+    session_id = str(payload.get("sid") or hashlib.sha256(access_token.encode("utf-8")).hexdigest()[:16])
     from auth import ACCESS_TOKEN_EXPIRE_MINUTES
     samesite = get_cookie_samesite(request_obj)
     secure_flag = IS_PRODUCTION or (samesite == "none")
@@ -563,21 +942,32 @@ async def register(request: Request, body_req: RegisterRequest, response: Respon
         secure=secure_flag,
         max_age=ACCESS_TOKEN_EXPIRE_MINUTES * 60,
     )
+    req_origin = _extract_request_origin(request_obj) or ALLOWED_ORIGIN
+    new_csrf = _issue_csrf_cookie(response, request_obj, subject=canonical_email, session_id=session_id, origin=req_origin)
     return {
         "message": "User registered successfully",
-        "user": {"email": request.email, "fullname": request.fullname},
+        "user": {"email": canonical_email, "fullname": request.fullname},
         "access": access_token,
-        "access_token": access_token
+        "access_token": access_token,
+        "csrf_token": new_csrf,
     }
 
 @app.post("/api/login")
 @limiter.limit(RATE_LIMIT_LOGIN)
 async def login(request: Request, body_req: LoginRequest, response: Response):
+    _require_m01_indexes_ready()
     request_obj = request
     request = body_req
-    user = await users_collection.find_one({"email": request.email})
+    canonical_email = str(request.email).strip().lower()
+    user = await users_collection.find_one({"email": canonical_email})
+    if user and _is_ambiguous_mixed_auth(user):
+        raise HTTPException(status_code=403, detail="Account requires ownership verification before password sign-in.")
     if user and user.get("hashed_password"):
-        is_valid = verify_password(request.password, user["hashed_password"])
+        try:
+            is_valid = verify_password(request.password, user["hashed_password"])
+        except (ValueError, TypeError):
+            logger.warning("Corrupted password hash encountered for login")
+            is_valid = False
     else:
         dummy_hash = "$2b$12$Ad.JhLIiX8Dtu/AtpaiCWuGzdVRHNgX/Rs8tH5m7nTXfA8VZ74LJC"
         verify_password(request.password, dummy_hash)
@@ -585,7 +975,9 @@ async def login(request: Request, body_req: LoginRequest, response: Response):
     if not is_valid:
         raise HTTPException(status_code=401, detail="Invalid email or password")
 
-    access_token = create_access_token(data={"sub": request.email})
+    access_token = create_access_token(data={"sub": canonical_email})
+    payload = decode_access_token(access_token) or {}
+    session_id = str(payload.get("sid") or hashlib.sha256(access_token.encode("utf-8")).hexdigest()[:16])
     from auth import ACCESS_TOKEN_EXPIRE_MINUTES
     samesite = get_cookie_samesite(request_obj)
     secure_flag = IS_PRODUCTION or (samesite == "none")
@@ -598,18 +990,25 @@ async def login(request: Request, body_req: LoginRequest, response: Response):
         secure=secure_flag,
         max_age=ACCESS_TOKEN_EXPIRE_MINUTES * 60,
     )
+    req_origin = _extract_request_origin(request_obj) or ALLOWED_ORIGIN
+    new_csrf = _issue_csrf_cookie(response, request_obj, subject=canonical_email, session_id=session_id, origin=req_origin)
     return {
         "message": "Login successful",
         "user": {"email": user["email"], "fullname": user["fullname"]},
         "access": access_token,
-        "access_token": access_token
+        "access_token": access_token,
+        "csrf_token": new_csrf,
     }
 
 @app.get("/api/auth/google/login")
 async def google_login(request: Request, return_to: str = None, redirect_uri: str = None):
-    state = secrets.token_urlsafe(16)
     frontend_return_url = resolve_frontend_return_url(request, return_to)
     canonical_redirect_uri = f"{get_canonical_backend_url(request)}/api/auth/google/callback"
+    state, tx_nonce = create_oauth_state(
+        "google",
+        return_origin=frontend_return_url,
+        redirect_uri=canonical_redirect_uri,
+    )
 
     params = {
         "client_id": GOOGLE_CLIENT_ID,
@@ -625,53 +1024,42 @@ async def google_login(request: Request, return_to: str = None, redirect_uri: st
 
     samesite = get_cookie_samesite(request)
     secure_flag = IS_PRODUCTION or (samesite == "none")
-    set_secure_cookie(
-        response,
-        key="google_oauth_state",
-        value=state,
-        httponly=True,
-        samesite=samesite,
-        secure=secure_flag,
-        max_age=300,
-    )
-    set_secure_cookie(
-        response,
-        key="google_oauth_return_to",
-        value=frontend_return_url,
-        httponly=True,
-        samesite=samesite,
-        secure=secure_flag,
-        max_age=300,
-    )
-    set_secure_cookie(
-        response,
-        key="google_oauth_redirect_uri",
-        value=canonical_redirect_uri,
-        httponly=True,
-        samesite=samesite,
-        secure=secure_flag,
-        max_age=300,
-    )
+    for ck, val in (
+        ("google_oauth_state", state),
+        ("google_oauth_tx", tx_nonce),
+        ("google_oauth_return_to", frontend_return_url),
+        ("google_oauth_redirect_uri", canonical_redirect_uri),
+    ):
+        set_secure_cookie(
+            response,
+            key=ck,
+            value=val,
+            httponly=True,
+            samesite=samesite,
+            secure=secure_flag,
+            max_age=300,
+        )
 
     return response
 
 @app.get("/api/auth/google/callback")
-async def google_callback(request: Request, response: Response, state: str, code: str = None, error: str = None):
+async def google_callback(request: Request, response: Response, state: str | None = None, code: str | None = None, error: str | None = None):
+    _require_m01_indexes_ready()
     raw_return_to = request.cookies.get("google_oauth_return_to")
     frontend_return_url = resolve_frontend_return_url(request, raw_return_to)
+    req_samesite = get_cookie_samesite(request)
+    req_secure = IS_PRODUCTION or (req_samesite == "none")
 
     def _cleanup_and_redirect(url: str) -> RedirectResponse:
         res = RedirectResponse(url=url)
-        res.delete_cookie("google_oauth_state")
-        res.delete_cookie("google_oauth_return_to")
-        res.delete_cookie("google_oauth_redirect_uri")
+        for ck in ("google_oauth_state", "google_oauth_tx", "google_oauth_return_to", "google_oauth_redirect_uri"):
+            delete_secure_cookie(res, key=ck, httponly=True, samesite=req_samesite, secure=req_secure)
         return res
 
     def _error_redirect(msg: str) -> RedirectResponse:
         encoded = urlencode({"error": msg})
         return _cleanup_and_redirect(f"{frontend_return_url}/login?{encoded}")
 
-    # Handle user cancellation
     if error:
         logger.warning(f"GOOGLE OAUTH ERROR: {error}")
         return _error_redirect("Authentication cancelled")
@@ -680,19 +1068,29 @@ async def google_callback(request: Request, response: Response, state: str, code
         logger.warning("GOOGLE OAUTH ERROR: Missing authorization code")
         return _error_redirect("Missing code")
 
-    # Validate State (CSRF)
+    canonical_redirect_uri = f"{get_canonical_backend_url(request)}/api/auth/google/callback"
+    cookie_redirect_uri = request.cookies.get("google_oauth_redirect_uri") or canonical_redirect_uri
     cookie_state = request.cookies.get("google_oauth_state")
-    if not cookie_state or cookie_state != state:
-        logger.warning("GOOGLE OAUTH ERROR: Invalid state parameter")
+    cookie_tx = request.cookies.get("google_oauth_tx")
+    if (
+        not state
+        or not cookie_state
+        or not hmac.compare_digest(cookie_state, state)
+        or not consume_oauth_state(
+            "google",
+            state,
+            tx_nonce=cookie_tx,
+            return_origin=frontend_return_url,
+            redirect_uri=cookie_redirect_uri,
+        )
+    ):
+        logger.warning("GOOGLE OAUTH ERROR: Invalid or replayed state parameter")
         return _error_redirect("Invalid state")
 
     if not GOOGLE_CLIENT_SECRET:
         logger.error("GOOGLE OAUTH ERROR: GOOGLE_CLIENT_SECRET is missing or unconfigured.")
         return _error_redirect("Authentication failed - server misconfigured")
 
-    canonical_redirect_uri = request.cookies.get("google_oauth_redirect_uri") or f"{get_canonical_backend_url(request)}/api/auth/google/callback"
-
-    # Exchange code for token
     async with httpx.AsyncClient() as client:
         token_response = await client.post(
             "https://oauth2.googleapis.com/token",
@@ -701,7 +1099,7 @@ async def google_callback(request: Request, response: Response, state: str, code
                 "client_secret": GOOGLE_CLIENT_SECRET,
                 "code": code,
                 "grant_type": "authorization_code",
-                "redirect_uri": canonical_redirect_uri
+                "redirect_uri": cookie_redirect_uri
             },
             timeout=10.0
         )
@@ -721,32 +1119,34 @@ async def google_callback(request: Request, response: Response, state: str, code
             logger.warning("GOOGLE OAUTH ERROR: Invalid Google token")
             return _error_redirect("Invalid Google token")
 
-        if idinfo.get("email_verified") != True:
+        if idinfo.get("email_verified") is not True:
             logger.warning("GOOGLE OAUTH ERROR: Unverified email")
             return _error_redirect("No verified email")
 
-        email = idinfo['email']
-        name = idinfo.get('name', 'Google User')
+        provider_id = idinfo.get("sub")
+        raw_email = idinfo.get("email")
+        if not provider_id or not isinstance(provider_id, str) or not raw_email:
+            logger.warning("GOOGLE OAUTH ERROR: Missing sub or email claim")
+            return _error_redirect("Invalid Google token")
 
-        # Find or create CYPHR user
-        user = await users_collection.find_one({"email": email})
-        if not user:
-            user_doc = {
-                "email": email,
-                "fullname": name,
-                "hashed_password": None,
-                "auth_provider": "google"
-            }
-            await users_collection.insert_one(user_doc)
+        email = raw_email.strip().lower()
+        name = idinfo.get("name", "Google User")
 
-        # Create JWT and set cookie
+        user, link_err = await _find_or_create_oauth_user(
+            provider="google",
+            provider_id=provider_id,
+            email=email,
+            name=name,
+        )
+        if link_err or not user:
+            return _error_redirect(link_err or "Authentication failed")
+
         from auth import ACCESS_TOKEN_EXPIRE_MINUTES, create_access_token
-        jwt_token = create_access_token(data={"sub": email})
+        jwt_token = create_access_token(data={"sub": user["email"]})
 
         redirect_url = f"{frontend_return_url}/#token={jwt_token}"
         redirect_response = _cleanup_and_redirect(redirect_url)
 
-        # Dynamic SameSite based on the destination frontend origin
         return_host = _extract_hostname(frontend_return_url)
         if return_host == "cyphr.cfd" or return_host.endswith(".cyphr.cfd"):
             samesite = "lax"
@@ -768,12 +1168,15 @@ async def google_callback(request: Request, response: Response, state: str, code
         return redirect_response
 
 
-
 @app.get("/api/auth/github/login")
 async def github_login(request: Request, return_to: str = None, redirect_uri: str = None):
-    state = secrets.token_urlsafe(16)
     frontend_return_url = resolve_frontend_return_url(request, return_to)
     canonical_redirect_uri = f"{get_canonical_backend_url(request)}/api/auth/github/callback"
+    state, tx_nonce = create_oauth_state(
+        "github",
+        return_origin=frontend_return_url,
+        redirect_uri=canonical_redirect_uri,
+    )
 
     params = {
         "client_id": GITHUB_CLIENT_ID,
@@ -786,65 +1189,73 @@ async def github_login(request: Request, return_to: str = None, redirect_uri: st
 
     samesite = get_cookie_samesite(request)
     secure_flag = IS_PRODUCTION or (samesite == "none")
-    set_secure_cookie(
-        response,
-        key="github_oauth_state",
-        value=state,
-        httponly=True,
-        samesite=samesite,
-        secure=secure_flag,
-        max_age=300,
-    )
-    set_secure_cookie(
-        response,
-        key="github_oauth_return_to",
-        value=frontend_return_url,
-        httponly=True,
-        samesite=samesite,
-        secure=secure_flag,
-        max_age=300,
-    )
-    set_secure_cookie(
-        response,
-        key="github_oauth_redirect_uri",
-        value=canonical_redirect_uri,
-        httponly=True,
-        samesite=samesite,
-        secure=secure_flag,
-        max_age=300,
-    )
+    for ck, val in (
+        ("github_oauth_state", state),
+        ("github_oauth_tx", tx_nonce),
+        ("github_oauth_return_to", frontend_return_url),
+        ("github_oauth_redirect_uri", canonical_redirect_uri),
+    ):
+        set_secure_cookie(
+            response,
+            key=ck,
+            value=val,
+            httponly=True,
+            samesite=samesite,
+            secure=secure_flag,
+            max_age=300,
+        )
 
     return response
 
 @app.get("/api/auth/github/callback")
-async def github_callback(request: Request, response: Response, code: str, state: str):
+async def github_callback(request: Request, response: Response, state: str | None = None, code: str | None = None, error: str | None = None):
+    _require_m01_indexes_ready()
     raw_return_to = request.cookies.get("github_oauth_return_to")
     frontend_return_url = resolve_frontend_return_url(request, raw_return_to)
+    req_samesite = get_cookie_samesite(request)
+    req_secure = IS_PRODUCTION or (req_samesite == "none")
 
     def _cleanup_and_redirect(url: str) -> RedirectResponse:
         res = RedirectResponse(url=url)
-        res.delete_cookie("github_oauth_state")
-        res.delete_cookie("github_oauth_return_to")
-        res.delete_cookie("github_oauth_redirect_uri")
+        for ck in ("github_oauth_state", "github_oauth_tx", "github_oauth_return_to", "github_oauth_redirect_uri"):
+            delete_secure_cookie(res, key=ck, httponly=True, samesite=req_samesite, secure=req_secure)
         return res
 
     def _error_redirect(msg: str) -> RedirectResponse:
         encoded = urlencode({"error": msg})
         return _cleanup_and_redirect(f"{frontend_return_url}/login?{encoded}")
 
-    # Validate State (CSRF)
+    if error:
+        logger.warning(f"GITHUB OAUTH ERROR: {error}")
+        return _error_redirect("Authentication cancelled")
+
+    if not code:
+        logger.warning("GITHUB OAUTH ERROR: Missing authorization code")
+        return _error_redirect("Missing code")
+
+    canonical_redirect_uri = f"{get_canonical_backend_url(request)}/api/auth/github/callback"
+    cookie_redirect_uri = request.cookies.get("github_oauth_redirect_uri") or canonical_redirect_uri
     cookie_state = request.cookies.get("github_oauth_state")
-    if not cookie_state or cookie_state != state:
-        logger.warning("GITHUB OAUTH ERROR: Invalid state parameter")
+    cookie_tx = request.cookies.get("github_oauth_tx")
+    if (
+        not state
+        or not cookie_state
+        or not hmac.compare_digest(cookie_state, state)
+        or not consume_oauth_state(
+            "github",
+            state,
+            tx_nonce=cookie_tx,
+            return_origin=frontend_return_url,
+            redirect_uri=cookie_redirect_uri,
+        )
+    ):
+        logger.warning("GITHUB OAUTH ERROR: Invalid or replayed state parameter")
         return _error_redirect("Invalid state")
 
     if not GITHUB_CLIENT_SECRET:
         logger.error("GITHUB OAUTH ERROR: GITHUB_CLIENT_SECRET is missing or unconfigured.")
         return _error_redirect("Authentication failed - server misconfigured")
 
-    canonical_redirect_uri = request.cookies.get("github_oauth_redirect_uri") or f"{get_canonical_backend_url(request)}/api/auth/github/callback"
-
-    # Exchange code for token
     async with httpx.AsyncClient() as client:
         token_response = await client.post(
             "https://github.com/login/oauth/access_token",
@@ -853,7 +1264,7 @@ async def github_callback(request: Request, response: Response, code: str, state
                 "client_id": GITHUB_CLIENT_ID,
                 "client_secret": GITHUB_CLIENT_SECRET,
                 "code": code,
-                "redirect_uri": canonical_redirect_uri,
+                "redirect_uri": cookie_redirect_uri,
                 "state": state
             },
             timeout=10.0
@@ -865,59 +1276,61 @@ async def github_callback(request: Request, response: Response, code: str, state
             logger.warning("GITHUB OAUTH ERROR: Failed to get access token")
             return _error_redirect("Authentication failed")
 
-        # Get user profile
         user_response = await client.get(
             "https://api.github.com/user",
             headers={"Authorization": f"Bearer {access_token}"},
             timeout=10.0
         )
         user_data = user_response.json()
+        if not isinstance(user_data, dict) or user_data.get("id") is None:
+            logger.warning("GITHUB OAUTH ERROR: Missing stable provider user id")
+            return _error_redirect("Authentication failed")
 
+        provider_id = str(user_data["id"])
         name = user_data.get("name") or user_data.get("login") or "GitHub User"
-        email = user_data.get("email")
 
-        # If email is private, we must fetch from /user/emails
+        # Always verify email via /user/emails rather than trusting unverified /user.email
+        emails_response = await client.get(
+            "https://api.github.com/user/emails",
+            headers={"Authorization": f"Bearer {access_token}"},
+            timeout=10.0
+        )
+        emails_data = emails_response.json()
+        if getattr(emails_response, "status_code", 200) != 200 or not isinstance(emails_data, list):
+            logger.warning("GITHUB OAUTH ERROR: Invalid /user/emails response")
+            return _error_redirect("Authentication failed")
+
+        email = None
+        for e in emails_data:
+            if isinstance(e, dict) and e.get("primary") and e.get("verified") and e.get("email"):
+                email = e.get("email")
+                break
         if not email:
-            emails_response = await client.get(
-                "https://api.github.com/user/emails",
-                headers={"Authorization": f"Bearer {access_token}"},
-                timeout=10.0
-            )
-            emails_data = emails_response.json()
             for e in emails_data:
-                if e.get("primary") and e.get("verified"):
+                if isinstance(e, dict) and e.get("verified") and e.get("email"):
                     email = e.get("email")
                     break
-            if not email:
-                # Fallback to any verified email
-                for e in emails_data:
-                    if e.get("verified"):
-                        email = e.get("email")
-                        break
 
         if not email:
             logger.warning("GITHUB OAUTH ERROR: No verified email found")
             return _error_redirect("No verified email")
 
-        # Find or create CYPHR user
-        user = await users_collection.find_one({"email": email})
-        if not user:
-            user_doc = {
-                "email": email,
-                "fullname": name,
-                "hashed_password": None,
-                "auth_provider": "github"
-            }
-            await users_collection.insert_one(user_doc)
+        email = email.strip().lower()
+        user, link_err = await _find_or_create_oauth_user(
+            provider="github",
+            provider_id=provider_id,
+            email=email,
+            name=name,
+        )
+        if link_err or not user:
+            return _error_redirect(link_err or "Authentication failed")
 
-        # Create JWT and set cookie
         from auth import ACCESS_TOKEN_EXPIRE_MINUTES, create_access_token
-        jwt_token = create_access_token(data={"sub": email})
+        jwt_token = create_access_token(data={"sub": user["email"]})
 
         redirect_url = f"{frontend_return_url}/#token={jwt_token}"
         redirect_response = _cleanup_and_redirect(redirect_url)
 
-        # Dynamic SameSite based on destination frontend origin
         return_host = _extract_hostname(frontend_return_url)
         if return_host == "cyphr.cfd" or return_host.endswith(".cyphr.cfd"):
             samesite = "lax"
@@ -950,7 +1363,9 @@ async def logout(request: Request, response: Response):
         samesite=samesite,
         secure=secure_flag,
     )
-    return {"message": "Logged out successfully"}
+    req_origin = _extract_request_origin(request) or ALLOWED_ORIGIN
+    new_csrf = _issue_csrf_cookie(response, request, subject="anon", session_id="", origin=req_origin)
+    return {"message": "Logged out successfully", "csrf_token": new_csrf}
 
 @app.get("/api/me")
 @limiter.limit(RATE_LIMIT_GENERAL)
@@ -1046,7 +1461,15 @@ async def upload_document(request: Request, file: UploadFile = File(...), curren
         raise HTTPException(status_code=500, detail=detail)
 
 class TitleRequest(BaseModel):
-    title: str
+    title: str = Field(..., min_length=1, max_length=200)
+
+    @field_validator("title")
+    @classmethod
+    def _validate_title(cls, v: str) -> str:
+        stripped = v.strip()
+        if not stripped:
+            raise ValueError("Title must not be empty")
+        return stripped
 
 @app.patch("/api/chats/{chat_id}/title")
 @limiter.limit(RATE_LIMIT_GENERAL)
@@ -1141,4 +1564,4 @@ async def chat(request: Request, body_req: ChatRequest, current_user: dict = Dep
         raise HTTPException(status_code=500, detail="Failed to generate response. Please try again.")
 
 if __name__ == "__main__":
-    uvicorn.run("main:app", host="0.0.0.0", port=8000, reload=not IS_PRODUCTION, proxy_headers=True, forwarded_allow_ips=os.getenv("FORWARDED_ALLOW_IPS", "127.0.0.1"))
+    uvicorn.run("main:app", host="0.0.0.0", port=8000, workers=1, reload=not IS_PRODUCTION, proxy_headers=True, forwarded_allow_ips=os.getenv("FORWARDED_ALLOW_IPS", "127.0.0.1"))

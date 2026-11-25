@@ -81,7 +81,20 @@ axios.interceptors.request.use(async (config) => {
 });
 
 axios.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    if (
+      response?.data?.csrf_token &&
+      isFirstPartyApiRequest(response.config?.url)
+    ) {
+      csrfToken = response.data.csrf_token;
+      try {
+        sessionStorage.setItem('cyphr_csrf_token', csrfToken);
+      } catch {
+        // Ignore
+      }
+    }
+    return response;
+  },
   async (error) => {
     // Auto-retry once on 403 CSRF validation failure (e.g. token expired after 24h)
     if (
