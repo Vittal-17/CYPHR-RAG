@@ -9,9 +9,7 @@ import os
 import sys
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
-from urllib.parse import urlparse
 
-import dotenv
 import pytest
 from httpx import ASGITransport, AsyncClient
 from motor.motor_asyncio import AsyncIOMotorClient
@@ -24,30 +22,48 @@ TEST_MONGO_URI = os.environ.get(
     "M01_TEST_MONGODB_URI", "mongodb://127.0.0.1:27028/cyphr_m01_test"
 )
 TEST_DB_NAME = "cyphr_m01_test"
+ALLOWED_TEST_DBS = {"cyphr_m01_test", "cyphr_m02_test"}
 
-# Prevent dotenv from loading production .env before backend imports.
-dotenv.load_dotenv = lambda *args, **kwargs: False
 
-os.environ["ENVIRONMENT"] = "development"
-os.environ["FRONTEND_URL"] = "http://localhost:5173"
-os.environ["BACKEND_URL"] = "http://localhost:8000"
-os.environ["MONGODB_URI"] = TEST_MONGO_URI
-os.environ["JWT_SECRET_KEY"] = "test-jwt-secret-m01-mongo-integration-32bytes"
-os.environ["CSRF_SECRET"] = "test-csrf-secret-m01-mongo-integration-32bytes"
-os.environ["GOOGLE_CLIENT_ID"] = "test-google-client-id"
-os.environ["GOOGLE_CLIENT_SECRET"] = "test-google-client-secret"
-os.environ["GITHUB_CLIENT_ID"] = "test-github-client-id"
-os.environ["GITHUB_CLIENT_SECRET"] = "test-github-client-secret"
+def _validate_test_db_target(uri: str, db_name: str) -> None:
+    if db_name not in ALLOWED_TEST_DBS or uri not in {
+        f"mongodb://127.0.0.1:27028/{db_name}",
+        f"mongodb://localhost:27028/{db_name}",
+    }:
+        raise RuntimeError(
+            f"Refusing non-allowlisted MongoDB test target (db={db_name!r})"
+        )
 
-import auth  # noqa: E402
-import database  # noqa: E402
-import main  # noqa: E402
-from migrations.m01_identity_migration import run_m01_identity_migration  # noqa: E402
 
-assert os.environ["MONGODB_URI"] == TEST_MONGO_URI
-_parsed_uri = urlparse(TEST_MONGO_URI)
-assert _parsed_uri.hostname in ("127.0.0.1", "localhost"), "Refusing non-localhost MongoDB URI"
-assert _parsed_uri.path.lstrip("/") == TEST_DB_NAME, "Refusing non-isolated MongoDB database"
+_validate_test_db_target(TEST_MONGO_URI, TEST_DB_NAME)
+
+_ENV_OVERRIDES = {
+    "ENVIRONMENT": "development",
+    "FRONTEND_URL": "http://localhost:5173",
+    "BACKEND_URL": "http://localhost:8000",
+    "MONGODB_URI": TEST_MONGO_URI,
+    "JWT_SECRET_KEY": "test-jwt-secret-m01-mongo-integration-32bytes",
+    "CSRF_SECRET": "test-csrf-secret-m01-mongo-integration-32bytes",
+    "GOOGLE_CLIENT_ID": "test-google-client-id",
+    "GOOGLE_CLIENT_SECRET": "test-google-client-secret",
+    "GITHUB_CLIENT_ID": "test-github-client-id",
+    "GITHUB_CLIENT_SECRET": "test-github-client-secret",
+}
+_PRIOR_ENV = {k: os.environ.get(k) for k in _ENV_OVERRIDES}
+
+try:
+    with patch("dotenv.load_dotenv", return_value=False):
+        os.environ.update(_ENV_OVERRIDES)
+        import auth  # noqa: E402
+        import database  # noqa: E402
+        import main  # noqa: E402
+        from migrations.m01_identity_migration import run_m01_identity_migration  # noqa: E402
+finally:
+    for _k, _prev in _PRIOR_ENV.items():
+        if _prev is None:
+            os.environ.pop(_k, None)
+        else:
+            os.environ[_k] = _prev
 
 
 @pytest.fixture(autouse=True)
@@ -58,28 +74,43 @@ def _restore_app_and_db_state():
         database.users_collection,
         database.collection,
         database.chats_collection,
+        database.sessions_collection,
+        database.oauth_exchanges_collection,
         database.M01_INDEX_STATUS,
     )
     orig_main = (
         main.users_collection,
         main.collection,
         main.chats_collection,
+        main.sessions_collection,
+        main.oauth_exchanges_collection,
         main.limiter.enabled,
         main.app.state.limiter.enabled,
     )
-    yield
+    with (
+        patch.dict(os.environ, _ENV_OVERRIDES),
+        patch.object(main, "GOOGLE_CLIENT_ID", _ENV_OVERRIDES["GOOGLE_CLIENT_ID"]),
+        patch.object(main, "GOOGLE_CLIENT_SECRET", _ENV_OVERRIDES["GOOGLE_CLIENT_SECRET"]),
+        patch.object(main, "GITHUB_CLIENT_ID", _ENV_OVERRIDES["GITHUB_CLIENT_ID"]),
+        patch.object(main, "GITHUB_CLIENT_SECRET", _ENV_OVERRIDES["GITHUB_CLIENT_SECRET"]),
+    ):
+        yield
     (
         database.client,
         database.db,
         database.users_collection,
         database.collection,
         database.chats_collection,
+        database.sessions_collection,
+        database.oauth_exchanges_collection,
         database.M01_INDEX_STATUS,
     ) = orig_db
     (
         main.users_collection,
         main.collection,
         main.chats_collection,
+        main.sessions_collection,
+        main.oauth_exchanges_collection,
         main.limiter.enabled,
         main.app.state.limiter.enabled,
     ) = orig_main
@@ -88,9 +119,7 @@ def _restore_app_and_db_state():
 
 
 async def _reset_db():
-    parsed = urlparse(TEST_MONGO_URI)
-    assert parsed.hostname in ("127.0.0.1", "localhost")
-    assert parsed.path.lstrip("/") == TEST_DB_NAME
+    _validate_test_db_target(TEST_MONGO_URI, TEST_DB_NAME)
     client = AsyncIOMotorClient(TEST_MONGO_URI, serverSelectionTimeoutMS=3000)
     await client.drop_database(TEST_DB_NAME)
     db = client[TEST_DB_NAME]
@@ -99,11 +128,17 @@ async def _reset_db():
     database.users_collection = db["users"]
     database.collection = db["documents"]
     database.chats_collection = db["chats"]
+    database.sessions_collection = db["sessions"]
+    database.oauth_exchanges_collection = db["oauth_exchanges"]
     database.M01_INDEX_STATUS = "uninitialized"
 
     main.users_collection = database.users_collection
     main.collection = database.collection
     main.chats_collection = database.chats_collection
+    main.sessions_collection = database.sessions_collection
+    main.oauth_exchanges_collection = database.oauth_exchanges_collection
+    if hasattr(main.limiter, "_storage") and hasattr(main.limiter._storage, "reset"):
+        main.limiter._storage.reset()
     return client, db
 
 
@@ -402,3 +437,34 @@ def test_mongo_startup_rejects_cross_schema_provider_collision():
         finally:
             client.close()
     asyncio.run(_run())
+
+
+def test_m01_harness_secret_safe_validation_and_state_restoration():
+    secret_uri = "mongodb://admin:supersecret@127.0.0.1:27028/cyphr_m01_test"
+    with pytest.raises(RuntimeError) as exc_info:
+        _validate_test_db_target(secret_uri, TEST_DB_NAME)
+    msg = str(exc_info.value)
+    assert "supersecret" not in msg
+    assert secret_uri not in msg
+
+    orig_sessions = database.sessions_collection
+    orig_exchanges = database.oauth_exchanges_collection
+    orig_main_sessions = main.sessions_collection
+    orig_main_exchanges = main.oauth_exchanges_collection
+    orig_google_secret = os.environ.get("GOOGLE_CLIENT_SECRET")
+
+    gen = _restore_app_and_db_state.__wrapped__()
+    next(gen)
+    os.environ["GOOGLE_CLIENT_SECRET"] = "mutated-secret"
+    database.sessions_collection = MagicMock()
+    database.oauth_exchanges_collection = MagicMock()
+    main.sessions_collection = MagicMock()
+    main.oauth_exchanges_collection = MagicMock()
+    with pytest.raises(StopIteration):
+        next(gen)
+
+    assert os.environ.get("GOOGLE_CLIENT_SECRET") == orig_google_secret
+    assert database.sessions_collection is orig_sessions
+    assert database.oauth_exchanges_collection is orig_exchanges
+    assert main.sessions_collection is orig_main_sessions
+    assert main.oauth_exchanges_collection is orig_main_exchanges

@@ -6,7 +6,14 @@ import axios from 'axios';
 import toast from 'react-hot-toast';
 
 import App from '../App';
-import { getAccessToken, clearAccessToken } from '../utils/token';
+import {
+  getAccessToken,
+  resetAuthGenerationForTest,
+  advanceAuthGeneration,
+  setAccessToken,
+} from '../utils/token';
+import { resetAuthBootstrapForTest, completeSessionBootstrap } from '../utils/authBootstrap';
+import { clearOAuthTransaction } from '../utils/oauthTx';
 
 vi.mock('axios');
 vi.mock('react-hot-toast');
@@ -17,7 +24,10 @@ vi.mock('../utils/authDelay', () => ({
 describe('App Integration', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    clearAccessToken();
+    resetAuthGenerationForTest();
+    clearOAuthTransaction();
+    resetAuthBootstrapForTest();
+    sessionStorage.clear();
     window.history.replaceState({}, document.title, '/');
   });
 
@@ -42,14 +52,41 @@ describe('App Integration', () => {
     expect(getAccessToken()).toBeNull();
   });
 
-  it('extracts token from URL hash, cleans history, authenticates user, and renders workspace', async () => {
-    window.location.hash = '#token=secret-oauth-hash-token&other=param';
+  it('exchanges #oauth_code fragment with tx_verifier, cleans history, uses cookie-first auth, and renders workspace', async () => {
+    sessionStorage.setItem(
+      'cyphr_oauth_tx',
+      JSON.stringify({
+        verifier: 'valid-oauth-tx-verifier-1234',
+        provider: 'google',
+        expiresAt: Date.now() + 60000,
+      })
+    );
+    window.history.replaceState({}, '', '/?other=param#oauth_code=secret-oauth-exchange-code&token=legacy-jwt-ignored');
+
+    axios.post.mockImplementation((url, body) => {
+      if (
+        url === '/api/auth/oauth/exchange' &&
+        body?.code === 'secret-oauth-exchange-code' &&
+        body?.tx_verifier === 'valid-oauth-tx-verifier-1234' &&
+        body?.include_bearer_fallback === undefined
+      ) {
+        return Promise.resolve({
+          data: {
+            bootstrap_proof: 'unused-bootstrap-proof',
+            session_binding: 'oauth-binding-1',
+            user: { email: 'researcher@cyphr.ai', fullname: 'Dr. Ada Lovelace' },
+          },
+        });
+      }
+      return Promise.resolve({ data: {} });
+    });
 
     axios.get.mockImplementation((url) => {
       if (url === '/api/me') {
         return Promise.resolve({
           data: {
             user: { email: 'researcher@cyphr.ai', fullname: 'Dr. Ada Lovelace' },
+            session_binding: 'oauth-binding-1',
           },
         });
       }
@@ -96,10 +133,193 @@ describe('App Integration', () => {
       expect(screen.getAllByText('Project Arch Review').length).toBeGreaterThanOrEqual(1);
     });
 
-    // Token extracted and saved
-    expect(getAccessToken()).toBe('secret-oauth-hash-token');
-    // Hash was sanitized (token parameter removed)
-    expect(window.location.hash).not.toContain('token=secret-oauth-hash-token');
+    // Cookie-first auth succeeded so no Bearer fallback token was stored
+    expect(getAccessToken()).toBeNull();
+    expect(axios.post).not.toHaveBeenCalledWith('/api/auth/bearer-fallback', expect.anything(), expect.anything());
+    // Fragment & legacy token were scrubbed and tx state cleared
+    expect(window.location.hash).toBe('');
+    expect(window.location.search).toBe('?other=param');
+    expect(sessionStorage.getItem('cyphr_oauth_tx')).toBeNull();
+  });
+
+  it('deduplicates entire bootstrap (exchange, cookie probe, and atomic fallback) across React StrictMode double-mount', async () => {
+    sessionStorage.setItem(
+      'cyphr_oauth_tx',
+      JSON.stringify({
+        verifier: 'strictmode-tx-verifier-5678',
+        provider: 'github',
+        expiresAt: Date.now() + 60000,
+      })
+    );
+    window.history.replaceState({}, '', '/#oauth_code=strictmode-single-use-code');
+
+    const usedProofs = new Set();
+    axios.post.mockImplementation((url, body) => {
+      if (url === '/api/auth/oauth/exchange') {
+        return Promise.resolve({
+          data: {
+            bootstrap_proof: 'strictmode-bootstrap-proof',
+            session_binding: 'strict-binding-1',
+            user: { email: 'strict@cyphr.ai', fullname: 'Strict Mode User' },
+          },
+        });
+      }
+      if (url === '/api/auth/bearer-fallback') {
+        if (usedProofs.has(body?.bootstrap_proof)) {
+          return Promise.reject({ response: { status: 401, data: { detail: 'Already used' } } });
+        }
+        usedProofs.add(body?.bootstrap_proof);
+        return Promise.resolve({
+          data: { access_token: 'fallback-bearer-jwt-15m', token_type: 'bearer' },
+        });
+      }
+      return Promise.resolve({ data: {} });
+    });
+
+    axios.get.mockImplementation((url) => {
+      if (url === '/api/me') {
+        if (!getAccessToken()) {
+          return Promise.reject({ response: { status: 401, data: { detail: 'Not authenticated' } } });
+        }
+        return Promise.resolve({
+          data: { user: { email: 'strict@cyphr.ai', fullname: 'Strict Mode User' }, session_binding: 'strict-binding-1' },
+        });
+      }
+      if (url === '/api/chats' || url === '/api/documents') {
+        return Promise.resolve({ data: [] });
+      }
+      return Promise.resolve({ data: {} });
+    });
+
+    render(
+      <React.StrictMode>
+        <App />
+      </React.StrictMode>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Strict Mode User')).toBeInTheDocument();
+    });
+
+    const exchangeCalls = axios.post.mock.calls.filter(([u]) => u === '/api/auth/oauth/exchange');
+    const fallbackCalls = axios.post.mock.calls.filter(([u]) => u === '/api/auth/bearer-fallback');
+    const meCalls = axios.get.mock.calls.filter(([u]) => u === '/api/me');
+    expect(exchangeCalls).toHaveLength(1);
+    expect(fallbackCalls).toHaveLength(1);
+    expect(meCalls).toHaveLength(2); // 1 initial cookie-only probe + 1 post-fallback verification
+    expect(getAccessToken()).toBe('fallback-bearer-jwt-15m');
+  });
+
+  it('does not redeem Bearer fallback when /api/me rejects revoked/invalid cookie and clears provisional credentials', async () => {
+    sessionStorage.setItem(
+      'cyphr_oauth_tx',
+      JSON.stringify({
+        verifier: 'revoked-probe-verifier-1234',
+        provider: 'google',
+        expiresAt: Date.now() + 60000,
+      })
+    );
+    window.history.replaceState({}, '', '/#oauth_code=revoked-probe-code');
+
+    axios.post.mockImplementation((url) => {
+      if (url === '/api/auth/oauth/exchange') {
+        return Promise.resolve({
+          data: {
+            bootstrap_proof: 'should-not-be-redeemed',
+            session_binding: 'revoked-binding-1',
+            user: { email: 'revoked@cyphr.ai', fullname: 'Revoked User' },
+          },
+        });
+      }
+      return Promise.resolve({ data: {} });
+    });
+
+    axios.get.mockImplementation((url) => {
+      if (url === '/api/me') {
+        return Promise.reject({ response: { status: 401, data: { detail: 'Session expired or revoked' } } });
+      }
+      return Promise.resolve({ data: {} });
+    });
+
+    render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
+    });
+    expect(axios.post).not.toHaveBeenCalledWith('/api/auth/bearer-fallback', expect.anything(), expect.anything());
+    expect(getAccessToken()).toBeNull();
+    expect(sessionStorage.getItem('cyphr_oauth_tx')).toBeNull();
+  });
+
+  it('rejects malformed /api/me, missing oauth session_binding, and stale bootstrap completion', async () => {
+    // 1. Missing session_binding on /api/auth/oauth/exchange fails closed
+    sessionStorage.setItem(
+      'cyphr_oauth_tx',
+      JSON.stringify({ verifier: 'missing-bind-verifier-1234', provider: 'google', expiresAt: Date.now() + 60000 })
+    );
+    window.history.replaceState({}, '', '/#oauth_code=missing-bind-code');
+    axios.post.mockResolvedValueOnce({
+      data: { bootstrap_proof: 'p', user: { email: 'u@cyphr.ai', fullname: 'U' } },
+    });
+    const { unmount } = render(<App />);
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
+    });
+    expect(axios.get).not.toHaveBeenCalled();
+    expect(getAccessToken()).toBeNull();
+    unmount();
+
+    // 2. Malformed /api/me on reload fails closed
+    vi.clearAllMocks();
+    resetAuthBootstrapForTest();
+    axios.get.mockResolvedValueOnce({ data: { user: { fullname: 'No Email' } } });
+    const { unmount: u2 } = render(<App />);
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
+    });
+    expect(getAccessToken()).toBeNull();
+    u2();
+
+    // 3. Stale bootstrap completion after generation advance neither overwrites nor clears newer token
+    vi.clearAllMocks();
+    resetAuthGenerationForTest();
+    let resolveStaleMe;
+    axios.get.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveStaleMe = resolve;
+        })
+    );
+    const staleGen = advanceAuthGeneration();
+    const stalePromise = completeSessionBootstrap('stale-proof', 'stale-bind', {
+      requireSessionBinding: true,
+      generation: staleGen,
+    });
+    await waitFor(() => expect(resolveStaleMe).toBeDefined());
+    const newerGen = advanceAuthGeneration();
+    setAccessToken('newer-token', newerGen);
+    resolveStaleMe({ data: { user: { email: 'stale@cyphr.ai' }, session_binding: 'stale-bind' } });
+    await expect(stalePromise).rejects.toThrow(/superseded/i);
+    expect(getAccessToken()).toBe('newer-token');
+  });
+
+  it('scrubs legacy URL JWT parameters without authenticating them', async () => {
+    window.history.replaceState({}, '', '/?token=legacy-query-jwt#access_token=legacy-hash-jwt');
+    axios.get.mockImplementation((url) => {
+      if (url === '/api/me') {
+        return Promise.reject({ response: { status: 401 } });
+      }
+      return Promise.resolve({ data: {} });
+    });
+
+    render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
+    });
+    expect(getAccessToken()).toBeNull();
+    expect(window.location.search).toBe('');
+    expect(window.location.hash).toBe('');
   });
 
   it('allows opening and closing the Knowledge Base modal from the header', async () => {
@@ -225,5 +445,98 @@ describe('App Integration', () => {
     });
 
     expect(getAccessToken()).toBeNull();
+  });
+
+  it('keeps user in workspace when logout fails with 500 so they can retry, and signs out on 401', async () => {
+    const user = userEvent.setup();
+    axios.get.mockImplementation((url) => {
+      if (url === '/api/me') {
+        return Promise.resolve({ data: { user: { email: 'retry@cyphr.ai', fullname: 'Retry User' } } });
+      }
+      return Promise.resolve({ data: [] });
+    });
+
+    axios.post
+      .mockRejectedValueOnce({ response: { status: 500, data: { detail: 'Server error' } } })
+      .mockRejectedValueOnce({ response: { status: 401, data: { detail: 'Session expired' } } });
+
+    render(<App />);
+    await waitFor(() => {
+      expect(screen.getByText('Retry User')).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByLabelText('Log out'));
+    await waitFor(() => {
+      expect(toast.error).toHaveBeenCalledWith('Server error');
+    });
+    expect(screen.getByText('Retry User')).toBeInTheDocument();
+
+    await user.click(screen.getByLabelText('Log out'));
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
+    });
+    expect(getAccessToken()).toBeNull();
+  });
+
+  it('prevents stale async workspace responses from restoring state after logout', async () => {
+    const user = userEvent.setup();
+    let authenticated = false;
+    let resolveChats;
+    axios.get.mockImplementation((url) => {
+      if (url === '/api/me') {
+        if (!authenticated) {
+          return Promise.reject({ response: { status: 401, data: { detail: 'Not authenticated' } } });
+        }
+        return Promise.resolve({
+          data: { user: { email: 'race@cyphr.ai', fullname: 'Race User' }, session_binding: 'race-bind' },
+        });
+      }
+      if (url === '/api/chats') {
+        return new Promise((resolve) => {
+          resolveChats = resolve;
+        });
+      }
+      return Promise.resolve({ data: [] });
+    });
+    axios.post.mockImplementation((url) => {
+      if (url === '/api/login') {
+        authenticated = true;
+        return Promise.resolve({
+          data: {
+            bootstrap_proof: 'unused',
+            session_binding: 'race-bind',
+            user: { email: 'race@cyphr.ai', fullname: 'Race User' },
+          },
+        });
+      }
+      if (url === '/api/logout') {
+        authenticated = false;
+        return Promise.resolve({ data: { message: 'Logged out' } });
+      }
+      return Promise.resolve({ data: {} });
+    });
+
+    const { container } = render(<App />);
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
+    });
+
+    await user.type(screen.getByLabelText(/Email/i), 'race@cyphr.ai');
+    await user.type(screen.getByLabelText(/^Password$/i), 'password123');
+    await user.click(container.querySelector('button[type="submit"]'));
+
+    await waitFor(() => {
+      expect(screen.getByText('Race User')).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByLabelText('Log out'));
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
+    });
+
+    resolveChats({ data: [{ chat_id: 'stale-chat', title: 'Stale Chat After Logout' }] });
+    await Promise.resolve();
+    expect(screen.queryByText('Stale Chat After Logout')).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
   });
 });

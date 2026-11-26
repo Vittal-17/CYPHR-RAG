@@ -13,7 +13,16 @@ import useProviders from './hooks/useProviders';
 import { groupChatsByRecency, pluralize } from './lib/format';
 import { errorDetail } from './lib/errors';
 import { withAuthDelay } from './utils/authDelay';
-import { setAccessToken, clearAccessToken } from './utils/token';
+import { bootstrapAuthSession, enqueueAuthTransition } from './utils/authBootstrap';
+import { clearOAuthTransaction } from './utils/oauthTx';
+import {
+  advanceAuthGeneration,
+  broadcastAuthSessionChange,
+  clearAccessToken,
+  getActiveSessionBinding,
+  getAuthGeneration,
+  subscribeAuthSessionChange,
+} from './utils/token';
 
 /** The persistent rail needs real room; below this the nav becomes a drawer. */
 const DESKTOP_QUERY = '(min-width: 1024px)';
@@ -47,6 +56,9 @@ function App() {
   const isDesktop = useMediaQuery(DESKTOP_QUERY);
   const providers = useProviders(Boolean(user));
   const mountedRef = useRef(true);
+  const logoutInFlightRef = useRef(false);
+  const userRef = useRef(user);
+  userRef.current = user;
 
   useEffect(() => {
     mountedRef.current = true;
@@ -55,70 +67,34 @@ function App() {
     };
   }, []);
 
-  const loadUserData = useCallback(async () => {
+  const loadUserData = useCallback(async (gen = getAuthGeneration()) => {
     try {
       const [chatsRes, docsRes] = await Promise.all([axios.get('/api/chats'), axios.get('/api/documents')]);
-      if (!mountedRef.current) return;
+      if (!mountedRef.current || logoutInFlightRef.current || gen !== getAuthGeneration()) return;
       const list = Array.isArray(chatsRes.data) ? chatsRes.data : [];
       setChats(list);
       setActiveChatId(list.length > 0 ? list[0].chat_id : null);
       setDocuments(Array.isArray(docsRes.data) ? docsRes.data : []);
     } catch (error) {
-      if (!mountedRef.current) return;
+      if (!mountedRef.current || logoutInFlightRef.current || gen !== getAuthGeneration()) return;
       toast.error(errorDetail(error, 'Could not load your workspace.'));
     }
   }, []);
 
   useEffect(() => {
     let active = true;
+    const gen = getAuthGeneration();
     const bootstrap = async () => {
       try {
-        let urlToken = null;
-
-        // 1. Check secure client-side hash fragment (#token=...)
-        if (window.location.hash) {
-          const rawHash = window.location.hash.startsWith('#')
-            ? window.location.hash.substring(1)
-            : window.location.hash;
-          const hashParams = new URLSearchParams(rawHash);
-          if (hashParams.has('token')) {
-            urlToken = hashParams.get('token');
-            hashParams.delete('token');
-            const remainingHash = hashParams.toString();
-            const cleanUrl =
-              window.location.pathname +
-              window.location.search +
-              (remainingHash ? `#${remainingHash}` : '');
-            window.history.replaceState({}, document.title, cleanUrl);
-          }
+        const verifiedUser = await bootstrapAuthSession();
+        if (!active || logoutInFlightRef.current || gen !== getAuthGeneration()) {
+          return;
         }
-
-        // 2. Fallback to query parameter (?token=...) for backward compatibility
-        if (!urlToken && window.location.search) {
-          const searchParams = new URLSearchParams(window.location.search);
-          if (searchParams.has('token')) {
-            urlToken = searchParams.get('token');
-            searchParams.delete('token');
-            const remainingQuery = searchParams.toString();
-            const cleanUrl =
-              window.location.pathname +
-              (remainingQuery ? `?${remainingQuery}` : '') +
-              window.location.hash;
-            window.history.replaceState({}, document.title, cleanUrl);
-          }
-        }
-
-        if (urlToken) {
-          setAccessToken(urlToken);
-        }
-
-        const res = await axios.get('/api/me');
-        if (!active) return;
-        setUser(res.data.user);
-        await loadUserData();
+        setUser(verifiedUser);
+        await loadUserData(gen);
       } catch {
-        if (active) {
-          clearAccessToken();
+        if (active && !logoutInFlightRef.current && gen === getAuthGeneration()) {
+          clearAccessToken(gen);
           setUser(null);
         }
       }
@@ -132,6 +108,39 @@ function App() {
       active = false;
     };
   }, [loadUserData]);
+
+  useEffect(() => {
+    const resetStaleWorkspace = () => {
+      advanceAuthGeneration();
+      clearAccessToken();
+      clearOAuthTransaction();
+      setUser(null);
+      setChats([]);
+      setActiveChatId(null);
+      setDocuments([]);
+      setIsKBOpen(false);
+      setMobileNavOpen(false);
+    };
+    const onAuthExpired = (event) => {
+      if (booting || !userRef.current) return;
+      const eventGen = event?.detail?.generation;
+      if (eventGen !== undefined && eventGen !== getAuthGeneration()) {
+        return;
+      }
+      resetStaleWorkspace();
+    };
+    const unsubscribeSessionSync = subscribeAuthSessionChange((payload) => {
+      if (!userRef.current) return;
+      if (payload?.sessionBinding !== getActiveSessionBinding()) {
+        resetStaleWorkspace();
+      }
+    });
+    window.addEventListener('cyphr:auth-expired', onAuthExpired);
+    return () => {
+      window.removeEventListener('cyphr:auth-expired', onAuthExpired);
+      unsubscribeSessionSync();
+    };
+  }, [booting]);
 
   // The drawer is a phone/tablet affordance; it must never survive a resize
   // into the desktop layout.
@@ -149,29 +158,45 @@ function App() {
   }, [mobileNavOpen]);
 
   const handleAuthSuccess = useCallback(
-    async (userData) => {
+    async (userData, gen = getAuthGeneration()) => {
+      if (!userData || typeof userData.email !== 'string' || !userData.email.trim()) return;
+      if (!mountedRef.current || logoutInFlightRef.current || gen !== getAuthGeneration()) return;
+      broadcastAuthSessionChange(getActiveSessionBinding());
       setUser(userData);
-      await loadUserData();
+      await loadUserData(gen);
     },
     [loadUserData]
   );
 
   const handleLogout = useCallback(async () => {
-    try {
-      setIsLoggingOut(true);
-      await withAuthDelay(() => axios.post('/api/logout'));
+    if (logoutInFlightRef.current) return;
+    logoutInFlightRef.current = true;
+    const resetLocalSession = () => {
+      advanceAuthGeneration();
       clearAccessToken();
+      clearOAuthTransaction();
+      broadcastAuthSessionChange(null);
       setUser(null);
       setChats([]);
       setActiveChatId(null);
       setDocuments([]);
       setIsKBOpen(false);
       setMobileNavOpen(false);
+    };
+    try {
+      setIsLoggingOut(true);
+      await enqueueAuthTransition(() => withAuthDelay(() => axios.post('/api/logout')));
+      resetLocalSession();
       toast.success('Signed out');
     } catch (error) {
-      clearAccessToken();
-      toast.error(errorDetail(error, 'Sign out failed.'));
+      if (error?.response?.status === 401) {
+        resetLocalSession();
+        toast.success('Signed out');
+      } else {
+        toast.error(errorDetail(error, 'Sign out failed.'));
+      }
     } finally {
+      logoutInFlightRef.current = false;
       setIsLoggingOut(false);
     }
   }, []);

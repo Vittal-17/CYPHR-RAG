@@ -17,7 +17,9 @@ import AuthLoadingOverlay from './AuthLoadingOverlay';
 import Atmosphere from './ui/Atmosphere';
 import CyphrMark from './ui/CyphrMark';
 import { withAuthDelay } from '../utils/authDelay';
-import { setAccessToken } from '../utils/token';
+import { completeSessionBootstrap, enqueueAuthTransition } from '../utils/authBootstrap';
+import { createOAuthTransaction, clearOAuthTransaction } from '../utils/oauthTx';
+import { advanceAuthGeneration, clearAccessToken, getAuthGeneration } from '../utils/token';
 import { errorDetail } from '../lib/errors';
 
 const EMPTY_FORM = { fullname: '', email: '', password: '', confirmPassword: '' };
@@ -62,6 +64,7 @@ const AuthScreen = ({ onAuthSuccess }) => {
   const [error, setError] = useState(null);
 
   const mountedRef = useRef(true);
+  const authInFlightRef = useRef(false);
   const errorId = useId();
 
   useEffect(() => {
@@ -82,6 +85,7 @@ const AuthScreen = ({ onAuthSuccess }) => {
   // become a new account's password.
 
   useEffect(() => {
+    clearOAuthTransaction();
     const searchParams = new URLSearchParams(window.location.search);
     let err = searchParams.get('error');
     if (!err && window.location.hash) {
@@ -103,21 +107,37 @@ const AuthScreen = ({ onAuthSuccess }) => {
 
   const authenticate = useCallback(
     async (request, success, fallback) => {
+      if (authInFlightRef.current) return;
+      authInFlightRef.current = true;
+      const gen = advanceAuthGeneration();
       setLoading(true);
       setError(null);
       try {
-        const res = await withAuthDelay(request);
-        const token = res.data?.access || res.data?.access_token;
-        if (token) {
-          setAccessToken(token);
-        }
+        const verifiedUser = await enqueueAuthTransition(async () => {
+          if (gen !== getAuthGeneration()) {
+            throw new Error('Stale authentication session superseded.');
+          }
+          const res = await withAuthDelay(request);
+          if (gen !== getAuthGeneration()) {
+            throw new Error('Stale authentication session superseded.');
+          }
+          return completeSessionBootstrap(
+            res.data?.bootstrap_proof || null,
+            res.data?.session_binding || null,
+            { requireSessionBinding: true, generation: gen }
+          );
+        });
+        if (!mountedRef.current || gen !== getAuthGeneration()) return;
         toast.success(success);
         // App swaps this screen for the workspace, so no state is reset here.
-        onAuthSuccess?.(res.data?.user);
+        onAuthSuccess?.(verifiedUser, gen);
       } catch (err) {
-        if (!mountedRef.current) return;
+        clearAccessToken(gen);
+        if (!mountedRef.current || gen !== getAuthGeneration()) return;
         setError(errorDetail(err, fallback));
         setLoading(false);
+      } finally {
+        authInFlightRef.current = false;
       }
     },
     [onAuthSuccess]
@@ -125,7 +145,7 @@ const AuthScreen = ({ onAuthSuccess }) => {
 
   const handleSubmit = (event) => {
     event.preventDefault();
-    if (loading) return;
+    if (loading || authInFlightRef.current) return;
 
     const fullname = form.fullname.trim();
     const email = form.email.trim();
@@ -151,25 +171,38 @@ const AuthScreen = ({ onAuthSuccess }) => {
       () =>
         axios.post(
           isLogin ? '/api/login' : '/api/register',
-          isLogin ? { email, password: form.password } : { fullname, email, password: form.password }
+          isLogin
+            ? { email, password: form.password }
+            : { fullname, email, password: form.password }
         ),
       isLogin ? 'Welcome back' : 'Account created',
       isLogin ? 'Those credentials were not accepted.' : 'That account could not be created.'
     );
   };
-  const handleGithubLogin = () => {
+  const startOAuthLogin = async (provider) => {
+    if (loading || authInFlightRef.current) return;
+    authInFlightRef.current = true;
     setLoading(true);
     setError(null);
-    const backendUrl = axios.defaults.baseURL || '';
-    const returnTo = encodeURIComponent(window.location.origin);
-    window.location.href = `${backendUrl}/api/auth/github/login?return_to=${returnTo}`;
+    try {
+      const { txChallenge } = await createOAuthTransaction(provider);
+      const backendUrl = axios.defaults.baseURL || '';
+      const returnTo = encodeURIComponent(window.location.origin);
+      const challengeParam = encodeURIComponent(txChallenge);
+      window.location.href = `${backendUrl}/api/auth/${provider}/login?return_to=${returnTo}&tx_challenge=${challengeParam}`;
+    } catch (err) {
+      clearOAuthTransaction();
+      authInFlightRef.current = false;
+      if (!mountedRef.current) return;
+      setError(err?.message || 'Unable to start secure OAuth sign-in.');
+      setLoading(false);
+    }
+  };
+  const handleGithubLogin = () => {
+    void startOAuthLogin('github');
   };
   const handleGoogleLogin = () => {
-    setLoading(true);
-    setError(null);
-    const backendUrl = axios.defaults.baseURL || '';
-    const returnTo = encodeURIComponent(window.location.origin);
-    window.location.href = `${backendUrl}/api/auth/google/login?return_to=${returnTo}`;
+    void startOAuthLogin('google');
   };
 
   return (

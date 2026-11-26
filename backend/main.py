@@ -3,7 +3,7 @@ import config
 from fastapi import FastAPI, UploadFile, File, HTTPException, Response, Depends, Cookie, Header
 from fastapi.middleware.cors import CORSMiddleware
 import database
-from database import check_db_connection, ensure_m01_indexes, users_collection, chats_collection, collection
+from database import check_db_connection, ensure_m01_indexes, users_collection, chats_collection, collection, sessions_collection, oauth_exchanges_collection
 from llm_providers import get_public_provider_catalog
 from services import process_and_store_document, generate_chat_response, generate_auto_title
 from auth import get_password_hash, verify_password, create_access_token, decode_access_token, SECRET_KEY
@@ -13,7 +13,7 @@ import re
 from pydantic import BaseModel, EmailStr, Field, field_validator
 from pymongo.errors import DuplicateKeyError
 from contextlib import asynccontextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import os
 import httpx
 import secrets
@@ -62,9 +62,14 @@ def resolve_request_credentials(request: Request) -> dict:
     cookie_sub = (cookie_payload.get("sub") or "").strip().lower() if cookie_payload else None
     bearer_sub = (bearer_payload.get("sub") or "").strip().lower() if bearer_payload else None
 
+    cookie_sid = cookie_payload.get("sid") if cookie_payload else None
+    bearer_sid = bearer_payload.get("sid") if bearer_payload else None
+
     has_cookies = bool(cookie_token or request.cookies.get("csrf_token"))
 
-    if cookie_sub and bearer_sub and cookie_sub != bearer_sub:
+    if (cookie_sub and bearer_sub and cookie_sub != bearer_sub) or (
+        cookie_sid and bearer_sid and str(cookie_sid) != str(bearer_sid)
+    ):
         return {
             "status": "conflict",
             "sub": None,
@@ -77,11 +82,11 @@ def resolve_request_credentials(request: Request) -> dict:
         }
 
     if cookie_payload and cookie_sub:
-        sid = cookie_payload.get("sid") or hashlib.sha256(cookie_token.encode("utf-8")).hexdigest()[:16]
+        sid = cookie_payload.get("sid")
         return {
             "status": "authenticated",
             "sub": cookie_sub,
-            "session_id": str(sid),
+            "session_id": str(sid) if sid else None,
             "payload": cookie_payload,
             "auth_mode": "cookie",
             "has_bearer": bool(bearer_token),
@@ -90,11 +95,11 @@ def resolve_request_credentials(request: Request) -> dict:
         }
 
     if bearer_payload and bearer_sub:
-        sid = bearer_payload.get("sid") or hashlib.sha256(bearer_token.encode("utf-8")).hexdigest()[:16]
+        sid = bearer_payload.get("sid")
         return {
             "status": "authenticated",
             "sub": bearer_sub,
-            "session_id": str(sid),
+            "session_id": str(sid) if sid else None,
             "payload": bearer_payload,
             "auth_mode": "bearer",
             "has_bearer": True,
@@ -578,6 +583,16 @@ class CSRFMiddleware(BaseHTTPMiddleware):
             logger.warning("Auth/CSRF validation failed: conflicting credentials")
             return JSONResponse(status_code=401, content={"detail": "Conflicting authentication credentials"})
 
+        presented_binding = request.headers.get("x-session-binding")
+        if presented_binding is not None:
+            if creds["status"] != "authenticated":
+                logger.warning("Session identity binding failed: no authenticated session")
+                return JSONResponse(status_code=401, content={"detail": "Session identity mismatch"})
+            expected_binding = _session_binding_digest(creds["sub"], creds["session_id"])
+            if not presented_binding or not hmac.compare_digest(presented_binding, expected_binding):
+                logger.warning("Session identity binding failed: stale tab session mismatch")
+                return JSONResponse(status_code=401, content={"detail": "Session identity mismatch"})
+
         request_origin = _extract_request_origin(request)
         subject = creds["sub"] or "anon"
         session_id = creds["session_id"] or ""
@@ -586,6 +601,9 @@ class CSRFMiddleware(BaseHTTPMiddleware):
             if request_origin and not is_origin_allowed(request_origin):
                 logger.warning("CSRF validation failed: invalid origin %s", request_origin)
                 return JSONResponse(status_code=403, content={"detail": "CSRF validation failed."})
+
+            if request.url.path in ("/api/auth/oauth/exchange", "/api/auth/bearer-fallback"):
+                return await call_next(request)
 
             csrf_cookie = request.cookies.get("csrf_token")
             csrf_header = request.headers.get("x-csrf-token")
@@ -697,6 +715,7 @@ class RegisterRequest(BaseModel):
     fullname: str = Field(..., min_length=1, max_length=120)
     email: EmailStr
     password: str = Field(..., min_length=8, max_length=1024)
+    include_bearer_fallback: bool = False
 
     @field_validator("fullname")
     @classmethod
@@ -709,6 +728,7 @@ class RegisterRequest(BaseModel):
 class LoginRequest(BaseModel):
     email: EmailStr
     password: str = Field(..., min_length=1, max_length=1024)
+    include_bearer_fallback: bool = False
 
 class GoogleAuthRequest(BaseModel):
     credential: str = Field(..., min_length=1, max_length=8192)
@@ -727,9 +747,15 @@ class ChatRequest(BaseModel):
         return v
 
 
+def _set_no_store_headers(response: Response) -> None:
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Pragma"] = "no-cache"
+
+
 @app.get("/api/csrf")
 @limiter.limit(RATE_LIMIT_GENERAL)
-async def get_csrf(request: Request):
+async def get_csrf(request: Request, response: Response):
+    _set_no_store_headers(response)
     return {"message": "CSRF cookie set", "csrf_token": request.state.csrf_token}
 
 def _require_m01_indexes_ready() -> None:
@@ -740,7 +766,47 @@ def _require_m01_indexes_ready() -> None:
         )
 
 
-async def get_current_user(request: Request):
+async def _create_persisted_session(user_email: str, sid: str, expires_delta: timedelta | None = None) -> None:
+    from auth import ACCESS_TOKEN_EXPIRE_MINUTES
+    now = datetime.now(timezone.utc)
+    delta = expires_delta if expires_delta is not None else timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
+    await sessions_collection.insert_one(
+        {
+            "sid": sid,
+            "user_email": user_email,
+            "created_at": now,
+            "expires_at": now + delta,
+            "revoked_at": None,
+        }
+    )
+
+
+async def _is_session_active(sid: str | None, user_email: str) -> bool:
+    if not sid:
+        return False
+    session_doc = await sessions_collection.find_one(
+        {"sid": sid, "user_email": user_email, "revoked_at": None}
+    )
+    if not session_doc:
+        return False
+    expires_at = session_doc.get("expires_at")
+    if not isinstance(expires_at, datetime):
+        return False
+    if expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=timezone.utc)
+    return expires_at > datetime.now(timezone.utc)
+
+
+async def _revoke_session(sid: str | None) -> None:
+    if not sid:
+        return
+    await sessions_collection.update_one(
+        {"sid": sid, "revoked_at": None},
+        {"$set": {"revoked_at": datetime.now(timezone.utc)}},
+    )
+
+
+async def get_current_user_with_session(request: Request) -> tuple[dict, str]:
     _require_m01_indexes_ready()
     creds = resolve_request_credentials(request)
     if creds["status"] == "conflict":
@@ -751,12 +817,21 @@ async def get_current_user(request: Request):
         raise HTTPException(status_code=401, detail="Invalid token")
 
     email = creds["sub"]
+    session_id = str(creds.get("session_id") or "")
+    if not await _is_session_active(session_id, email):
+        raise HTTPException(status_code=401, detail="Session expired or revoked")
+
     user = await users_collection.find_one({"email": email})
     if not user:
         raise HTTPException(status_code=401, detail="User not found")
     if _is_ambiguous_mixed_auth(user):
         raise HTTPException(status_code=403, detail="Account requires ownership verification before access.")
-    return {"email": user["email"], "fullname": user["fullname"]}
+    return {"email": user["email"], "fullname": user["fullname"]}, session_id
+
+
+async def get_current_user(request: Request):
+    user, _ = await get_current_user_with_session(request)
+    return user
 
 OAUTH_STATE_MAX_ENTRIES = int(os.getenv("OAUTH_STATE_MAX_ENTRIES", "10000"))
 # Single-worker in-memory OAuth transaction store (single-process uvicorn deployment)
@@ -768,6 +843,7 @@ def create_oauth_state(
     *,
     return_origin: str = "",
     redirect_uri: str = "",
+    tx_challenge: str = "",
     ttl_seconds: int = 300,
 ) -> tuple[str, str]:
     """Create a bounded, single-use OAuth state bound to browser tx, provider, return origin, and callback URI."""
@@ -783,6 +859,7 @@ def create_oauth_state(
     _oauth_state_store[state] = {
         "provider": provider,
         "tx_hash": hashlib.sha256(tx_nonce.encode("utf-8")).hexdigest(),
+        "tx_challenge": tx_challenge.strip() if tx_challenge else "",
         "return_origin": return_origin,
         "redirect_uri": redirect_uri,
         "expires_at": now + ttl_seconds,
@@ -797,6 +874,7 @@ def consume_oauth_state(
     tx_nonce: str | None = None,
     return_origin: str = "",
     redirect_uri: str = "",
+    out_entry: dict | None = None,
 ) -> bool:
     """Atomically consume and verify an OAuth state transaction against all bound parameters."""
     if not state or not isinstance(state, str):
@@ -817,6 +895,8 @@ def consume_oauth_state(
         return False
     if entry["redirect_uri"] != redirect_uri:
         return False
+    if out_entry is not None:
+        out_entry.update(entry)
     return True
 
 
@@ -929,7 +1009,12 @@ async def register(request: Request, body_req: RegisterRequest, response: Respon
 
     access_token = create_access_token(data={"sub": canonical_email})
     payload = decode_access_token(access_token) or {}
-    session_id = str(payload.get("sid") or hashlib.sha256(access_token.encode("utf-8")).hexdigest()[:16])
+    session_id = str(payload["sid"])
+    await _create_persisted_session(canonical_email, session_id)
+    bearer_fallback = create_access_token(
+        data={"sub": canonical_email, "sid": session_id},
+        expires_delta=timedelta(minutes=15),
+    )
     from auth import ACCESS_TOKEN_EXPIRE_MINUTES
     samesite = get_cookie_samesite(request_obj)
     secure_flag = IS_PRODUCTION or (samesite == "none")
@@ -944,11 +1029,21 @@ async def register(request: Request, body_req: RegisterRequest, response: Respon
     )
     req_origin = _extract_request_origin(request_obj) or ALLOWED_ORIGIN
     new_csrf = _issue_csrf_cookie(response, request_obj, subject=canonical_email, session_id=session_id, origin=req_origin)
+    _set_no_store_headers(response)
+    if request.include_bearer_fallback:
+        return {
+            "message": "User registered successfully",
+            "user": {"email": canonical_email, "fullname": request.fullname},
+            "access": bearer_fallback,
+            "access_token": bearer_fallback,
+            "csrf_token": new_csrf,
+        }
+    bootstrap_proof = await _create_bearer_bootstrap_proof(canonical_email, session_id, req_origin)
     return {
         "message": "User registered successfully",
         "user": {"email": canonical_email, "fullname": request.fullname},
-        "access": access_token,
-        "access_token": access_token,
+        "bootstrap_proof": bootstrap_proof,
+        "session_binding": _session_binding_digest(canonical_email, session_id),
         "csrf_token": new_csrf,
     }
 
@@ -977,7 +1072,12 @@ async def login(request: Request, body_req: LoginRequest, response: Response):
 
     access_token = create_access_token(data={"sub": canonical_email})
     payload = decode_access_token(access_token) or {}
-    session_id = str(payload.get("sid") or hashlib.sha256(access_token.encode("utf-8")).hexdigest()[:16])
+    session_id = str(payload["sid"])
+    await _create_persisted_session(canonical_email, session_id)
+    bearer_fallback = create_access_token(
+        data={"sub": canonical_email, "sid": session_id},
+        expires_delta=timedelta(minutes=15),
+    )
     from auth import ACCESS_TOKEN_EXPIRE_MINUTES
     samesite = get_cookie_samesite(request_obj)
     secure_flag = IS_PRODUCTION or (samesite == "none")
@@ -992,22 +1092,33 @@ async def login(request: Request, body_req: LoginRequest, response: Response):
     )
     req_origin = _extract_request_origin(request_obj) or ALLOWED_ORIGIN
     new_csrf = _issue_csrf_cookie(response, request_obj, subject=canonical_email, session_id=session_id, origin=req_origin)
+    _set_no_store_headers(response)
+    if request.include_bearer_fallback:
+        return {
+            "message": "Login successful",
+            "user": {"email": user["email"], "fullname": user["fullname"]},
+            "access": bearer_fallback,
+            "access_token": bearer_fallback,
+            "csrf_token": new_csrf,
+        }
+    bootstrap_proof = await _create_bearer_bootstrap_proof(canonical_email, session_id, req_origin)
     return {
         "message": "Login successful",
         "user": {"email": user["email"], "fullname": user["fullname"]},
-        "access": access_token,
-        "access_token": access_token,
+        "bootstrap_proof": bootstrap_proof,
+        "session_binding": _session_binding_digest(canonical_email, session_id),
         "csrf_token": new_csrf,
     }
 
 @app.get("/api/auth/google/login")
-async def google_login(request: Request, return_to: str = None, redirect_uri: str = None):
+async def google_login(request: Request, return_to: str = None, redirect_uri: str = None, tx_challenge: str = None):
     frontend_return_url = resolve_frontend_return_url(request, return_to)
     canonical_redirect_uri = f"{get_canonical_backend_url(request)}/api/auth/google/callback"
     state, tx_nonce = create_oauth_state(
         "google",
         return_origin=frontend_return_url,
         redirect_uri=canonical_redirect_uri,
+        tx_challenge=tx_challenge or "",
     )
 
     params = {
@@ -1021,6 +1132,7 @@ async def google_login(request: Request, return_to: str = None, redirect_uri: st
     }
     url = f"https://accounts.google.com/o/oauth2/v2/auth?{urlencode(params)}"
     response = RedirectResponse(url=url)
+    _set_no_store_headers(response)
 
     samesite = get_cookie_samesite(request)
     secure_flag = IS_PRODUCTION or (samesite == "none")
@@ -1054,6 +1166,7 @@ async def google_callback(request: Request, response: Response, state: str | Non
         res = RedirectResponse(url=url)
         for ck in ("google_oauth_state", "google_oauth_tx", "google_oauth_return_to", "google_oauth_redirect_uri"):
             delete_secure_cookie(res, key=ck, httponly=True, samesite=req_samesite, secure=req_secure)
+        _set_no_store_headers(res)
         return res
 
     def _error_redirect(msg: str) -> RedirectResponse:
@@ -1072,6 +1185,7 @@ async def google_callback(request: Request, response: Response, state: str | Non
     cookie_redirect_uri = request.cookies.get("google_oauth_redirect_uri") or canonical_redirect_uri
     cookie_state = request.cookies.get("google_oauth_state")
     cookie_tx = request.cookies.get("google_oauth_tx")
+    oauth_entry: dict = {}
     if (
         not state
         or not cookie_state
@@ -1082,6 +1196,7 @@ async def google_callback(request: Request, response: Response, state: str | Non
             tx_nonce=cookie_tx,
             return_origin=frontend_return_url,
             redirect_uri=cookie_redirect_uri,
+            out_entry=oauth_entry,
         )
     ):
         logger.warning("GOOGLE OAUTH ERROR: Invalid or replayed state parameter")
@@ -1141,41 +1256,24 @@ async def google_callback(request: Request, response: Response, state: str | Non
         if link_err or not user:
             return _error_redirect(link_err or "Authentication failed")
 
-        from auth import ACCESS_TOKEN_EXPIRE_MINUTES, create_access_token
-        jwt_token = create_access_token(data={"sub": user["email"]})
-
-        redirect_url = f"{frontend_return_url}/#token={jwt_token}"
-        redirect_response = _cleanup_and_redirect(redirect_url)
-
-        return_host = _extract_hostname(frontend_return_url)
-        if return_host == "cyphr.cfd" or return_host.endswith(".cyphr.cfd"):
-            samesite = "lax"
-        elif return_host in ("localhost", "127.0.0.1") or not IS_PRODUCTION:
-            samesite = COOKIE_SAMESITE
-        else:
-            samesite = "none"
-
-        secure_flag = IS_PRODUCTION or (samesite == "none")
-        set_secure_cookie(
-            redirect_response,
-            key="access_token",
-            value=jwt_token,
-            httponly=True,
-            samesite=samesite,
-            secure=secure_flag,
-            max_age=ACCESS_TOKEN_EXPIRE_MINUTES * 60,
+        return await _issue_oauth_exchange_redirect(
+            frontend_return_url=frontend_return_url,
+            user_email=user["email"],
+            tx_nonce=cookie_tx,
+            tx_challenge=oauth_entry.get("tx_challenge", ""),
+            cleanup_fn=_cleanup_and_redirect,
         )
-        return redirect_response
 
 
 @app.get("/api/auth/github/login")
-async def github_login(request: Request, return_to: str = None, redirect_uri: str = None):
+async def github_login(request: Request, return_to: str = None, redirect_uri: str = None, tx_challenge: str = None):
     frontend_return_url = resolve_frontend_return_url(request, return_to)
     canonical_redirect_uri = f"{get_canonical_backend_url(request)}/api/auth/github/callback"
     state, tx_nonce = create_oauth_state(
         "github",
         return_origin=frontend_return_url,
         redirect_uri=canonical_redirect_uri,
+        tx_challenge=tx_challenge or "",
     )
 
     params = {
@@ -1186,6 +1284,7 @@ async def github_login(request: Request, return_to: str = None, redirect_uri: st
     }
     url = f"https://github.com/login/oauth/authorize?{urlencode(params)}"
     response = RedirectResponse(url=url)
+    _set_no_store_headers(response)
 
     samesite = get_cookie_samesite(request)
     secure_flag = IS_PRODUCTION or (samesite == "none")
@@ -1219,6 +1318,7 @@ async def github_callback(request: Request, response: Response, state: str | Non
         res = RedirectResponse(url=url)
         for ck in ("github_oauth_state", "github_oauth_tx", "github_oauth_return_to", "github_oauth_redirect_uri"):
             delete_secure_cookie(res, key=ck, httponly=True, samesite=req_samesite, secure=req_secure)
+        _set_no_store_headers(res)
         return res
 
     def _error_redirect(msg: str) -> RedirectResponse:
@@ -1237,6 +1337,7 @@ async def github_callback(request: Request, response: Response, state: str | Non
     cookie_redirect_uri = request.cookies.get("github_oauth_redirect_uri") or canonical_redirect_uri
     cookie_state = request.cookies.get("github_oauth_state")
     cookie_tx = request.cookies.get("github_oauth_tx")
+    oauth_entry: dict = {}
     if (
         not state
         or not cookie_state
@@ -1247,6 +1348,7 @@ async def github_callback(request: Request, response: Response, state: str | Non
             tx_nonce=cookie_tx,
             return_origin=frontend_return_url,
             redirect_uri=cookie_redirect_uri,
+            out_entry=oauth_entry,
         )
     ):
         logger.warning("GITHUB OAUTH ERROR: Invalid or replayed state parameter")
@@ -1325,35 +1427,252 @@ async def github_callback(request: Request, response: Response, state: str | Non
         if link_err or not user:
             return _error_redirect(link_err or "Authentication failed")
 
-        from auth import ACCESS_TOKEN_EXPIRE_MINUTES, create_access_token
-        jwt_token = create_access_token(data={"sub": user["email"]})
-
-        redirect_url = f"{frontend_return_url}/#token={jwt_token}"
-        redirect_response = _cleanup_and_redirect(redirect_url)
-
-        return_host = _extract_hostname(frontend_return_url)
-        if return_host == "cyphr.cfd" or return_host.endswith(".cyphr.cfd"):
-            samesite = "lax"
-        elif return_host in ("localhost", "127.0.0.1") or not IS_PRODUCTION:
-            samesite = COOKIE_SAMESITE
-        else:
-            samesite = "none"
-
-        secure_flag = IS_PRODUCTION or (samesite == "none")
-        set_secure_cookie(
-            redirect_response,
-            key="access_token",
-            value=jwt_token,
-            httponly=True,
-            samesite=samesite,
-            secure=secure_flag,
-            max_age=ACCESS_TOKEN_EXPIRE_MINUTES * 60,
+        return await _issue_oauth_exchange_redirect(
+            frontend_return_url=frontend_return_url,
+            user_email=user["email"],
+            tx_nonce=cookie_tx,
+            tx_challenge=oauth_entry.get("tx_challenge", ""),
+            cleanup_fn=_cleanup_and_redirect,
         )
-        return redirect_response
+
+class OAuthExchangeRequest(BaseModel):
+    code: str = Field(..., min_length=16, max_length=256)
+    tx_verifier: str | None = Field(default=None, min_length=16, max_length=256)
+    include_bearer_fallback: bool = False
+
+
+class BearerFallbackRequest(BaseModel):
+    bootstrap_proof: str = Field(..., min_length=16, max_length=256)
+
+
+def _session_binding_digest(user_email: str, sid: str) -> str:
+    return hmac.new(
+        SECRET_KEY.encode("utf-8"),
+        f"{user_email}:{sid}".encode("utf-8"),
+        hashlib.sha256,
+    ).hexdigest()
+
+
+async def _create_bearer_bootstrap_proof(
+    user_email: str,
+    sid: str,
+    origin: str,
+    ttl_seconds: int = 60,
+) -> str:
+    """Create a short-lived, single-use, session-and-origin-bound proof for on-demand Bearer fallback."""
+    proof = secrets.token_urlsafe(32)
+    proof_hash = hashlib.sha256(f"bearer_bootstrap:{proof}".encode("utf-8")).hexdigest()
+    now = datetime.now(timezone.utc)
+    await oauth_exchanges_collection.insert_one(
+        {
+            "code_hash": proof_hash,
+            "kind": "bearer_bootstrap",
+            "fallback_eligible": True,
+            "user_email": user_email,
+            "sid": sid,
+            "origin": origin,
+            "created_at": now,
+            "expires_at": now + timedelta(seconds=ttl_seconds),
+            "consumed_at": None,
+        }
+    )
+    return proof
+
+
+async def _issue_oauth_exchange_redirect(
+    *,
+    frontend_return_url: str,
+    user_email: str,
+    tx_nonce: str,
+    tx_challenge: str = "",
+    cleanup_fn,
+) -> RedirectResponse:
+    """Issue a short-lived, single-use, origin-and-transaction-bound OAuth exchange code."""
+    exchange_code = secrets.token_urlsafe(32)
+    code_hash = hashlib.sha256(exchange_code.encode("utf-8")).hexdigest()
+    now = datetime.now(timezone.utc)
+    await oauth_exchanges_collection.insert_one(
+        {
+            "code_hash": code_hash,
+            "user_email": user_email,
+            "origin": frontend_return_url,
+            "tx_nonce": tx_nonce,
+            "tx_challenge": tx_challenge or None,
+            "created_at": now,
+            "expires_at": now + timedelta(seconds=120),
+            "consumed_at": None,
+        }
+    )
+    redirect_url = f"{frontend_return_url}/#{urlencode({'oauth_code': exchange_code})}"
+    redirect_response = cleanup_fn(redirect_url)
+    redirect_response.headers["Cache-Control"] = "no-store"
+    redirect_response.headers["Pragma"] = "no-cache"
+
+    return_host = _extract_hostname(frontend_return_url)
+    if return_host == "cyphr.cfd" or return_host.endswith(".cyphr.cfd"):
+        samesite = "lax"
+    elif return_host in ("localhost", "127.0.0.1") or not IS_PRODUCTION:
+        samesite = COOKIE_SAMESITE
+    else:
+        samesite = "none"
+    secure_flag = IS_PRODUCTION or (samesite == "none")
+    set_secure_cookie(
+        redirect_response,
+        key="cyphr_oauth_tx",
+        value=tx_nonce,
+        httponly=True,
+        samesite=samesite,
+        secure=secure_flag,
+        max_age=120,
+    )
+    return redirect_response
+
+
+@app.post("/api/auth/oauth/exchange")
+@limiter.limit(RATE_LIMIT_LOGIN)
+async def exchange_oauth_code(request: Request, body_req: OAuthExchangeRequest, response: Response):
+    """Atomically exchange a single-use OAuth code for a persisted session and HttpOnly cookie."""
+    _require_m01_indexes_ready()
+    req_origin = _extract_request_origin(request)
+    if not req_origin or not is_origin_allowed(req_origin):
+        raise HTTPException(status_code=403, detail="Untrusted origin for OAuth exchange")
+
+    tx_cookie = request.cookies.get("cyphr_oauth_tx")
+    verifier = body_req.tx_verifier.strip() if body_req.tx_verifier else None
+    if not tx_cookie and not verifier:
+        raise HTTPException(status_code=401, detail="Missing OAuth transaction verifier")
+
+    code_hash = hashlib.sha256(body_req.code.strip().encode("utf-8")).hexdigest()
+    now = datetime.now(timezone.utc)
+    query_filter = {
+        "code_hash": code_hash,
+        "kind": {"$ne": "bearer_bootstrap"},
+        "consumed_at": None,
+        "expires_at": {"$gt": now},
+        "origin": req_origin,
+    }
+    if verifier:
+        query_filter["tx_challenge"] = hashlib.sha256(verifier.encode("utf-8")).hexdigest()
+    else:
+        query_filter["tx_nonce"] = tx_cookie
+        query_filter["tx_challenge"] = None
+    exchange_doc = await oauth_exchanges_collection.find_one_and_update(
+        query_filter,
+        {"$set": {"consumed_at": now}},
+    )
+    if not exchange_doc:
+        raise HTTPException(status_code=401, detail="Invalid, expired, or already used OAuth exchange code")
+
+    user_email = exchange_doc["user_email"]
+    user = await users_collection.find_one({"email": user_email})
+    if not user:
+        raise HTTPException(status_code=401, detail="User not found")
+    if _is_ambiguous_mixed_auth(user):
+        raise HTTPException(status_code=403, detail="Account requires ownership verification before access.")
+
+    from auth import ACCESS_TOKEN_EXPIRE_MINUTES
+    jwt_token = create_access_token(data={"sub": user["email"]})
+    payload = decode_access_token(jwt_token) or {}
+    session_id = str(payload["sid"])
+    await _create_persisted_session(user["email"], session_id)
+
+    samesite = get_cookie_samesite(request)
+    secure_flag = IS_PRODUCTION or (samesite == "none")
+    delete_secure_cookie(response, key="cyphr_oauth_tx", httponly=True, samesite=samesite, secure=secure_flag)
+    set_secure_cookie(
+        response,
+        key="access_token",
+        value=jwt_token,
+        httponly=True,
+        samesite=samesite,
+        secure=secure_flag,
+        max_age=ACCESS_TOKEN_EXPIRE_MINUTES * 60,
+    )
+    new_csrf = _issue_csrf_cookie(response, request, subject=user["email"], session_id=session_id, origin=req_origin)
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Pragma"] = "no-cache"
+    if body_req.include_bearer_fallback:
+        bearer_fallback = create_access_token(
+            data={"sub": user["email"], "sid": session_id},
+            expires_delta=timedelta(minutes=15),
+        )
+        return {
+            "access_token": bearer_fallback,
+            "token_type": "bearer",
+            "user": {"email": user["email"], "fullname": user["fullname"]},
+            "csrf_token": new_csrf,
+        }
+    bootstrap_proof = await _create_bearer_bootstrap_proof(user["email"], session_id, req_origin)
+    return {
+        "user": {"email": user["email"], "fullname": user["fullname"]},
+        "bootstrap_proof": bootstrap_proof,
+        "session_binding": _session_binding_digest(user["email"], session_id),
+        "csrf_token": new_csrf,
+    }
+
+
+@app.post("/api/auth/bearer-fallback")
+@limiter.limit(RATE_LIMIT_LOGIN)
+async def issue_bearer_fallback(request: Request, body_req: BearerFallbackRequest, response: Response):
+    """Exchange a single-use, origin-and-session-bound bootstrap proof for a short-lived Bearer token."""
+    _require_m01_indexes_ready()
+    req_origin = _extract_request_origin(request)
+    if not req_origin or not is_origin_allowed(req_origin):
+        raise HTTPException(status_code=403, detail="Untrusted origin for Bearer fallback")
+
+    creds = resolve_request_credentials(request)
+    if creds["status"] == "conflict":
+        raise HTTPException(status_code=401, detail="Conflicting authentication credentials")
+    if request.cookies.get("access_token") or (request.headers.get("authorization") or request.headers.get("Authorization")):
+        if creds["status"] == "authenticated":
+            raise HTTPException(status_code=403, detail="Bearer fallback is unnecessary when session credentials are already present")
+        raise HTTPException(status_code=401, detail="Cannot redeem Bearer bootstrap proof alongside invalid or stale credentials")
+
+    proof_hash = hashlib.sha256(f"bearer_bootstrap:{body_req.bootstrap_proof.strip()}".encode("utf-8")).hexdigest()
+    now = datetime.now(timezone.utc)
+    proof_doc = await oauth_exchanges_collection.find_one_and_update(
+        {
+            "code_hash": proof_hash,
+            "kind": "bearer_bootstrap",
+            "fallback_eligible": True,
+            "origin": req_origin,
+            "consumed_at": None,
+            "expires_at": {"$gt": now},
+        },
+        {"$set": {"consumed_at": now}},
+    )
+    if not proof_doc:
+        raise HTTPException(status_code=401, detail="Invalid, expired, or already used Bearer bootstrap proof")
+
+    user_email = proof_doc["user_email"]
+    session_id = str(proof_doc["sid"])
+    if not await _is_session_active(session_id, user_email):
+        raise HTTPException(status_code=401, detail="Session expired or revoked")
+
+    user = await users_collection.find_one({"email": user_email})
+    if not user:
+        raise HTTPException(status_code=401, detail="User not found")
+    if _is_ambiguous_mixed_auth(user):
+        raise HTTPException(status_code=403, detail="Account requires ownership verification before access.")
+
+    bearer_fallback = create_access_token(
+        data={"sub": user["email"], "sid": session_id},
+        expires_delta=timedelta(minutes=15),
+    )
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Pragma"] = "no-cache"
+    return {
+        "access_token": bearer_fallback,
+        "token_type": "bearer",
+    }
+
 
 @app.post("/api/logout")
 @limiter.limit(RATE_LIMIT_GENERAL)
 async def logout(request: Request, response: Response):
+    creds = resolve_request_credentials(request)
+    if creds.get("session_id"):
+        await _revoke_session(creds["session_id"])
     samesite = get_cookie_samesite(request)
     secure_flag = IS_PRODUCTION or (samesite == "none")
     delete_secure_cookie(
@@ -1365,12 +1684,18 @@ async def logout(request: Request, response: Response):
     )
     req_origin = _extract_request_origin(request) or ALLOWED_ORIGIN
     new_csrf = _issue_csrf_cookie(response, request, subject="anon", session_id="", origin=req_origin)
+    _set_no_store_headers(response)
     return {"message": "Logged out successfully", "csrf_token": new_csrf}
 
 @app.get("/api/me")
 @limiter.limit(RATE_LIMIT_GENERAL)
-async def get_me(request: Request, current_user: dict = Depends(get_current_user)):
-    return {"user": current_user}
+async def get_me(request: Request, response: Response, user_and_sid: tuple[dict, str] = Depends(get_current_user_with_session)):
+    _set_no_store_headers(response)
+    current_user, session_id = user_and_sid
+    return {
+        "user": current_user,
+        "session_binding": _session_binding_digest(current_user["email"], session_id),
+    }
 
 @app.get("/api/llm/providers")
 @limiter.limit(RATE_LIMIT_GENERAL)

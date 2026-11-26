@@ -727,10 +727,13 @@ print("SET_COOKIE:", set_cookie)
         app.dependency_overrides = {}
 
     @patch('main.decode_access_token')
+    @patch('main.sessions_collection.find_one', new_callable=AsyncMock)
     @patch('main.users_collection.find_one', new_callable=AsyncMock)
     @patch('main.chats_collection.find_one', new_callable=AsyncMock)
-    def test_27_chat_not_found_returns_404(self, mock_chats_find, mock_users_find, mock_decode):
-        mock_decode.return_value = {"sub": "test@example.com"}
+    def test_27_chat_not_found_returns_404(self, mock_chats_find, mock_users_find, mock_session_find, mock_decode):
+        from datetime import datetime, timedelta, timezone
+        mock_decode.return_value = {"sub": "test@example.com", "sid": "sid-27"}
+        mock_session_find.return_value = {"sid": "sid-27", "user_email": "test@example.com", "revoked_at": None, "expires_at": datetime.now(timezone.utc) + timedelta(minutes=30)}
         mock_users_find.return_value = {"email": "test@example.com", "fullname": "Test User"}
 
         # Simulate chat not found
@@ -748,10 +751,13 @@ print("SET_COOKIE:", set_cookie)
         self.assertIn("Chat not found", response.json()["detail"])
 
     @patch('main.decode_access_token')
+    @patch('main.sessions_collection.find_one', new_callable=AsyncMock)
     @patch('main.users_collection.find_one', new_callable=AsyncMock)
     @patch('main.chats_collection.find_one', new_callable=AsyncMock)
-    def test_28_chat_unexpected_exception_returns_500(self, mock_chats_find, mock_users_find, mock_decode):
-        mock_decode.return_value = {"sub": "test@example.com"}
+    def test_28_chat_unexpected_exception_returns_500(self, mock_chats_find, mock_users_find, mock_session_find, mock_decode):
+        from datetime import datetime, timedelta, timezone
+        mock_decode.return_value = {"sub": "test@example.com", "sid": "sid-28"}
+        mock_session_find.return_value = {"sid": "sid-28", "user_email": "test@example.com", "revoked_at": None, "expires_at": datetime.now(timezone.utc) + timedelta(minutes=30)}
         mock_users_find.return_value = {"email": "test@example.com", "fullname": "Test User"}
 
         # Simulate an unexpected exception in chats_collection.find_one
@@ -781,9 +787,11 @@ print("SET_COOKIE:", set_cookie)
         response = client.options('/api/login', headers=headers)
         self.assertNotEqual(response.headers.get('Access-Control-Allow-Origin'), 'http://localhost:5173')
 
+    @patch('main.oauth_exchanges_collection.insert_one', new_callable=unittest.mock.AsyncMock)
+    @patch('main.sessions_collection.insert_one', new_callable=unittest.mock.AsyncMock)
     @patch('main.users_collection.find_one', new_callable=unittest.mock.AsyncMock)
     @patch('main.users_collection.insert_one', new_callable=unittest.mock.AsyncMock)
-    def test_30_actual_auth_cookie_creation(self, mock_insert, mock_find):
+    def test_30_actual_auth_cookie_creation(self, mock_insert, mock_find, mock_session_insert, mock_exchange_insert):
         # 2. TEST ACTUAL AUTH COOKIE CREATION
         mock_find.return_value = None
         import main
@@ -961,11 +969,12 @@ print(main.IS_PRODUCTION)
         self.assertEqual(response2.status_code, 200)
 
     @patch('main.GOOGLE_CLIENT_SECRET', 'mock_google_client_secret')
+    @patch('main.oauth_exchanges_collection.insert_one', new_callable=AsyncMock)
     @patch('httpx.AsyncClient.post')
     @patch('main.id_token.verify_oauth2_token')
     @patch('main.users_collection.find_one')
     @patch('main.users_collection.insert_one')
-    def test_36_google_auth_email_verified(self, mock_insert, mock_find, mock_verify, mock_post):
+    def test_36_google_auth_email_verified(self, mock_insert, mock_find, mock_verify, mock_post, mock_exchange_insert):
         async def mock_none(*args, **kwargs): return None
         mock_find.side_effect = mock_none
         mock_insert.side_effect = mock_none
@@ -999,7 +1008,7 @@ print(main.IS_PRODUCTION)
         with temporary_cookies(client, {'google_oauth_state': s3, 'google_oauth_tx': tx3, 'google_oauth_redirect_uri': _cb_uri}):
             response3 = client.get(f'/api/auth/google/callback?code=mock_code&state={s3}', headers={'Origin': 'http://localhost:5173'}, follow_redirects=False)
         self.assertEqual(response3.status_code, 307)
-        self.assertIn("token=", response3.headers["Location"])
+        self.assertIn("oauth_code=", response3.headers["Location"])
 
     @patch('main.verify_password')
     @patch('main.users_collection.find_one')
@@ -2813,35 +2822,43 @@ class TestDynamicDualAuthAndMultiDomain(unittest.IsolatedAsyncioTestCase):
         self.assertIsNotNone(csrf_cookie)
         self.assertIn('samesite=lax', csrf_cookie.lower())
 
+    @patch('main.sessions_collection.find_one', new_callable=AsyncMock)
     @patch('main.users_collection.find_one', new_callable=AsyncMock)
-    def test_auth_via_cookie_only(self, mock_find):
-        from auth import create_access_token
+    def test_auth_via_cookie_only(self, mock_find, mock_session_find):
+        from auth import create_access_token, decode_access_token
+        from datetime import datetime, timedelta, timezone
         mock_find.return_value = {"email": "cookie_user@test.com", "fullname": "Cookie User"}
         token = create_access_token({"sub": "cookie_user@test.com"})
+        mock_session_find.return_value = {"sid": decode_access_token(token)["sid"], "user_email": "cookie_user@test.com", "revoked_at": None, "expires_at": datetime.now(timezone.utc) + timedelta(minutes=30)}
 
         with temporary_cookies(client, {'access_token': token}):
             response = client.get('/api/me')
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()['user']['email'], "cookie_user@test.com")
 
+    @patch('main.sessions_collection.find_one', new_callable=AsyncMock)
     @patch('main.users_collection.find_one', new_callable=AsyncMock)
-    def test_auth_via_bearer_header_only(self, mock_find):
-        from auth import create_access_token
+    def test_auth_via_bearer_header_only(self, mock_find, mock_session_find):
+        from auth import create_access_token, decode_access_token
+        from datetime import datetime, timedelta, timezone
         mock_find.return_value = {"email": "bearer_user@test.com", "fullname": "Bearer User"}
         token = create_access_token({"sub": "bearer_user@test.com"})
+        mock_session_find.return_value = {"sid": decode_access_token(token)["sid"], "user_email": "bearer_user@test.com", "revoked_at": None, "expires_at": datetime.now(timezone.utc) + timedelta(minutes=30)}
 
         client.cookies.clear()
         response = client.get('/api/me', headers={'Authorization': f'Bearer {token}'})
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()['user']['email'], "bearer_user@test.com")
 
+    @patch('main.sessions_collection.find_one', new_callable=AsyncMock)
     @patch('main.users_collection.find_one', new_callable=AsyncMock)
-    def test_auth_expired_cookie_bearer_fallback(self, mock_find):
-        from auth import create_access_token
-        from datetime import timedelta
+    def test_auth_expired_cookie_bearer_fallback(self, mock_find, mock_session_find):
+        from auth import create_access_token, decode_access_token
+        from datetime import datetime, timedelta, timezone
         mock_find.return_value = {"email": "fallback_user@test.com", "fullname": "Fallback User"}
         expired_token = create_access_token({"sub": "fallback_user@test.com"}, expires_delta=timedelta(minutes=-10))
         valid_token = create_access_token({"sub": "fallback_user@test.com"}, expires_delta=timedelta(minutes=60))
+        mock_session_find.return_value = {"sid": decode_access_token(valid_token)["sid"], "user_email": "fallback_user@test.com", "revoked_at": None, "expires_at": datetime.now(timezone.utc) + timedelta(minutes=30)}
 
         with temporary_cookies(client, {'access_token': expired_token}):
             response = client.get('/api/me', headers={'Authorization': f'Bearer {valid_token}'})
@@ -2860,9 +2877,10 @@ class TestDynamicDualAuthAndMultiDomain(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(response.status_code, 401)
         self.assertEqual(response.json()['detail'], "Not authenticated")
 
+    @patch('main.sessions_collection.insert_one', new_callable=AsyncMock)
     @patch('main.users_collection.find_one', new_callable=AsyncMock)
     @patch('main.verify_password')
-    def test_login_returns_dual_token_payload(self, mock_verify, mock_find):
+    def test_login_returns_dual_token_payload(self, mock_verify, mock_find, mock_session_insert):
         mock_find.return_value = {"email": "login@test.com", "fullname": "Login User", "hashed_password": "hash"}
         mock_verify.return_value = True
 
@@ -2872,7 +2890,7 @@ class TestDynamicDualAuthAndMultiDomain(unittest.IsolatedAsyncioTestCase):
         with temporary_cookies(client, {'csrf_token': csrf}):
             response = client.post(
                 '/api/login',
-                json={"email": "login@test.com", "password": "valid_password"},
+                json={"email": "login@test.com", "password": "valid_password", "include_bearer_fallback": True},
                 headers={'X-CSRF-Token': csrf, 'Origin': 'http://localhost:5173'}
             )
         self.assertEqual(response.status_code, 200)
@@ -2883,9 +2901,10 @@ class TestDynamicDualAuthAndMultiDomain(unittest.IsolatedAsyncioTestCase):
         set_cookies = response.headers.get_list('set-cookie')
         self.assertTrue(any(c.startswith('access_token=') for c in set_cookies))
 
+    @patch('main.sessions_collection.insert_one', new_callable=AsyncMock)
     @patch('main.users_collection.find_one', new_callable=AsyncMock)
     @patch('main.users_collection.insert_one', new_callable=AsyncMock)
-    def test_register_returns_dual_token_payload(self, mock_insert, mock_find):
+    def test_register_returns_dual_token_payload(self, mock_insert, mock_find, mock_session_insert):
         mock_find.return_value = None
         res_csrf = client.get('/api/csrf', headers={'Origin': 'http://localhost:5173'})
         csrf = res_csrf.json()['csrf_token']
@@ -2893,7 +2912,7 @@ class TestDynamicDualAuthAndMultiDomain(unittest.IsolatedAsyncioTestCase):
         with temporary_cookies(client, {'csrf_token': csrf}):
             response = client.post(
                 '/api/register',
-                json={"fullname": "Reg User", "email": "reg@test.com", "password": "valid_password"},
+                json={"fullname": "Reg User", "email": "reg@test.com", "password": "valid_password", "include_bearer_fallback": True},
                 headers={'X-CSRF-Token': csrf, 'Origin': 'http://localhost:5173'}
             )
         self.assertEqual(response.status_code, 200)
@@ -2933,12 +2952,15 @@ class TestDynamicDualAuthAndMultiDomain(unittest.IsolatedAsyncioTestCase):
         response = client.options('/api/login', headers=headers)
         self.assertNotEqual(response.headers.get('Access-Control-Allow-Origin'), 'https://evil-attacker.com')
 
+    @patch('main.sessions_collection.find_one', new_callable=AsyncMock)
     @patch('main.users_collection.find_one', new_callable=AsyncMock)
     @patch('main.chats_collection.insert_one', new_callable=AsyncMock)
-    def test_csrf_bearer_only_allowed_with_valid_origin(self, mock_insert, mock_find):
-        from auth import create_access_token
+    def test_csrf_bearer_only_allowed_with_valid_origin(self, mock_insert, mock_find, mock_session_find):
+        from auth import create_access_token, decode_access_token
+        from datetime import datetime, timedelta, timezone
         mock_find.return_value = {"email": "dual@test.com", "fullname": "Dual User"}
         token = create_access_token({"sub": "dual@test.com"})
+        mock_session_find.return_value = {"sid": decode_access_token(token)["sid"], "user_email": "dual@test.com", "revoked_at": None, "expires_at": datetime.now(timezone.utc) + timedelta(minutes=30)}
 
         client.cookies.clear()
         response = client.post(
@@ -3046,12 +3068,13 @@ class TestDynamicDualAuthAndMultiDomain(unittest.IsolatedAsyncioTestCase):
         self.assertIsNotNone(state_cookie)
         self.assertTrue('max-age=0' in state_cookie.lower() or 'expires=' in state_cookie.lower())
 
+    @patch('main.oauth_exchanges_collection.insert_one', new_callable=AsyncMock)
     @patch('httpx.AsyncClient.post')
     @patch('httpx.AsyncClient.get')
     @patch('main.users_collection.find_one', new_callable=AsyncMock)
     @patch('main.users_collection.insert_one', new_callable=AsyncMock)
     def test_github_oauth_success_uses_hash_fragment_and_evicts_cookie(
-        self, mock_insert, mock_find, mock_http_get, mock_http_post
+        self, mock_insert, mock_find, mock_http_get, mock_http_post, mock_exchange_insert
     ):
         mock_find.return_value = {
             "email": "gh_user@test.com",
@@ -3087,9 +3110,10 @@ class TestDynamicDualAuthAndMultiDomain(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(response.status_code, 307)
         location = response.headers.get('location', '')
-        # Verify hash fragment is used (#token=) instead of query parameter (?token=)
-        self.assertIn('/#token=', location)
+        # Verify hash fragment is used (#oauth_code=) instead of query parameter or raw JWT
+        self.assertIn('/#oauth_code=', location)
         self.assertNotIn('/?token=', location)
+        self.assertNotIn('#token=', location)
 
         # Verify state cookie is evicted
         set_cookies = response.headers.get_list('set-cookie')
@@ -3149,12 +3173,13 @@ class TestDynamicDualAuthAndMultiDomain(unittest.IsolatedAsyncioTestCase):
         self.assertIn('error=Authentication+failed+-+server+misconfigured', response.headers.get('location', ''))
 
     @patch('main.GOOGLE_CLIENT_SECRET', 'test_secret')
+    @patch('main.oauth_exchanges_collection.insert_one', new_callable=AsyncMock)
     @patch('httpx.AsyncClient.post')
     @patch('main.id_token.verify_oauth2_token')
     @patch('main.users_collection.find_one', new_callable=AsyncMock)
     @patch('main.users_collection.insert_one', new_callable=AsyncMock)
     def test_google_oauth_success_multi_domain_hash_token(
-        self, mock_insert, mock_find, mock_verify, mock_http_post
+        self, mock_insert, mock_find, mock_verify, mock_http_post, mock_exchange_insert
     ):
         mock_find.return_value = {"email": "google_user@test.com", "fullname": "Google User", "auth_provider": "google", "provider_id": "g-sub-1", "email_verified": True}
         mock_token_resp = MagicMock()
@@ -3179,7 +3204,7 @@ class TestDynamicDualAuthAndMultiDomain(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(response.status_code, 307)
         location = response.headers.get('location', '')
-        self.assertTrue(location.startswith('https://cyphr-rag.vercel.app/#token='))
+        self.assertTrue(location.startswith('https://cyphr-rag.vercel.app/#oauth_code='))
         set_cookies = response.headers.get_list('set-cookie')
         state_cookie = next((c for c in set_cookies if c.startswith('google_oauth_state=')), None)
         self.assertIsNotNone(state_cookie)
@@ -3251,9 +3276,20 @@ class TestDynamicDualAuthAndMultiDomain(unittest.IsolatedAsyncioTestCase):
             main.IS_PRODUCTION = orig_prod
 
         # Dual auth fallback via Bearer header works independently of cross-site cookies
+        from auth import decode_access_token
+        from datetime import datetime, timedelta, timezone
         token = create_access_token({"sub": "fallback_tenant@cyphr.io"})
-        with patch('main.users_collection.find_one', new_callable=AsyncMock) as mock_find:
+        with (
+            patch('main.users_collection.find_one', new_callable=AsyncMock) as mock_find,
+            patch('main.sessions_collection.find_one', new_callable=AsyncMock) as mock_session_find,
+        ):
             mock_find.return_value = {"email": "fallback_tenant@cyphr.io", "fullname": "Fallback Tenant"}
+            mock_session_find.return_value = {
+                "sid": decode_access_token(token)["sid"],
+                "user_email": "fallback_tenant@cyphr.io",
+                "revoked_at": None,
+                "expires_at": datetime.now(timezone.utc) + timedelta(minutes=30),
+            }
             client.cookies.clear()
             res = client.get('/api/me', headers={'Authorization': f'Bearer {token}', 'Origin': mirror_origin})
             self.assertEqual(res.status_code, 200)
@@ -3613,9 +3649,10 @@ class TestDynamicDualAuthAndMultiDomain(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(response.status_code, 401)
         self.assertIn("Invalid email or password", response.json().get("detail", ""))
 
+    @patch('main.sessions_collection.insert_one', new_callable=AsyncMock)
     @patch('main.users_collection.find_one')
     @patch('main.users_collection.insert_one')
-    def test_csrf_cookie_blocked_valid_signed_header_allowed_on_register(self, mock_insert, mock_find):
+    def test_csrf_cookie_blocked_valid_signed_header_allowed_on_register(self, mock_insert, mock_find, mock_session_insert):
         """Verify that when privacy browsers block 3rd-party cookies, registration succeeds with signed CSRF header."""
         async def mock_none(*args, **kwargs): return None
         mock_find.side_effect = mock_none
@@ -3630,7 +3667,7 @@ class TestDynamicDualAuthAndMultiDomain(unittest.IsolatedAsyncioTestCase):
 
         response = client.post(
             '/api/register',
-            json={"fullname": "Helium User", "email": "helium@example.com", "password": "securepassword123"},
+            json={"fullname": "Helium User", "email": "helium@example.com", "password": "securepassword123", "include_bearer_fallback": True},
             headers={'Origin': 'http://localhost:5173', 'X-CSRF-Token': token}
         )
         self.assertEqual(response.status_code, 200)

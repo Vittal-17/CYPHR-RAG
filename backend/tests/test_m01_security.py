@@ -366,8 +366,18 @@ def test_sec005_sec006_input_bounds_bcrypt_and_error_headers():
 
     # Empty title rejected (422)
     token = auth.create_access_token({"sub": "alice@example.com"})
-    with patch("main.users_collection.find_one", new_callable=AsyncMock) as mock_find_user:
+    from datetime import datetime, timedelta, timezone
+    with (
+        patch("main.users_collection.find_one", new_callable=AsyncMock) as mock_find_user,
+        patch("main.sessions_collection.find_one", new_callable=AsyncMock) as mock_find_session,
+    ):
         mock_find_user.return_value = {"email": "alice@example.com", "fullname": "Alice"}
+        mock_find_session.return_value = {
+            "sid": auth.decode_access_token(token)["sid"],
+            "user_email": "alice@example.com",
+            "revoked_at": None,
+            "expires_at": datetime.now(timezone.utc) + timedelta(minutes=30),
+        }
         client.cookies.clear()
         r2 = client.patch(
             "/api/chats/c1/title",
@@ -408,8 +418,16 @@ def test_sec005_sec006_input_bounds_bcrypt_and_error_headers():
         assert r4.status_code == 401
 
     # Unhandled 500 preserves CORS and security headers
-    with patch("main.users_collection.find_one", new_callable=AsyncMock, side_effect=RuntimeError("boom")):
-        token = auth.create_access_token({"sub": "alice@example.com"})
+    token = auth.create_access_token({"sub": "alice@example.com"})
+    with (
+        patch("main.sessions_collection.find_one", new_callable=AsyncMock, return_value={
+            "sid": auth.decode_access_token(token)["sid"],
+            "user_email": "alice@example.com",
+            "revoked_at": None,
+            "expires_at": datetime.now(timezone.utc) + timedelta(minutes=30),
+        }),
+        patch("main.users_collection.find_one", new_callable=AsyncMock, side_effect=RuntimeError("boom")),
+    ):
         client.cookies.clear()
         r5 = client.get(
             "/api/me",
@@ -506,11 +524,15 @@ def test_csrf_renewal_across_login_logout_missing_get_origin_and_dual_auth():
     pre_csrf = r_csrf.json()["csrf_token"]
 
     pw_hash = auth.hash_password("ValidPass123!")
-    with patch("main.users_collection.find_one", new_callable=AsyncMock) as mock_find:
+    sessions_col = InMemoryCollection()
+    with (
+        patch("main.users_collection.find_one", new_callable=AsyncMock) as mock_find,
+        patch("main.sessions_collection", sessions_col),
+    ):
         mock_find.return_value = {"email": "alice@example.com", "fullname": "Alice", "hashed_password": pw_hash}
         r_login = client.post(
             "/api/login",
-            json={"email": "alice@example.com", "password": "ValidPass123!"},
+            json={"email": "alice@example.com", "password": "ValidPass123!", "include_bearer_fallback": True},
             headers={"X-CSRF-Token": pre_csrf, "Origin": "http://localhost:5173"},
         )
         assert r_login.status_code == 200
@@ -518,18 +540,18 @@ def test_csrf_renewal_across_login_logout_missing_get_origin_and_dual_auth():
         assert renewed_csrf != pre_csrf
         access_tok = r_login.json()["access_token"]
 
-    # 2. Dual-auth browser flow (access_token cookie + Bearer header + renewed CSRF) succeeds on logout
-    r_logout = client.post(
-        "/api/logout",
-        headers={
-            "Authorization": f"Bearer {access_tok}",
-            "X-CSRF-Token": renewed_csrf,
-            "Origin": "http://localhost:5173",
-        },
-    )
-    assert r_logout.status_code == 200
-    post_logout_csrf = r_logout.json()["csrf_token"]
-    assert post_logout_csrf != renewed_csrf
+        # 2. Dual-auth browser flow (access_token cookie + Bearer header + renewed CSRF) succeeds on logout
+        r_logout = client.post(
+            "/api/logout",
+            headers={
+                "Authorization": f"Bearer {access_tok}",
+                "X-CSRF-Token": renewed_csrf,
+                "Origin": "http://localhost:5173",
+            },
+        )
+        assert r_logout.status_code == 200
+        post_logout_csrf = r_logout.json()["csrf_token"]
+        assert post_logout_csrf != renewed_csrf
 
 
 def test_mandatory_index_failure_blocks_startup_and_auth():
@@ -733,9 +755,19 @@ def test_migration_detects_cross_legacy_and_current_oauth_provider_collision():
 
 
 def test_legacy_jwt_quarantine_for_ambiguous_mixed_auth():
+    from datetime import datetime, timedelta, timezone
     token = auth.create_access_token({"sub": "mixed@example.com"})
     client.cookies.clear()
-    with patch("main.users_collection.find_one", new_callable=AsyncMock) as mock_find:
+    with (
+        patch("main.users_collection.find_one", new_callable=AsyncMock) as mock_find,
+        patch("main.sessions_collection.find_one", new_callable=AsyncMock) as mock_find_session,
+    ):
+        mock_find_session.return_value = {
+            "sid": auth.decode_access_token(token)["sid"],
+            "user_email": "mixed@example.com",
+            "revoked_at": None,
+            "expires_at": datetime.now(timezone.utc) + timedelta(minutes=30),
+        }
         mock_find.return_value = {
             "email": "mixed@example.com",
             "fullname": "Mixed User",

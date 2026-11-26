@@ -17,6 +17,8 @@ db = client[DB_NAME]
 collection = db[COLLECTION_NAME]
 users_collection = db["users"]
 chats_collection = db["chats"]
+sessions_collection = db["sessions"]
+oauth_exchanges_collection = db["oauth_exchanges"]
 
 async def check_db_connection():
     try:
@@ -113,9 +115,39 @@ async def ensure_m01_indexes(users_col=None) -> dict:
             )
             result[f"{provider}_provider_unique"] = True
 
+        if users_col is None:
+            await ensure_m02_indexes()
+
         M01_INDEX_STATUS = "ready"
         return result
     except Exception as exc:
         M01_INDEX_STATUS = "failed"
         logger.error("FATAL: Mandatory M-01 identity index verification failed: %s", exc)
         raise RuntimeError(f"Mandatory M-01 identity index verification failed: {exc}") from exc
+
+
+async def ensure_m02_indexes(sessions_col=None, oauth_exchanges_col=None) -> dict:
+    """
+    Idempotently ensure mandatory session and OAuth exchange indexes for M-02.
+    """
+    s_col = sessions_col if sessions_col is not None else sessions_collection
+    e_col = oauth_exchanges_col if oauth_exchanges_col is not None else oauth_exchanges_collection
+    result = {
+        "sessions_sid_unique": False,
+        "sessions_user_email": False,
+        "sessions_ttl": False,
+        "oauth_exchanges_code_hash_unique": False,
+        "oauth_exchanges_ttl": False,
+    }
+    await s_col.create_index("sid", unique=True, name="uniq_sessions_sid")
+    result["sessions_sid_unique"] = True
+    await s_col.create_index("user_email", name="idx_sessions_user_email")
+    result["sessions_user_email"] = True
+    await s_col.create_index("expires_at", expireAfterSeconds=0, name="ttl_sessions_expires_at")
+    result["sessions_ttl"] = True
+
+    await e_col.create_index("code_hash", unique=True, name="uniq_oauth_exchanges_code_hash")
+    result["oauth_exchanges_code_hash_unique"] = True
+    await e_col.create_index("expires_at", expireAfterSeconds=0, name="ttl_oauth_exchanges_expires_at")
+    result["oauth_exchanges_ttl"] = True
+    return result
