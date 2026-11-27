@@ -69,6 +69,7 @@ const ChatBox = ({
   providerId,
   modelId,
   modelLabel,
+  modelAvailable = true,
   documentCount = 0,
   onOpenKnowledgeBase,
   onDocumentUploaded,
@@ -151,7 +152,7 @@ const ChatBox = ({
 
   const handleSend = useCallback(async () => {
     const question = input.trim();
-    if (!question || isLoading) return;
+    if (!question || isLoading || !modelAvailable) return;
 
     const chatIdAtSend = activeChatId;
     const entry = { chatId: chatIdAtSend, valid: true };
@@ -216,7 +217,7 @@ const ChatBox = ({
       if (inFlightRef.current === entry) inFlightRef.current = null;
       if (entry.valid && mountedRef.current) setIsLoading(false);
     }
-  }, [input, isLoading, activeChatId, providerId, modelId, reduceMotion, onChatCreated, onChatRenamed]);
+  }, [input, isLoading, activeChatId, providerId, modelId, modelAvailable, reduceMotion, onChatCreated, onChatRenamed]);
 
   const handleCopy = useCallback(async (index, content) => {
     if (!navigator.clipboard?.writeText) {
@@ -337,6 +338,7 @@ const ChatBox = ({
         isLoading={isLoading}
         documentCount={documentCount}
         modelLabel={modelLabel}
+        modelAvailable={modelAvailable}
         onOpenKnowledgeBase={onOpenKnowledgeBase}
         onDocumentUploaded={onDocumentUploaded}
       />

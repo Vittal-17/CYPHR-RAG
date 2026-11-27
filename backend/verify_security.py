@@ -1,6 +1,6 @@
 import config
 import unittest
-from unittest.mock import patch, MagicMock, AsyncMock
+from unittest.mock import patch, MagicMock, AsyncMock, ANY
 from fastapi.testclient import TestClient
 import sys
 import os
@@ -69,7 +69,7 @@ class TestCYPHRSecurityAndRAG(unittest.IsolatedAsyncioTestCase):
         with temporary_cookies(client, {"csrf_token": csrf_token}):
             response = client.post(
                 "/chat",
-                json={"message": "Test message", "chat_id": "fake-123", "provider": "tokenforge", "model": "claude-opus-5"},
+                json={"message": "Test message", "chat_id": "fake-123", "provider": "gemini", "model": "gemini-2.5-flash"},
                 headers={"X-CSRF-Token": csrf_token, "Origin": "http://localhost:5173"}
             )
 
@@ -120,7 +120,7 @@ class TestCYPHRSecurityAndRAG(unittest.IsolatedAsyncioTestCase):
         csrf_token = _csrf_for()
         test_cases = [
             ("gemini", "gemini-3.5-flash-lite"),
-            ("tokenforge", "claude-opus-5"),
+            ("groq", "openai/gpt-oss-20b"),
             ("groq", "openai/gpt-oss-120b")
         ]
         for prov, mod in test_cases:
@@ -2372,7 +2372,10 @@ class TestRuntimeRouting(unittest.IsolatedAsyncioTestCase):
             llm_providers.PROVIDER_REGISTRY["gemini"].enabled = True
             res = await generate_chat_response("query", "user@test.com", "gemini", "gemini-2.5-flash")
 
-            mock_openai_cls.assert_called_with(api_key="fake", base_url="https://generativelanguage.googleapis.com/v1beta/openai/")
+            mock_openai_cls.assert_called_with(
+                api_key="set-by-provider-transport", base_url="https://generativelanguage.googleapis.com/v1beta/openai/",
+                http_client=ANY, max_retries=0,
+            )
             mock_instance.chat.completions.create.assert_called_once()
             _, kwargs = mock_instance.chat.completions.create.call_args
             self.assertEqual(kwargs["model"], "gemini-2.5-flash")
@@ -2400,7 +2403,10 @@ class TestRuntimeRouting(unittest.IsolatedAsyncioTestCase):
 
             res = await generate_chat_response("query", "user@test.com", "groq", "openai/gpt-oss-120b")
 
-            mock_openai_cls.assert_called_with(api_key="fake_groq", base_url="https://api.groq.com/openai/v1")
+            mock_openai_cls.assert_called_with(
+                api_key="set-by-provider-transport", base_url="https://api.groq.com/openai/v1/",
+                http_client=ANY, max_retries=0,
+            )
             mock_instance.chat.completions.create.assert_called_once()
             _, kwargs = mock_instance.chat.completions.create.call_args
             self.assertEqual(kwargs["model"], "openai/gpt-oss-120b")
@@ -2428,7 +2434,10 @@ class TestRuntimeRouting(unittest.IsolatedAsyncioTestCase):
 
             res = await generate_chat_response("query", "user@test.com", "groq", "openai/gpt-oss-20b")
 
-            mock_openai_cls.assert_called_with(api_key="fake_groq", base_url="https://api.groq.com/openai/v1")
+            mock_openai_cls.assert_called_with(
+                api_key="set-by-provider-transport", base_url="https://api.groq.com/openai/v1/",
+                http_client=ANY, max_retries=0,
+            )
             mock_instance.chat.completions.create.assert_called_once()
             _, kwargs = mock_instance.chat.completions.create.call_args
             self.assertEqual(kwargs["model"], "openai/gpt-oss-20b")
@@ -2449,7 +2458,10 @@ class TestRuntimeRouting(unittest.IsolatedAsyncioTestCase):
 
             title = await generate_auto_title("hello")
 
-            mock_openai_cls.assert_called_with(api_key="fake_groq", base_url="https://api.groq.com/openai/v1")
+            mock_openai_cls.assert_called_with(
+                api_key="set-by-provider-transport", base_url="https://api.groq.com/openai/v1/",
+                http_client=ANY, max_retries=0,
+            )
             mock_instance.chat.completions.create.assert_called_once()
             _, kwargs = mock_instance.chat.completions.create.call_args
             self.assertEqual(kwargs["model"], "openai/gpt-oss-20b")
@@ -2554,7 +2566,7 @@ class TestProviderRegistry(unittest.IsolatedAsyncioTestCase):
         with temporary_cookies(client, {"csrf_token": csrf_token}):
             response = client.post(
                 "/chat",
-                json={"message": "First message", "chat_id": "fake-123", "provider": "tokenforge", "model": "claude-opus-5"},
+                json={"message": "First message", "chat_id": "fake-123", "provider": "gemini", "model": "gemini-2.5-flash"},
                 headers={"X-CSRF-Token": csrf_token, "Origin": "http://localhost:5173"}
             )
         self.assertEqual(response.status_code, 200)
@@ -2609,7 +2621,7 @@ class TestProviderRegistry(unittest.IsolatedAsyncioTestCase):
         with temporary_cookies(client, {"csrf_token": csrf_token}):
             response = client.post(
                 "/chat",
-                json={"message": "Subsequent message", "chat_id": "fake-123", "provider": "tokenforge", "model": "claude-opus-5"},
+                json={"message": "Subsequent message", "chat_id": "fake-123", "provider": "gemini", "model": "gemini-2.5-flash"},
                 headers={"X-CSRF-Token": csrf_token, "Origin": "http://localhost:5173"}
             )
         self.assertEqual(response.status_code, 200)
@@ -2637,7 +2649,7 @@ class TestProviderRegistry(unittest.IsolatedAsyncioTestCase):
         with temporary_cookies(client, {"csrf_token": csrf_token}):
             response = client.post(
                 "/chat",
-                json={"message": "Test message", "chat_id": "fake-123", "provider": "tokenforge", "model": "claude-opus-5"},
+                json={"message": "Test message", "chat_id": "fake-123", "provider": "gemini", "model": "gemini-2.5-flash"},
                 headers={"X-CSRF-Token": csrf_token, "Origin": "http://localhost:5173"}
             )
 
@@ -2676,7 +2688,7 @@ class TestProviderRegistry(unittest.IsolatedAsyncioTestCase):
         with temporary_cookies(client, {"csrf_token": csrf_token}):
             response = client.post(
                 "/chat",
-                json={"message": "Test message", "chat_id": "fake-123", "provider": "tokenforge", "model": "claude-opus-5"},
+                json={"message": "Test message", "chat_id": "fake-123", "provider": "gemini", "model": "gemini-2.5-flash"},
                 headers={"X-CSRF-Token": csrf_token, "Origin": "http://localhost:5173"}
             )
 
@@ -2714,7 +2726,7 @@ class TestProviderRegistry(unittest.IsolatedAsyncioTestCase):
         with temporary_cookies(client, {"csrf_token": csrf_token}):
             response = client.post(
                 "/chat",
-                json={"message": "Tell me about printing", "chat_id": "fake-123", "provider": "tokenforge", "model": "claude-opus-5"},
+                json={"message": "Tell me about printing", "chat_id": "fake-123", "provider": "gemini", "model": "gemini-2.5-flash"},
                 headers={"X-CSRF-Token": csrf_token, "Origin": "http://localhost:5173"}
             )
 

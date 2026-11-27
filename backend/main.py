@@ -2,15 +2,19 @@ from collections import OrderedDict
 import config
 from fastapi import FastAPI, UploadFile, File, HTTPException, Response, Depends, Cookie, Header
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.exceptions import RequestValidationError
+from fastapi.exception_handlers import request_validation_exception_handler
 import database
 from database import check_db_connection, ensure_m01_indexes, users_collection, chats_collection, collection, sessions_collection, oauth_exchanges_collection
-from llm_providers import get_public_provider_catalog
+from llm_providers import close_provider_clients, get_public_provider_catalog, resolve_provider
+from embeddings import EmbeddingConfigurationError, EmbeddingError, resolve_embedding
+from provider_privacy import ProviderPolicyError, ProviderRequestError, ProviderSelectionError
 from services import process_and_store_document, generate_chat_response, generate_auto_title
 from auth import get_password_hash, verify_password, create_access_token, decode_access_token, SECRET_KEY
 import uvicorn
 import uuid
 import re
-from pydantic import BaseModel, EmailStr, Field, field_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 from pymongo.errors import DuplicateKeyError
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
@@ -187,10 +191,21 @@ async def lifespan(app: FastAPI):
     yield
     from embeddings import close_embedding_provider
     await close_embedding_provider()
+    await close_provider_clients()
 
 app = FastAPI(title="CYPHR Backend", lifespan=lifespan)
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, custom_rate_limit_handler)
+
+@app.exception_handler(RequestValidationError)
+async def redact_chat_validation_error(request: Request, exc: RequestValidationError):
+    if request.url.path == "/chat":
+        return JSONResponse(
+            status_code=422,
+            content={"detail": "Invalid chat request. Send a message and an available provider/model selection."},
+        )
+    return await request_validation_exception_handler(request, exc)
+
 
 @app.exception_handler(Exception)
 async def global_exception_handler(request: Request, exc: Exception):
@@ -734,6 +749,8 @@ class GoogleAuthRequest(BaseModel):
     credential: str = Field(..., min_length=1, max_length=8192)
 
 class ChatRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     message: str = Field(..., min_length=1, max_length=16000)
     chat_id: str | None = Field(default=None, max_length=128)
     provider: str | None = Field(default=None, max_length=64)
@@ -1699,7 +1716,12 @@ async def get_me(request: Request, response: Response, user_and_sid: tuple[dict,
 
 @app.get("/api/llm/providers")
 @limiter.limit(RATE_LIMIT_GENERAL)
-async def get_llm_providers(request: Request, current_user: dict = Depends(get_current_user)):
+async def get_llm_providers(request: Request, response: Response, current_user: dict = Depends(get_current_user)):
+    _set_no_store_headers(response)
+    try:
+        resolve_embedding()
+    except EmbeddingConfigurationError:
+        return {"providers": [], "default_provider": None, "default_model": None}
     return get_public_provider_catalog()
 
 
@@ -1773,13 +1795,15 @@ async def upload_document(request: Request, file: UploadFile = File(...), curren
     try:
         await process_and_store_document(file.filename, bytes(contents), current_user["email"])
         return {"message": f"Successfully processed and stored {file.filename}"}
+    except EmbeddingConfigurationError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from None
     except ValueError as ve:
         error_msg = str(ve)
         if "too many" in error_msg.lower():
             raise HTTPException(status_code=413, detail=error_msg)
         raise HTTPException(status_code=400, detail=error_msg)
     except Exception as e:
-        logger.exception("CRITICAL ERROR in upload_document")
+        logger.error("Document processing failed.")
         # Only pass through our own controlled Exception messages, otherwise generic 500
         safe_messages = ["Failed to generate embeddings. Upload aborted.", "Database insertion failed. Upload aborted."]
         detail = str(e) if str(e) in safe_messages else "An internal server error occurred while processing the document."
@@ -1820,15 +1844,22 @@ async def delete_chat(request: Request, chat_id: str, current_user: dict = Depen
 @app.post("/chat")
 @limiter.limit(RATE_LIMIT_CHAT)
 async def chat(request: Request, body_req: ChatRequest, current_user: dict = Depends(get_current_user)):
-    request_obj = request
     request = body_req
     try:
         chat_id = request.chat_id
-        is_new_chat = False
+        is_new_chat = not chat_id
+        chat_exists = None
+        if not is_new_chat:
+            chat_exists = await chats_collection.find_one({"chat_id": chat_id, "user_email": current_user["email"]})
+            if not chat_exists:
+                raise HTTPException(status_code=404, detail="Chat not found")
 
-        if not chat_id:
+        # Reject blocked chat choices before any provider sees the prompt, including utility calls.
+        resolve_provider(request.provider, request.model)
+        resolve_embedding()
+
+        if is_new_chat:
             chat_id = str(uuid.uuid4())
-            is_new_chat = True
             chat_doc = {
                 "chat_id": chat_id,
                 "user_email": current_user["email"],
@@ -1837,10 +1868,11 @@ async def chat(request: Request, body_req: ChatRequest, current_user: dict = Dep
                 "messages": []
             }
             await chats_collection.insert_one(chat_doc)
-        else:
-            chat_exists = await chats_collection.find_one({"chat_id": chat_id, "user_email": current_user["email"]})
-            if not chat_exists:
-                raise HTTPException(status_code=404, detail="Chat not found")
+
+        chat_kwargs = {"provider_id": request.provider, "model_id": request.model}
+        if chat_exists and chat_exists.get("messages"):
+            chat_kwargs["chat_history"] = chat_exists["messages"]
+        answer = await generate_chat_response(request.message, current_user["email"], **chat_kwargs)
 
         # Auto-title logic
         chat_title = "New Conversation"
@@ -1856,12 +1888,6 @@ async def chat(request: Request, body_req: ChatRequest, current_user: dict = Dep
                     {"$set": {"title": new_title}}
                 )
                 generated_title = new_title
-
-        # Generate response
-        chat_kwargs = {"provider_id": request.provider, "model_id": request.model}
-        if not is_new_chat and chat_exists and chat_exists.get("messages"):
-            chat_kwargs["chat_history"] = chat_exists.get("messages", [])
-        answer = await generate_chat_response(request.message, current_user["email"], **chat_kwargs)
 
         # Update chat thread
         user_msg = {"role": "user", "content": request.message, "timestamp": datetime.now(timezone.utc)}
@@ -1884,9 +1910,17 @@ async def chat(request: Request, body_req: ChatRequest, current_user: dict = Dep
         return response_payload
     except HTTPException:
         raise
-    except Exception as e:
-        logger.exception("CRITICAL CHAT ERROR")
-        raise HTTPException(status_code=500, detail="Failed to generate response. Please try again.")
+    except ProviderSelectionError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from None
+    except (ProviderPolicyError, EmbeddingConfigurationError) as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from None
+    except ProviderRequestError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from None
+    except EmbeddingError:
+        raise HTTPException(status_code=502, detail="The embedding request failed. Please try again.") from None
+    except Exception:
+        logger.error("Chat generation failed.")
+        raise HTTPException(status_code=500, detail="Failed to generate response. Please try again.") from None
 
 if __name__ == "__main__":
     uvicorn.run("main:app", host="0.0.0.0", port=8000, workers=1, reload=not IS_PRODUCTION, proxy_headers=True, forwarded_allow_ips=os.getenv("FORWARDED_ALLOW_IPS", "127.0.0.1"))

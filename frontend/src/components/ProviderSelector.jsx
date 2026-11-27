@@ -124,7 +124,7 @@ const ProviderSelector = ({
   }
 
   if (status === 'error' || providers.length === 0) {
-    const label = status === 'error' ? 'Models unavailable' : 'No models configured';
+    const label = status === 'error' ? 'Models unavailable' : 'No approved models available';
     return (
       <span className="chip tip tip-below border-warning/30 text-warning" data-tip={label} role="status">
         <AlertTriangle className="h-3.5 w-3.5" />

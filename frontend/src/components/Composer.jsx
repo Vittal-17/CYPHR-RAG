@@ -20,6 +20,7 @@ const Composer = ({
   isLoading = false,
   documentCount = 0,
   modelLabel,
+  modelAvailable = true,
   onOpenKnowledgeBase,
   onDocumentUploaded,
 }) => {
@@ -37,7 +38,7 @@ const Composer = ({
     node.style.height = `${Math.min(node.scrollHeight, MAX_TEXTAREA_HEIGHT)}px`;
   }, [value]);
 
-  const canSend = value.trim().length > 0 && !isLoading;
+  const canSend = value.trim().length > 0 && !isLoading && modelAvailable;
 
   const submit = useCallback(
     (event) => {

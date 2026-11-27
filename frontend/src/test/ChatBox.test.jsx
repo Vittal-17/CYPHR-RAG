@@ -20,6 +20,27 @@ describe('components/ChatBox - Stable Message Identity & Lifecycles', () => {
     expect(screen.getByText('Ask your documents anything')).toBeInTheDocument();
   });
 
+  it('keeps a draft and blocks both send actions until a model is available', async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<ChatBox activeChatId={null} modelAvailable={false} />);
+    const input = screen.getByRole('textbox', { name: 'Ask a question about your documents' });
+    const send = screen.getByRole('button', { name: 'Send message' });
+
+    await user.type(input, 'Synthetic draft');
+    await user.keyboard('{Enter}');
+    await user.click(send);
+    expect(send).toBeDisabled();
+    expect(input).toHaveValue('Synthetic draft');
+    expect(axios.post).not.toHaveBeenCalled();
+
+    axios.post.mockResolvedValueOnce({ data: { response: 'Synthetic answer' } });
+    rerender(<ChatBox activeChatId={null} modelAvailable providerId="groq" modelId="openai/gpt-oss-20b" />);
+    await user.click(send);
+    expect(axios.post).toHaveBeenCalledWith('/chat', {
+      message: 'Synthetic draft', chat_id: null, provider: 'groq', model: 'openai/gpt-oss-20b',
+    });
+  });
+
   it('loads chat history and assigns stable unique message IDs', async () => {
     const mockMessages = [
       { role: 'user', content: 'What was the Q2 revenue?' },

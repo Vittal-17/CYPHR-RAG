@@ -61,6 +61,10 @@ MONGODB_COLLECTION_NAME="documents"
 EMBEDDING_PROVIDER="jina"
 JINA_API_KEY="YOUR_JINA_API_KEY"
 
+# External processing is disabled until the deployment approves providers.
+# Example after approval: PROVIDER_PRIVACY_APPROVALS="jina,groq"
+PROVIDER_PRIVACY_APPROVALS=""
+
 # Authentication & Security
 ENVIRONMENT="development"  # set to "production" in production
 JWT_SECRET_KEY="YOUR_SUPER_SECRET_KEY_MIN_32_CHARS"
@@ -74,13 +78,9 @@ LLM_DEFAULT_MODEL="openai/gpt-oss-20b"
 
 LLM_GROQ_ENABLED="true"
 GROQ_API_KEY="YOUR_GROQ_API_KEY"
-
-LLM_TOKENFORGE_ENABLED="false"
-# TOKENFORGE_API_KEY="YOUR_TOKENFORGE_KEY"
-
-LLM_GOROUTER_ENABLED="false"
-# GOROUTER_API_KEY="YOUR_GOROUTER_KEY"
 ```
+
+Review the [provider approval criteria and data flows](docs/remediation/M-02b/REPORT.md) before enabling external processing. Chat requires approved embeddings and at least one approved, enabled LLM.
 
 ### 1. Backend Setup
 

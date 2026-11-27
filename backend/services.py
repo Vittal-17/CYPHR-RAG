@@ -5,18 +5,17 @@ import re
 import logging
 from pypdf import PdfReader
 from database import collection
-from openai import AsyncOpenAI
 
 from embeddings import (
     get_embedding_provider,
     EMBEDDING_BATCH_SIZE,
-    EmbeddingError,
+    EmbeddingConfigurationError,
     EmbeddingQuotaError
 )
 
 logger = logging.getLogger(__name__)
 
-from llm_providers import get_provider_client
+from llm_providers import TITLE_PROVIDER, TITLE_MODEL, create_completion, get_provider_client
 
 MAX_PDF_PAGES = int(os.getenv("MAX_PDF_PAGES", 200))
 MAX_CHUNKS_PER_DOCUMENT = int(os.getenv("MAX_CHUNKS_PER_DOCUMENT", 5000))
@@ -156,9 +155,11 @@ async def process_and_store_document(filename: str, pdf_bytes: bytes, user_email
         except EmbeddingQuotaError as e:
             logger.error("Upload aborted due to quota exhaustion.")
             raise Exception("Embedding quota exhausted. Please try again later.") from e
-        except Exception as e:
-            logger.exception("Error processing chunk batch from %s", filename)
-            raise Exception("Failed to generate embeddings. Upload aborted.") from e
+        except EmbeddingConfigurationError:
+            raise
+        except Exception:
+            logger.warning("Upload aborted because document embedding failed.")
+            raise RuntimeError("Failed to generate embeddings. Upload aborted.") from None
 
         for chunk_info, emb in zip(batch, batch_embeddings):
             doc_item = {
@@ -179,9 +180,9 @@ async def process_and_store_document(filename: str, pdf_bytes: bytes, user_email
     if docs_to_insert:
         try:
             await collection.insert_many(docs_to_insert)
-        except Exception as e:
-            logger.exception("MongoDB insertion failed for %s", filename)
-            raise Exception("Database insertion failed. Upload aborted.")
+        except Exception:
+            logger.error("Document storage failed. Upload aborted.")
+            raise RuntimeError("Database insertion failed. Upload aborted.") from None
 
 def match_target_document(query: str, all_filenames: list[str], chat_history: list[dict] | None = None) -> str | None:
     """Matches query to a specific document via exact filename, extension-free stem, document aliases, or conversational affinity."""
@@ -256,7 +257,6 @@ async def condense_query_with_history(query: str, chat_history: list[dict] | Non
         return query
 
     try:
-        from llm_providers import TITLE_PROVIDER, TITLE_MODEL
         client, _, resolved_model = get_provider_client(TITLE_PROVIDER, TITLE_MODEL)
 
         history_snippet = []
@@ -273,7 +273,8 @@ async def condense_query_with_history(query: str, chat_history: list[dict] | Non
             f"History:\n" + "\n".join(history_snippet) + f"\n\nFollow-up: {query}\n\nStandalone Search Query:"
         )
 
-        res = await client.chat.completions.create(
+        res = await create_completion(
+            client,
             model=resolved_model,
             messages=[{"role": "user", "content": condense_prompt}],
             max_completion_tokens=64,
@@ -281,10 +282,9 @@ async def condense_query_with_history(query: str, chat_history: list[dict] | Non
         )
         condensed = res.choices[0].message.content.strip().replace('"', "")
         if condensed and len(condensed) > 3:
-            logger.info("Condensed query: '%s' -> '%s'", query, condensed)
             return condensed
-    except Exception as e:
-        logger.warning("Query condensation failed, falling back to original: %s", e)
+    except Exception:
+        logger.warning("Query condensation unavailable. Using the original query.")
 
     return query
 
@@ -297,73 +297,74 @@ async def generate_chat_response(
     chat_history: list[dict] | None = None,
 ) -> str:
     """Searches MongoDB for relevant chunks, isolates tenant data, and formats a sourced response."""
-    try:
-        # 1. Query database for all unique filenames belonging to the user efficiently
-        all_filenames = await collection.distinct("filename", {"user_email": user_email})
+    client, _, resolved_model = get_provider_client(provider_id, model_id)
+    provider = get_embedding_provider()
 
-        # 2. Match Target Document with affinity and alias support
-        target_filename = match_target_document(query, all_filenames, chat_history)
+    # 1. Query database for all unique filenames belonging to the user efficiently
+    all_filenames = await collection.distinct("filename", {"user_email": user_email})
 
-        # 3. Dynamic Vector Search Filtering (Strict multi-tenant isolation)
-        vector_filter = {
-            "user_email": {"$eq": user_email}
-        }
-        if target_filename:
-            vector_filter["filename"] = {"$eq": target_filename}
+    # 2. Match Target Document with affinity and alias support
+    target_filename = match_target_document(query, all_filenames, chat_history)
 
-        # 4. Condense conversational follow-up query if applicable (0 extra LLM calls on turn 1)
-        search_query = await condense_query_with_history(query, chat_history)
+    # 3. Dynamic Vector Search Filtering (Strict multi-tenant isolation)
+    vector_filter = {
+        "user_email": {"$eq": user_email}
+    }
+    if target_filename:
+        vector_filter["filename"] = {"$eq": target_filename}
 
-        # 5. Embed query with Jina v3 task adapter
-        provider = get_embedding_provider()
-        query_embedding = await provider.embed_query(search_query)
+    # 4. Condense conversational follow-up query if applicable (0 extra LLM calls on turn 1)
+    search_query = await condense_query_with_history(query, chat_history)
 
-        # 6. Adaptive Top-K Retrieval Depth
-        search_query_lower = search_query.lower()
-        aggregation_keywords = {"all", "every", "list", "summarize", "projects", "experience", "complete", "entire", "overview", "full"}
-        query_words = set(re.findall(r"\b\w+\b", search_query_lower))
+    # 5. Embed query with Jina v3 task adapter
+    query_embedding = await provider.embed_query(search_query)
 
-        if (query_words & aggregation_keywords) or (len(all_filenames) == 1 and target_filename):
-            retrieval_limit = 12
-            num_candidates = 60
-        else:
-            retrieval_limit = 6
-            num_candidates = 50
+    # 6. Adaptive Top-K Retrieval Depth
+    search_query_lower = search_query.lower()
+    aggregation_keywords = {"all", "every", "list", "summarize", "projects", "experience", "complete", "entire", "overview", "full"}
+    query_words = set(re.findall(r"\b\w+\b", search_query_lower))
 
-        # MongoDB Atlas Vector Search Pipeline with strict multi-tenant isolation
-        pipeline = [
-            {
-                "$vectorSearch": {
-                    "index": "vector_index",
-                    "path": "embedding",
-                    "queryVector": query_embedding,
-                    "numCandidates": num_candidates,
-                    "limit": retrieval_limit,
-                    "filter": vector_filter
-                }
-            },
-            {
-                "$project": {
-                    "text": 1,
-                    "filename": 1,
-                    "page": 1,
-                    "score": {"$meta": "vectorSearchScore"}
-                }
+    if (query_words & aggregation_keywords) or (len(all_filenames) == 1 and target_filename):
+        retrieval_limit = 12
+        num_candidates = 60
+    else:
+        retrieval_limit = 6
+        num_candidates = 50
+
+    # MongoDB Atlas Vector Search Pipeline with strict multi-tenant isolation
+    pipeline = [
+        {
+            "$vectorSearch": {
+                "index": "vector_index",
+                "path": "embedding",
+                "queryVector": query_embedding,
+                "numCandidates": num_candidates,
+                "limit": retrieval_limit,
+                "filter": vector_filter
             }
-        ]
+        },
+        {
+            "$project": {
+                "text": 1,
+                "filename": 1,
+                "page": 1,
+                "score": {"$meta": "vectorSearchScore"}
+            }
+        }
+    ]
 
-        cursor = collection.aggregate(pipeline)
-        results = await cursor.to_list(length=retrieval_limit)
+    cursor = collection.aggregate(pipeline)
+    results = await cursor.to_list(length=retrieval_limit)
 
-        context_parts = []
-        for res in results:
-            filename = res.get('filename', 'Unknown File')
-            page = res.get('page', 1)
-            context_parts.append(f"Source: {filename} (Page {page})\nContext: {res.get('text')}")
+    context_parts = []
+    for res in results:
+        filename = res.get('filename', 'Unknown File')
+        page = res.get('page', 1)
+        context_parts.append(f"Source: {filename} (Page {page})\nContext: {res.get('text')}")
 
-        context = "\n\n".join(context_parts)
+    context = "\n\n".join(context_parts)
 
-        prompt = f"""You are CYPHR, a precise and highly analytical knowledge assistant.
+    prompt = f"""You are CYPHR, a precise and highly analytical knowledge assistant.
 The user has access to the following files in their Knowledge Base: {all_filenames}
 
 Answer the user's question explicitly relying on the provided context chunks inside the <context> XML tags below.
@@ -384,94 +385,88 @@ Question:
 {query}
 """
 
-        # Build messages payload with conversational history
-        messages = [{"role": "system", "content": prompt}]
-        if chat_history:
-            # If the session has earlier turns beyond the recent window, anchor the initial inquiry
-            if len(chat_history) > 10:
-                first_user_turn = next((m.get("content") for m in chat_history if m.get("role") == "user"), None)
-                if first_user_turn:
-                    messages.append({
-                        "role": "system",
-                        "content": f"[Conversation context: This chat session originally began with the user asking: '{first_user_turn[:300]}']"
-                    })
+    # Build messages payload with conversational history
+    messages = [{"role": "system", "content": prompt}]
+    if chat_history:
+        # If the session has earlier turns beyond the recent window, anchor the initial inquiry
+        if len(chat_history) > 10:
+            first_user_turn = next((m.get("content") for m in chat_history if m.get("role") == "user"), None)
+            if first_user_turn:
+                messages.append({
+                    "role": "system",
+                    "content": f"[Conversation context: This chat session originally began with the user asking: '{first_user_turn[:300]}']"
+                })
 
-            # Pass up to the last 10 messages (5 complete turns)
-            for m in chat_history[-10:]:
-                role = "assistant" if m.get("role") == "assistant" else "user"
-                content = (m.get("content") or "").strip()
-                # Compact assistant responses in history to 400 chars to conserve free-tier tokens
-                if role == "assistant" and len(content) > 400:
-                    content = content[:400] + "..."
-                elif role == "user" and len(content) > 500:
-                    content = content[:500] + "..."
-                if content:
-                    messages.append({"role": role, "content": content})
+        # Pass up to the last 10 messages (5 complete turns)
+        for m in chat_history[-10:]:
+            role = "assistant" if m.get("role") == "assistant" else "user"
+            content = (m.get("content") or "").strip()
+            # Compact assistant responses in history to 400 chars to conserve free-tier tokens
+            if role == "assistant" and len(content) > 400:
+                content = content[:400] + "..."
+            elif role == "user" and len(content) > 500:
+                content = content[:500] + "..."
+            if content:
+                messages.append({"role": role, "content": content})
 
-        messages.append({"role": "user", "content": query})
+    messages.append({"role": "user", "content": query})
 
-        # Resolve dynamic provider
-        client, resolved_provider, resolved_model = get_provider_client(provider_id, model_id)
-        # Generate response
-        response = await client.chat.completions.create(
-            model=resolved_model,
-            messages=messages,
-            temperature=0.2,
-        )
+    response = await create_completion(
+        client,
+        model=resolved_model,
+        messages=messages,
+        temperature=0.2,
+    )
 
-        answer = response.choices[0].message.content.strip()
+    answer = response.choices[0].message.content.strip()
 
-        # Check if the query is a pure conversational meta-question about prior chat history
-        conversational_meta_patterns = [
-            r"\bwhat (was|is|did) (my|the) (first|previous|last|earlier) question\b",
-            r"\bwhat did (i|we) (ask|say|discuss|talk about)\b",
-            r"\brepeat (my|the) (first|previous|last) question\b",
-            r"\bsummarize (our|the|this) (chat|conversation|thread)\b",
-            r"\bwho am i talking to\b",
-        ]
-        query_lower = query.lower()
-        is_conversational_meta = any(re.search(pat, query_lower) for pat in conversational_meta_patterns)
+    # Check if the query is a pure conversational meta-question about prior chat history
+    conversational_meta_patterns = [
+        r"\bwhat (was|is|did) (my|the) (first|previous|last|earlier) question\b",
+        r"\bwhat did (i|we) (ask|say|discuss|talk about)\b",
+        r"\brepeat (my|the) (first|previous|last) question\b",
+        r"\bsummarize (our|the|this) (chat|conversation|thread)\b",
+        r"\bwho am i talking to\b",
+    ]
+    query_lower = query.lower()
+    is_conversational_meta = any(re.search(pat, query_lower) for pat in conversational_meta_patterns)
 
-        # Atomically bundle answer and formatted citations using smart precision filtering
-        citations = []
-        if not is_conversational_meta:
-            seen_citations = set()
-            answer_lower = answer.lower()
-            for i, res in enumerate(results):
-                filename = res.get('filename', 'Unknown File')
-                page = res.get('page', 1)
-                citation_key = (filename, page)
-                if citation_key in seen_citations:
-                    continue
+    # Atomically bundle answer and formatted citations using smart precision filtering
+    citations = []
+    if not is_conversational_meta:
+        seen_citations = set()
+        answer_lower = answer.lower()
+        for i, res in enumerate(results):
+            filename = res.get('filename', 'Unknown File')
+            page = res.get('page', 1)
+            citation_key = (filename, page)
+            if citation_key in seen_citations:
+                continue
 
-                # Significant keyword overlap check between chunk text and generated answer
-                chunk_text_sample = res.get('text', '')
-                chunk_words = [
-                    w for w in re.findall(r'\b[a-zA-Z]{4,}\b', chunk_text_sample.lower())
-                    if w not in {'from', 'with', 'this', 'that', 'have', 'your', 'about', 'section', 'these', 'those'}
-                ]
-                overlap = sum(1 for w in chunk_words if w in answer_lower)
-                is_utilized = (i == 0) or (filename in answer) or (overlap >= 2)
+            # Significant keyword overlap check between chunk text and generated answer
+            chunk_text_sample = res.get('text', '')
+            chunk_words = [
+                w for w in re.findall(r'\b[a-zA-Z]{4,}\b', chunk_text_sample.lower())
+                if w not in {'from', 'with', 'this', 'that', 'have', 'your', 'about', 'section', 'these', 'those'}
+            ]
+            overlap = sum(1 for w in chunk_words if w in answer_lower)
+            is_utilized = (i == 0) or (filename in answer) or (overlap >= 2)
 
-                if is_utilized:
-                    seen_citations.add(citation_key)
-                    citations.append(f"- **{filename}** (Page {page})")
+            if is_utilized:
+                seen_citations.add(citation_key)
+                citations.append(f"- **{filename}** (Page {page})")
 
-        if citations:
-            answer += "\n\n### 📚 Sources:\n" + "\n".join(citations)
+    if citations:
+        answer += "\n\n### 📚 Sources:\n" + "\n".join(citations)
 
-        return answer
-
-    except Exception as e:
-        logger.exception("Error in chat generation")
-        raise e
+    return answer
 
 async def generate_auto_title(query: str) -> str:
     """Generates a short punchy title based on the first query."""
     try:
-        from llm_providers import TITLE_PROVIDER, TITLE_MODEL
-        client, resolved_provider, resolved_model = get_provider_client(TITLE_PROVIDER, TITLE_MODEL)
-        title_response = await client.chat.completions.create(
+        client, _, resolved_model = get_provider_client(TITLE_PROVIDER, TITLE_MODEL)
+        title_response = await create_completion(
+            client,
             model=resolved_model,
             messages=[{
                 "role": "user",
@@ -485,6 +480,6 @@ async def generate_auto_title(query: str) -> str:
         )
         title = title_response.choices[0].message.content.strip().replace('"', "").replace("'", "")
         return title if title else "New Conversation"
-    except Exception as e:
-        logger.warning("Error in auto-title generation, falling back to default", exc_info=True)
+    except Exception:
+        logger.warning("Auto-title generation unavailable. Using the default title.")
         return "New Conversation"

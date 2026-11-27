@@ -87,10 +87,11 @@ def _provision_temp_pki(pki_dir: Path) -> tuple[str, str, str]:
         encoding="utf-8",
     )
     leaf_cnf.write_text(
-        "[req]\ndistinguished_name=dn\nreq_extensions=v3_req\nprompt=no\n"
+        "[req]\ndistinguished_name=dn\nprompt=no\n"
         "[dn]\nCN=cyphr-m02v-test\n"
         "[v3_req]\nbasicConstraints=CA:FALSE\n"
         "keyUsage=critical,digitalSignature,keyEncipherment\n"
+        "authorityKeyIdentifier=keyid:always\n"
         "extendedKeyUsage=serverAuth\n"
         "subjectAltName=@alt_names\n"
         "[alt_names]\n"
@@ -257,6 +258,7 @@ function healthMiddleware(_req, res) {{
 
 export default {{
   ...baseConfig,
+  envDir: false,
   build: {{
     ...(baseConfig.build || {{}}),
     outDir: {json.dumps(out_dir)},
@@ -481,10 +483,12 @@ def run_m02v_matrix():
         backend_proc = _start_backend(skip_reset=False)
         mongo = MongoClient("mongodb://127.0.0.1:27028")["cyphr_m02_test"]
 
-        from playwright.sync_api import sync_playwright
+        from playwright.sync_api import expect, sync_playwright
 
         with sync_playwright() as pw:
+            # The full Chromium binary exposes chrome://sandbox in headless mode.
             b_tmp = pw.chromium.launch(
+                channel="chromium",
                 headless=True,
                 chromium_sandbox=True,
                 env=_build_minimal_env({"HOME": temp_root, "PLAYWRIGHT_BROWSERS_PATH": real_browsers_path}),
@@ -499,7 +503,7 @@ def run_m02v_matrix():
             env1 = _isolated_chromium_env(home1, ca_cert, real_browsers_path)
             records1 = []
             ctx1 = pw.chromium.launch_persistent_context(
-                prof1, headless=True, chromium_sandbox=True, ignore_https_errors=False, env=env1
+                prof1, channel="chromium", headless=True, chromium_sandbox=True, ignore_https_errors=False, env=env1
             )
             report["sandbox"]["chromium_default"] = _verify_chromium_sandbox(ctx1)
             _attach_traffic_guard_and_recorder(ctx1, records1, frontend_port=frontend_port, backend_port=backend_port, idp_port=idp_port)
@@ -515,6 +519,16 @@ def run_m02v_matrix():
             pg.get_by_label("Confirm password").fill("StrongPass123!")
             pg.locator("button[type='submit']").click()
             _wait_signed_in(pg, "Alice M02V")
+
+            # The stub deployment approves no providers. Drafting is available,
+            # and Enter must not submit a chat to the backend.
+            expect(pg.locator('[data-tip="No approved models available"]').first).to_be_visible()
+            draft = pg.locator("#composer-input")
+            draft.fill("Synthetic quarantine check")
+            draft.press("Enter")
+            expect(pg.get_by_role("button", name="Send message")).to_be_disabled()
+            expect(draft).to_have_value("Synthetic quarantine check")
+            assert not any(record.get("path") == "/chat" for record in records1)
 
             reg_rec = next(r for r in records1 if r.get("path") == "/api/register")
             assert reg_rec["status"] == 200 and reg_rec["cache_control"] == "no-store"
@@ -679,7 +693,7 @@ def run_m02v_matrix():
             env2 = _isolated_chromium_env(home2, ca_cert, real_browsers_path)
             records2 = []
             ctx2 = pw.chromium.launch_persistent_context(
-                prof2, headless=True, chromium_sandbox=True, ignore_https_errors=False,
+                prof2, channel="chromium", headless=True, chromium_sandbox=True, ignore_https_errors=False,
                 args=["--test-third-party-cookie-phaseout"], env=env2,
             )
             report["sandbox"]["chromium_phaseout"] = _verify_chromium_sandbox(ctx2)
@@ -721,7 +735,7 @@ def run_m02v_matrix():
             env3 = _isolated_chromium_env(home3, ca_cert, real_browsers_path)
             records3 = []
             ctx3 = pw.chromium.launch_persistent_context(
-                prof3, headless=True, chromium_sandbox=True, ignore_https_errors=False, env=env3
+                prof3, channel="chromium", headless=True, chromium_sandbox=True, ignore_https_errors=False, env=env3
             )
             report["sandbox"]["chromium_blocked"] = _verify_chromium_sandbox(ctx3)
             _attach_traffic_guard_and_recorder(ctx3, records3, frontend_port=frontend_port, backend_port=backend_port, idp_port=idp_port)
@@ -876,7 +890,7 @@ def run_m02v_matrix():
             env7a = _isolated_chromium_env(home7a, ca_cert, real_browsers_path)
             records7a = []
             ctx7a = pw.chromium.launch_persistent_context(
-                prof7a, headless=True, chromium_sandbox=True, ignore_https_errors=False, env=env7a
+                prof7a, channel="chromium", headless=True, chromium_sandbox=True, ignore_https_errors=False, env=env7a
             )
             report["sandbox"]["chromium_prod_cookie"] = _verify_chromium_sandbox(ctx7a)
             _attach_traffic_guard_and_recorder(ctx7a, records7a, frontend_port=frontend_port, backend_port=backend_port, idp_port=idp_port)
@@ -915,7 +929,7 @@ def run_m02v_matrix():
             env7b = _isolated_chromium_env(home7b, ca_cert, real_browsers_path)
             records7b = []
             ctx7b = pw.chromium.launch_persistent_context(
-                prof7b, headless=True, chromium_sandbox=True, ignore_https_errors=False, env=env7b
+                prof7b, channel="chromium", headless=True, chromium_sandbox=True, ignore_https_errors=False, env=env7b
             )
             report["sandbox"]["chromium_prod_blocked"] = _verify_chromium_sandbox(ctx7b)
             _attach_traffic_guard_and_recorder(ctx7b, records7b, frontend_port=frontend_port, backend_port=backend_port, idp_port=idp_port)

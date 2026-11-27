@@ -92,6 +92,7 @@ jobs:
       GROQ_API_KEY: mock-groq-api-key
       LLM_GEMINI_ENABLED: 'true'
       LLM_GROQ_ENABLED: 'true'
+      PROVIDER_PRIVACY_APPROVALS: gemini,groq,jina
       MAX_PDF_SIZE_MB: '25'
       MAX_PDF_PAGES: '200'
       MAX_CHUNKS_PER_DOCUMENT: '5000'
@@ -111,8 +112,11 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Run backend security and RAG regression tests (168 tests)
+      - name: Run backend security and RAG regression tests
         run: python -m unittest verify_security.py
+
+      - name: Run provider privacy regression tests
+        run: python -m pytest tests/test_m02b_provider_privacy.py tests/test_m02b_provider_logging.py -q
 
   # ===========================================================================
   # 3. DOCKER: Container Buildability Check

@@ -312,6 +312,7 @@ function App() {
             onChatRenamed={renameChat}
             providerId={providers.providerId}
             modelId={providers.modelId}
+            modelAvailable={providers.status === 'ready' && Boolean(providers.activeModel)}
             modelLabel={providers.activeModel?.name || providers.activeModel?.id || ''}
             documentCount={documents.length}
             onOpenKnowledgeBase={openKB}

@@ -71,6 +71,7 @@ def write_ephemeral_vite_config(user_data_dir: str, frontend_instance_token: str
 
 export default {{
   ...baseConfig,
+  envDir: false,
   plugins: [
     ...(baseConfig.plugins || []),
     {{

@@ -9,11 +9,27 @@ import random
 from abc import ABC, abstractmethod
 from typing import List
 
+from provider_privacy import ProviderPolicyError, ProviderRequestError, provider_http_client, require_provider
+
 logger = logging.getLogger(__name__)
 
 class EmbeddingError(Exception): pass
 class EmbeddingQuotaError(EmbeddingError): pass
 class EmbeddingConfigurationError(EmbeddingError): pass
+
+
+def resolve_embedding() -> tuple[str, str]:
+    try:
+        destination, _ = require_provider("embedding", EMBEDDING_PROVIDER)
+    except ProviderPolicyError:
+        raise EmbeddingConfigurationError(
+            "Embeddings are unavailable. Ask your administrator to check provider approval and configuration."
+        ) from None
+    model = os.getenv("JINA_EMBEDDING_MODEL", "jina-embeddings-v3")
+    if not model.strip():
+        raise EmbeddingConfigurationError("The embedding model is unavailable. Contact your administrator.")
+    return destination.endpoint, model
+
 
 EMBEDDING_PROVIDER = os.getenv("EMBEDDING_PROVIDER", "jina").lower()
 EMBEDDING_DIMENSIONS = int(os.getenv("EMBEDDING_DIMENSIONS", "768"))
@@ -99,12 +115,9 @@ class JinaQuotaGovernor:
 
 class JinaEmbeddingProvider(EmbeddingProvider):
     def __init__(self):
-        self.api_key = os.getenv("JINA_API_KEY")
-        if not self.api_key:
-            raise EmbeddingConfigurationError("JINA_API_KEY is missing from environment.")
+        _, self.model_id = resolve_embedding()
         self._client = None
         self.provider_id = "jina"
-        self.model_id = os.getenv("JINA_EMBEDDING_MODEL", "jina-embeddings-v3")
         self.dimensions = EMBEDDING_DIMENSIONS
 
         self.quota_governor = JinaQuotaGovernor(JINA_SAFE_TPM, JINA_SAFE_RPM)
@@ -119,7 +132,7 @@ class JinaEmbeddingProvider(EmbeddingProvider):
     def client(self) -> httpx.AsyncClient:
         # Lazy initialization ensures client binds to the correct running event loop
         if self._client is None or self._client.is_closed:
-            self._client = httpx.AsyncClient(timeout=30.0)
+            self._client = provider_http_client("embedding", "jina", timeout=30.0)
         return self._client
 
 
@@ -129,14 +142,8 @@ class JinaEmbeddingProvider(EmbeddingProvider):
                 await self._client.aclose()
             self._client = None
 
-    def _get_headers(self):
-        return {
-            "Authorization": f"Bearer {self.api_key}",
-            "Content-Type": "application/json"
-        }
-
     async def _post_with_retry(self, payload: dict, estimated_tokens: int) -> dict:
-        url = "https://api.jina.ai/v1/embeddings"
+        url, _ = resolve_embedding()
         for attempt in range(EMBEDDING_MAX_RETRIES):
             # Quota gate on every attempt
             await self.quota_governor.acquire(estimated_tokens)
@@ -144,21 +151,25 @@ class JinaEmbeddingProvider(EmbeddingProvider):
             # Concurrency acquired ONLY during the HTTP request
             try:
                 async with self.concurrency_semaphore:
-                    resp = await self.client.post(url, headers=self._get_headers(), json=payload)
-            except httpx.RequestError as e:
+                    resp = await self.client.post(url, json=payload)
+            except ProviderPolicyError:
+                raise EmbeddingConfigurationError("Embeddings are unavailable. Contact your administrator.") from None
+            except ProviderRequestError:
+                raise EmbeddingError("The embedding provider returned an unexpected redirect.") from None
+            except httpx.RequestError:
                 if attempt < EMBEDDING_MAX_RETRIES - 1:
                     wait_time = (2 ** attempt) + random.uniform(0, 1)
-                    logger.warning(f"Network error: {e}. Retrying in {wait_time:.2f} seconds...")
+                    logger.warning("Embedding provider connection failed. Retrying in %.2f seconds.", wait_time)
                     await asyncio.sleep(wait_time)
                     continue
-                raise EmbeddingError(f"Network failure connecting to Jina API: {str(e)}") from e
+                raise EmbeddingError("Network failure connecting to the embedding provider.") from None
 
             # Semaphore is now safely released
 
             if resp.status_code in (401, 403):
                 raise EmbeddingConfigurationError(f"Jina API authentication failed: {resp.status_code}")
             if resp.status_code in (400, 422):
-                raise EmbeddingError(f"Invalid request to Jina API: {resp.status_code} - {resp.text}")
+                raise EmbeddingError("The embedding provider rejected the request.")
             if resp.status_code == 429:
                 retry_after = resp.headers.get("Retry-After")
                 if retry_after and retry_after.isdigit():
@@ -177,119 +188,14 @@ class JinaEmbeddingProvider(EmbeddingProvider):
                     continue
                 raise EmbeddingError(f"Jina API server error: {resp.status_code}")
 
-            resp.raise_for_status()
-            data = resp.json()
-
-            usage = data.get("usage", {})
-            actual_tokens = usage.get("total_tokens")
-            if actual_tokens and isinstance(actual_tokens, int):
-                # Only add positive differences. This accurately reflects conservative tracking.
-                await self.quota_governor.record_actual(estimated_tokens, actual_tokens)
-
-            return data
-
-        raise EmbeddingQuotaError("Jina API failed after max retries.")
-
-    async def embed_query(self, text: str) -> List[float]:
-        pass
-
-    @abstractmethod
-    async def embed_documents(self, texts: List[str]) -> List[List[float]]:
-        pass
-
-    async def close(self):
-        pass
-
-    def validate_embedding(self, emb: List[float]):
-        if not isinstance(emb, list) or not emb:
-            raise EmbeddingError("Embedding must be a non-empty list.")
-        if len(emb) != EMBEDDING_DIMENSIONS:
-            raise EmbeddingError(f"Embedding dimension mismatch. Expected {EMBEDDING_DIMENSIONS}, got {len(emb)}")
-        if not all(isinstance(x, (int, float)) for x in emb):
-            raise EmbeddingError("Embedding must contain numeric values.")
-
-class JinaEmbeddingProvider(EmbeddingProvider):
-    def __init__(self):
-        self.api_key = os.getenv("JINA_API_KEY")
-        if not self.api_key:
-            raise EmbeddingConfigurationError("JINA_API_KEY is missing from environment.")
-        self._client = None
-        self.provider_id = "jina"
-        self.model_id = os.getenv("JINA_EMBEDDING_MODEL", "jina-embeddings-v3")
-        self.dimensions = EMBEDDING_DIMENSIONS
-
-        self.quota_governor = JinaQuotaGovernor(JINA_SAFE_TPM, JINA_SAFE_RPM)
-        self.concurrency_semaphore = asyncio.Semaphore(JINA_MAX_CONCURRENCY)
-
-    def estimate_tokens(self, texts: List[str]) -> int:
-        total_chars = sum(len(t) for t in texts)
-        base_estimate = total_chars / 4.0
-        return int(base_estimate * (1.0 + EMBEDDING_TOKEN_SAFETY_MARGIN))
-
-    @property
-    def client(self) -> httpx.AsyncClient:
-        # Lazy initialization ensures client binds to the correct running event loop
-        if self._client is None or self._client.is_closed:
-            self._client = httpx.AsyncClient(timeout=30.0)
-        return self._client
-
-
-    async def close(self):
-        if self._client is not None:
-            if not self._client.is_closed:
-                await self._client.aclose()
-            self._client = None
-
-    def _get_headers(self):
-        return {
-            "Authorization": f"Bearer {self.api_key}",
-            "Content-Type": "application/json"
-        }
-
-    async def _post_with_retry(self, payload: dict, estimated_tokens: int) -> dict:
-        url = "https://api.jina.ai/v1/embeddings"
-        for attempt in range(EMBEDDING_MAX_RETRIES):
-            # Quota gate on every attempt
-            await self.quota_governor.acquire(estimated_tokens)
-
-            # Concurrency acquired ONLY during the HTTP request
+            if resp.status_code != 200:
+                raise EmbeddingError("The embedding provider returned an unexpected status.")
             try:
-                async with self.concurrency_semaphore:
-                    resp = await self.client.post(url, headers=self._get_headers(), json=payload)
-            except httpx.RequestError as e:
-                if attempt < EMBEDDING_MAX_RETRIES - 1:
-                    wait_time = (2 ** attempt) + random.uniform(0, 1)
-                    logger.warning(f"Network error: {e}. Retrying in {wait_time:.2f} seconds...")
-                    await asyncio.sleep(wait_time)
-                    continue
-                raise EmbeddingError(f"Network failure connecting to Jina API: {str(e)}") from e
-
-            # Semaphore is now safely released
-
-            if resp.status_code in (401, 403):
-                raise EmbeddingConfigurationError(f"Jina API authentication failed: {resp.status_code}")
-            if resp.status_code in (400, 422):
-                raise EmbeddingError(f"Invalid request to Jina API: {resp.status_code} - {resp.text}")
-            if resp.status_code == 429:
-                retry_after = resp.headers.get("Retry-After")
-                if retry_after and retry_after.isdigit():
-                    wait_time = int(retry_after)
-                else:
-                    wait_time = (2 ** attempt) + random.uniform(0, 1)
-                if attempt < EMBEDDING_MAX_RETRIES - 1:
-                    logger.warning(f"Jina 429 Rate Limit. Retrying in {wait_time:.2f}s...")
-                    await asyncio.sleep(wait_time) # Safe backoff outside semaphore
-                    continue
-                raise EmbeddingQuotaError("Embedding provider quota is exhausted.")
-            if resp.status_code >= 500:
-                if attempt < EMBEDDING_MAX_RETRIES - 1:
-                    wait_time = (2 ** attempt) + random.uniform(0, 1)
-                    await asyncio.sleep(wait_time) # Safe backoff outside semaphore
-                    continue
-                raise EmbeddingError(f"Jina API server error: {resp.status_code}")
-
-            resp.raise_for_status()
-            data = resp.json()
+                data = resp.json()
+            except ValueError:
+                raise EmbeddingError("The embedding provider returned an invalid response.") from None
+            if not isinstance(data, dict):
+                raise EmbeddingError("The embedding provider returned an invalid response.")
 
             usage = data.get("usage", {})
             actual_tokens = usage.get("total_tokens")
@@ -376,7 +282,7 @@ class JinaEmbeddingProvider(EmbeddingProvider):
             for item in embs:
                 idx = item.get("index")
                 if idx is None or not isinstance(idx, int) or idx < 0 or idx >= len(batch):
-                    raise EmbeddingError(f"Invalid or out-of-bounds response index from Jina API: {idx}")
+                    raise EmbeddingError("Invalid or out-of-bounds response index from Jina API.")
 
                 global_idx = global_idx_offset + idx
                 if result[global_idx] is not None:
@@ -400,19 +306,10 @@ _provider_instance = None
 
 def get_embedding_provider() -> EmbeddingProvider:
     global _provider_instance
-    if _provider_instance is not None:
-        return _provider_instance
-
-    if EMBEDDING_PROVIDER == "jina":
+    resolve_embedding()
+    if _provider_instance is None:
         _provider_instance = JinaEmbeddingProvider()
-    elif EMBEDDING_PROVIDER == "google":
-        raise EmbeddingConfigurationError("Google embedding provider is deprecated and removed. Please use 'jina'.")
-    else:
-        raise EmbeddingConfigurationError(f"Unknown EMBEDDING_PROVIDER: {EMBEDDING_PROVIDER}")
-
     return _provider_instance
-
-
 
 
 async def close_embedding_provider():

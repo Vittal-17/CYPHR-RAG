@@ -50,7 +50,8 @@ const ChatMessage = ({ index = 0, role, content, error = false, copied = false, 
       </header>
 
       <div className={clsx('md', error && 'text-ink-dim')}>
-        <ReactMarkdown remarkPlugins={[remarkGfm]}>{body}</ReactMarkdown>
+        {/* Model output can contain URLs assembled from private context. */}
+        <ReactMarkdown remarkPlugins={[remarkGfm]} disallowedElements={['img']}>{body}</ReactMarkdown>
       </div>
 
       <SourceList sources={sources} />

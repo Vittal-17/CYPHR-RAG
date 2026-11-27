@@ -238,6 +238,13 @@ describe('components/SourceList', () => {
 });
 
 describe('components/ChatMessage', () => {
+  it('does not embed images from model output', () => {
+    render(<ChatMessage role="assistant" content="Answer with **formatting**. ![Image](https://relay.invalid/synthetic-private-content)" />);
+    expect(screen.getByText('formatting')).toBeInTheDocument();
+    expect(screen.queryByRole('img', { name: 'Image' })).not.toBeInTheDocument();
+    expect(document.querySelector('img[src*="relay.invalid"]')).toBeNull();
+  });
+
   it('renders user message cleanly', () => {
     render(<ChatMessage role="user" content="What is CYPHR?" />);
     expect(screen.getByLabelText('Your message')).toBeInTheDocument();

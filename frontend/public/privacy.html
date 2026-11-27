@@ -146,9 +146,9 @@
     <p>CYPHR collects only the minimum necessary data to provide our Retrieval-Augmented Generation (RAG) and workspace indexing services:</p>
     <ul>
       <li><strong>Google User Data (OAuth):</strong> When you sign in to CYPHR using Google OAuth 2.0, we request permission to access your basic profile information (specifically your email address, name, and profile avatar URL). We do not request access to your Google Drive, Gmail, contacts, or calendar.</li>
-      <li><strong>Account Credentials:</strong> If you register via email and password, we securely store your email, display name, and a one-way cryptographically salted password hash (Argon2/bcrypt). Plaintext passwords are never stored.</li>
-      <li><strong>Uploaded Document Content:</strong> Any documents (such as PDF files) that you voluntarily upload are processed, indexed into mathematical vector embeddings, and stored strictly associated with your authenticated user ID.</li>
-      <li><strong>Chat Messages:</strong> Conversation history and query prompts sent within your workspace are retained solely to maintain your chat session context.</li>
+      <li>If you register with email and password, we store your email, display name, and a salted bcrypt hash of the SHA-256 pre-hashed password.</li>
+      <li>We store extracted PDF text, document metadata, and vector embeddings under your account email.</li>
+      <li>We store questions and answers under your account email and use earlier turns to support follow-up questions.</li>
     </ul>
 
     <div class="highlight-box">
@@ -172,20 +172,20 @@
     <p>
       <strong>We do not sell, rent, monetize, or trade your personal data or Google user data under any circumstances.</strong>
     </p>
-    <p>Data is transferred only to trusted infrastructure providers essential to application operation:</p>
+    <p>These services receive data as part of operating CYPHR.</p>
     <ul>
-      <li><strong>Database Hosting (MongoDB Atlas):</strong> Encrypted storage of user profile records, document metadata, and chat history.</li>
-      <li><strong>Embedding & LLM Inference Providers:</strong> Text chunks are sent to vetted AI inference APIs solely to compute embeddings and generate RAG responses in real time. These inputs are not used to train third-party foundation models.</li>
+      <li><strong>MongoDB</strong>, including Atlas where configured, stores account records, extracted document text and metadata, vector embeddings, and chat history.</li>
+      <li>When approved for your deployment, <strong>Jina AI</strong> receives batches of extracted PDF text during indexing and search queries during chat to compute embeddings. A search query can be a rewrite of your question and may contain details from earlier turns.</li>
+      <li>Your selected model provider, <strong>Google Gemini or Groq</strong>, receives the question, selected conversation history, document filenames, and relevant document excerpts with page references. If Groq is separately enabled and approved, it may also receive a question to generate a chat title or a question and recent turns to rewrite a follow-up for search.</li>
     </ul>
+    <p>CYPHR restricts inference and embedding requests to deployment-approved HTTPS endpoints. Provider handling, including logging, retention, processing location, and potential use for training, depends on the applicable provider terms and account settings. Avoid submitting information that your organization has not approved for external processing.</p>
 
     <h2>4. Data Retention & Deletion</h2>
-    <p>
-      Your data is stored for as long as your account remains active. You maintain complete control over your content:
-    </p>
+    <p>CYPHR stores workspace content to make it available across sessions. You can delete documents and conversations from the workspace.</p>
     <ul>
-      <li><strong>Document Deletion:</strong> You can delete any uploaded document from the Knowledge Base modal at any time. When deleted, associated vector embeddings are purged from the database immediately.</li>
-      <li><strong>Conversation Deletion:</strong> You can clear or delete individual conversation threads directly from the sidebar.</li>
-      <li><strong>Account & Data Erasure:</strong> To request complete deletion of your account and all associated documents, contact us at the email listed below. All user records will be permanently erased within 48 hours of verification.</li>
+      <li>Use the Knowledge Base to delete a document's stored chunks and embeddings.</li>
+      <li>Delete individual conversations from the sidebar.</li>
+      <li>Contact us at the email below to request account and workspace deletion. External copies, if any, follow the receiving provider's retention and deletion process.</li>
     </ul>
 
     <h2>5. Security of Your Information</h2>
