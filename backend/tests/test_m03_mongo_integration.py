@@ -142,6 +142,7 @@ async def _with_m03_db(coro_fn, *, setup_indexes: bool = True):
                 migration_col=db["migration_state"],
             )
 
+        await database.ensure_document_registry_indexes(db["document_registry"])
         app.state.limiter.enabled = False
         if hasattr(app.state, "limiter"):
             app.state.limiter.enabled = False
@@ -155,6 +156,7 @@ async def _with_m03_db(coro_fn, *, setup_indexes: bool = True):
                 ("chats_collection", "chats"),
                 ("collection", "documents"),
                 ("migration_state_collection", "migration_state"),
+                ("document_registry", "document_registry"),
             ):
                 stack.enter_context(patch.object(database, col_attr, db[name]))
                 stack.enter_context(patch.object(runtime.mongo, col_attr, db[name]))
@@ -395,10 +397,10 @@ def test_cross_user_and_cross_kb_isolation_end_to_end():
 
             # Upload PDFs across Alice Default, Alice Work, and Bob Default
             with (
-                patch("app.domains.ingestion.extract_text_from_pdf", side_effect=[
-                    [{"page": 1, "text": "Alice default public handbook"}],
-                    [{"page": 1, "text": "Alice work confidential financials"}],
-                    [{"page": 1, "text": "Bob private patent filing"}],
+                patch("app.domains.ingestion._read_pdf", side_effect=[
+                    ([{"page": 1, "text": "Alice default public handbook"}], 1),
+                    ([{"page": 1, "text": "Alice work confidential financials"}], 1),
+                    ([{"page": 1, "text": "Bob private patent filing"}], 1),
                 ]),
                 patch("embeddings.EmbeddingClients.get_embedding_provider", return_value=fake_emb_provider),
             ):
@@ -1019,6 +1021,8 @@ async def _atlas_local_real_vector_search_scenario():
                     },
                 ),
                 patch.object(database.standalone_store(), "collection", db["documents"]),
+                patch.object(database.standalone_store(), "document_registry", db["document_registry"]),
+                patch.object(database.standalone_store(), "migration_state_collection", db["migration_state"]),
                 patch("embeddings.JinaEmbeddingProvider.embed_query", new_callable=AsyncMock, return_value=query_vec),
                 patch("llm_providers.ProviderClients.get_provider_client", return_value=(mock_llm, "gemini", "gemini-2.5-flash")),
             ):
@@ -1619,7 +1623,7 @@ def test_r03_concurrent_kb_deletion_upload_chat_and_partial_failure_recovery():
                 patch.object(runtime.llm, "default_provider", "gemini"),
                 patch.object(runtime.llm, "default_model", "gemini-2.5-flash"),
                 patch.object(runtime.llm.registry["gemini"], "enabled", True),
-                patch("app.domains.ingestion.extract_text_from_pdf", return_value=[{"page": 1, "text": "Racing chunk content"}]),
+                patch("app.domains.ingestion._read_pdf", return_value=([{"page": 1, "text": "Racing chunk content"}], 1)),
                 patch("embeddings.EmbeddingClients.get_embedding_provider", return_value=fake_emb_provider),
                 patch.object(runtime.retrieval, "generate_chat_response", new_callable=AsyncMock, return_value="Race answer"),
                 patch.object(runtime.retrieval, "generate_auto_title", new_callable=AsyncMock, return_value="Race Title"),
@@ -1653,13 +1657,14 @@ def test_r03_concurrent_kb_deletion_upload_chat_and_partial_failure_recovery():
 
             # Critical invariant: ZERO orphaned chunks or chats remain and KB is gone!
             assert await db["documents"].count_documents({"kb_id": race_kb_id}) == 0
+            assert await db["document_registry"].count_documents({"kb_id": race_kb_id}) == 0
             assert await db["chats"].count_documents({"kb_id": race_kb_id}) == 0
             assert await db["knowledge_bases"].count_documents({"kb_id": race_kb_id}) == 0
 
             # 2. Partial deletion failure MUST NOT return 200, keeps 'deleting' tombstone, blocks writers, and recovers on retry
             rec_kb_id = (await ac.post("/api/kbs", json={"name": "RecoverKB"}, headers=headers)).json()["kb_id"]
             with (
-                patch("app.domains.ingestion.extract_text_from_pdf", return_value=[{"page": 1, "text": "Recoverable doc"}]),
+                patch("app.domains.ingestion._read_pdf", return_value=([{"page": 1, "text": "Recoverable doc"}], 1)),
                 patch("embeddings.EmbeddingClients.get_embedding_provider", return_value=fake_emb_provider),
             ):
                 up_rec = await ac.post(
@@ -1698,6 +1703,7 @@ def test_r03_concurrent_kb_deletion_upload_chat_and_partial_failure_recovery():
             retry_res = await ac.delete(f"/api/kbs/{rec_kb_id}", headers=headers)
             assert retry_res.status_code == 200
             assert await db["documents"].count_documents({"kb_id": rec_kb_id}) == 0
+            assert await db["document_registry"].count_documents({"kb_id": rec_kb_id}) == 0
             assert await db["chats"].count_documents({"kb_id": rec_kb_id}) == 0
             assert await db["knowledge_bases"].count_documents({"kb_id": rec_kb_id}) == 0
 
@@ -2300,7 +2306,7 @@ def test_r3_actual_delayed_insertion_and_injected_compensation_failure():
                 await orig_assert(uid, kid)
 
             with (
-                patch("app.domains.ingestion.extract_text_from_pdf", return_value=[{"page": 1, "text": "Delayed chunk"}]),
+                patch("app.domains.ingestion._read_pdf", return_value=([{"page": 1, "text": "Delayed chunk"}], 1)),
                 patch("embeddings.EmbeddingClients.get_embedding_provider", return_value=fake_emb),
                 patch.object(runtime.kbs, "_assert_kb_active_for_write", side_effect=_flip_deleting_after_insert),
                 patch.object(runtime.mongo.collection, "delete_many", new_callable=AsyncMock, side_effect=RuntimeError("Compensation failed")),
@@ -2540,7 +2546,7 @@ def test_r4_delayed_insertion_compensation_failure_blocks_deletion_and_recovers_
                 await orig_assert(uid, kid)
 
             with (
-                patch("app.domains.ingestion.extract_text_from_pdf", return_value=[{"page": 1, "text": "R4 delayed"}]),
+                patch("app.domains.ingestion._read_pdf", return_value=([{"page": 1, "text": "R4 delayed"}], 1)),
                 patch("embeddings.EmbeddingClients.get_embedding_provider", return_value=fake_emb),
                 patch.object(runtime.kbs, "_assert_kb_active_for_write", side_effect=_flip_deleting),
                 patch.object(runtime.mongo.collection, "delete_many", new_callable=AsyncMock, side_effect=RuntimeError("Comp fail")),

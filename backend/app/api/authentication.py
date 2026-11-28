@@ -20,6 +20,7 @@ from auth import ACCESS_TOKEN_EXPIRE_MINUTES, get_password_hash, verify_password
 from database import ensure_default_kb
 from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import RedirectResponse
 from google.auth.transport import requests as google_requests
 from google.oauth2 import id_token
@@ -92,7 +93,7 @@ async def register(request: Request, body_req: RegisterRequest, response: Respon
         raise HTTPException(status_code=400, detail="Email already registered")
 
     user_id = str(uuid.uuid4())
-    hashed_password = get_password_hash(body_req.password)
+    hashed_password = await run_in_threadpool(get_password_hash, body_req.password)
     user_doc = {
         "user_id": user_id,
         "fullname": body_req.fullname,
@@ -129,13 +130,13 @@ async def login(request: Request, body_req: LoginRequest, response: Response):
         raise HTTPException(status_code=403, detail="Account requires ownership verification before password sign-in.")
     if user and user.get("hashed_password"):
         try:
-            is_valid = verify_password(body_req.password, user["hashed_password"])
+            is_valid = await run_in_threadpool(verify_password, body_req.password, user["hashed_password"])
         except (ValueError, TypeError):
             logger.warning("Corrupted password hash encountered for login")
             is_valid = False
     else:
         dummy_hash = "$2b$12$Ad.JhLIiX8Dtu/AtpaiCWuGzdVRHNgX/Rs8tH5m7nTXfA8VZ74LJC"
-        verify_password(body_req.password, dummy_hash)
+        await run_in_threadpool(verify_password, body_req.password, dummy_hash)
         is_valid = False
     if not is_valid:
         raise HTTPException(status_code=401, detail="Invalid email or password")

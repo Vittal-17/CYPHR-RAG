@@ -227,15 +227,16 @@ function App() {
     setChats((prev) => prev.map((chat) => (chat.chat_id === chatId ? { ...chat, title } : chat)));
   }, []);
 
-  const addDocument = useCallback((filename) => {
+  const addDocument = useCallback((filename, document) => {
     if (!filename) return;
     setDocuments((prev) =>
-      prev.some((doc) => doc.filename === filename) ? prev : [...prev, { filename }]
+      prev.some((doc) => (document?.doc_id ? doc.doc_id === document.doc_id : doc.filename === filename))
+        ? prev : [...prev, document ?? { filename }]
     );
   }, []);
 
-  const removeDocument = useCallback((filename) => {
-    setDocuments((prev) => prev.filter((doc) => doc.filename !== filename));
+  const removeDocument = useCallback((filename, docId) => {
+    setDocuments((prev) => prev.filter((doc) => (docId ? doc.doc_id !== docId : doc.filename !== filename)));
   }, []);
 
   const activeChat = useMemo(

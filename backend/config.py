@@ -135,7 +135,7 @@ class Settings:
             github_client_secret=os.getenv("GITHUB_CLIENT_SECRET"),
             csrf_token_max_age_seconds=int(os.getenv("CSRF_TOKEN_MAX_AGE_SECONDS", "3600")),
             oauth_state_max_entries=int(os.getenv("OAUTH_STATE_MAX_ENTRIES", "10000")),
-            max_pdf_size_mb=int(os.getenv("MAX_PDF_SIZE_MB", "25")),
+            max_pdf_size_mb=_positive_int("MAX_PDF_SIZE_MB", 25),
             llm=LLMSettings.from_env(),
             embedding=EmbeddingSettings.from_env(),
             ingestion=IngestionSettings.from_env(),
@@ -217,10 +217,15 @@ class EmbeddingSettings:
 class IngestionSettings:
     max_pdf_pages: int
     max_chunks_per_document: int
+    max_pdf_size_bytes: int = 25 * 1024 * 1024
 
     @classmethod
     def from_env(cls):
-        return cls(int(os.getenv("MAX_PDF_PAGES", "200")), int(os.getenv("MAX_CHUNKS_PER_DOCUMENT", "5000")))
+        return cls(
+            _positive_int("MAX_PDF_PAGES", 200),
+            _positive_int("MAX_CHUNKS_PER_DOCUMENT", 5000),
+            _positive_int("MAX_PDF_SIZE_MB", 25) * 1024 * 1024,
+        )
 
 
 def jina_embedding_model() -> str:

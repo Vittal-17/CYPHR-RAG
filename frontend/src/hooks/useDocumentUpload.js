@@ -28,7 +28,7 @@ const IDLE = Object.freeze({
  * the composer's attach control call this, so there is exactly one upload
  * implementation in the app.
  *
- * @param {{ onUploaded?: (filename: string) => void }} options
+ * @param {{ onUploaded?: (filename: string, document?: object) => void }} options
  */
 export function useDocumentUpload({ onUploaded } = {}) {
   const [state, setState] = useState(IDLE);
@@ -100,7 +100,7 @@ export function useDocumentUpload({ onUploaded } = {}) {
       body.append('file', file);
 
       try {
-        await axios.post('/upload', body, {
+        const response = await axios.post('/upload', body, {
           headers: { 'Content-Type': 'multipart/form-data' },
           signal: controller.signal,
           onUploadProgress: (event) => {
@@ -124,8 +124,11 @@ export function useDocumentUpload({ onUploaded } = {}) {
         if (!mountedRef.current || controllerRef.current !== controller) return false;
         controllerRef.current = null;
         setState({ status: 'success', progress: 100, file, error: null });
-        onUploadedRef.current?.(file.name);
-        toast.success(`${file.name} added to your knowledge base`);
+        const document = response?.data;
+        const filename = document?.filename ?? file.name;
+        if (document?.doc_id) onUploadedRef.current?.(filename, document);
+        else onUploadedRef.current?.(filename);
+        toast.success(`${filename} added to your knowledge base`);
         resetTimerRef.current = setTimeout(() => {
           if (mountedRef.current) setState(IDLE);
         }, 2600);

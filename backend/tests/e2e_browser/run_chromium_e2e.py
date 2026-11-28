@@ -128,13 +128,15 @@ def cleanup_e2e_resources(procs: list[subprocess.Popen | None], user_data_dir: s
         shutil.rmtree(user_data_dir, ignore_errors=True)
 
 
-async def _cdp_call(ws, next_id: list[int], disallowed_urls: list[str], method: str, params: dict | None = None):
+async def _cdp_call(ws, next_id: list[int], disallowed_urls: list[str], method: str, params: dict | None = None, *, on_event=None):
     msg_id = next_id[0]
     next_id[0] += 1
     await ws.send(json.dumps({"id": msg_id, "method": method, "params": params or {}}))
     while True:
         raw = await ws.recv()
         data = json.loads(raw)
+        if on_event is not None and "method" in data:
+            on_event(data["method"], data.get("params", {}))
         if data.get("method") == "Fetch.requestPaused":
             req_params = data["params"]
             req_id = req_params["requestId"]
@@ -162,29 +164,31 @@ async def _cdp_call(ws, next_id: list[int], disallowed_urls: list[str], method: 
             return data.get("result", {})
 
 
-async def _cdp_eval(ws, next_id: list[int], disallowed_urls: list[str], expr: str):
+async def _cdp_eval(ws, next_id: list[int], disallowed_urls: list[str], expr: str, *, on_event=None):
     res = await _cdp_call(
         ws,
         next_id,
         disallowed_urls,
         "Runtime.evaluate",
         {"expression": expr, "returnByValue": True, "awaitPromise": True},
+        on_event=on_event,
     )
     if "exceptionDetails" in res:
         raise RuntimeError(f"JS exception: {res['exceptionDetails']}")
     return res.get("result", {}).get("value")
 
 
-async def _wait_for_text(ws, next_id: list[int], disallowed_urls: list[str], text: str, timeout: float = 20.0):
+async def _wait_for_text(ws, next_id: list[int], disallowed_urls: list[str], text: str, timeout: float = 20.0, *, on_event=None):
     deadline = time.time() + timeout
+    expression = "document.body ? document.body.textContent : ''"
     while time.time() < deadline:
-        body = await _cdp_eval(ws, next_id, disallowed_urls, "document.body ? document.body.textContent : ''")
+        body = await _cdp_eval(ws, next_id, disallowed_urls, expression, on_event=on_event)
         if disallowed_urls:
             raise AssertionError(f"Disallowed browser network targets detected: {disallowed_urls}")
         if body and text in body:
             return body
         await asyncio.sleep(0.25)
-    body = await _cdp_eval(ws, next_id, disallowed_urls, "document.body ? document.body.textContent : ''")
+    body = await _cdp_eval(ws, next_id, disallowed_urls, expression, on_event=on_event)
     raise AssertionError(f"Timed out waiting for text {text!r}. Body was:\n{body[:600]}")
 
 

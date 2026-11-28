@@ -68,8 +68,30 @@ def _csrf_for(subject="anon", session_id="", origin="http://localhost:5173"):
 client = TestClient(app)
 
 
-class TestCYPHRSecurityAndRAG(unittest.IsolatedAsyncioTestCase):
+class RegistryIsolatedTestCase(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
+        from tests.app_support import mock_document_registry
+
+        for mongo in (database.standalone_store(), runtime.mongo):
+            patcher = patch.object(mongo, "document_registry", mock_document_registry())
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        patcher = patch.object(database.standalone_store(), "document_registry_migrated", new_callable=AsyncMock, return_value=False)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        kbs = MagicMock(
+            _acquire_kb_write_lease=AsyncMock(return_value="lease-test"),
+            _assert_kb_active_for_write=AsyncMock(),
+            _release_kb_write_lease=AsyncMock(),
+        )
+        patcher = patch("services.KnowledgeBaseService", return_value=kbs)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+
+class TestCYPHRSecurityAndRAG(RegistryIsolatedTestCase):
+    def setUp(self):
+        super().setUp()
         self._kb_fau_patch = patch.object(
             runtime.mongo.knowledge_bases_collection,
             "find_one_and_update",
@@ -566,7 +588,7 @@ print("SET_COOKIE:", set_cookie)
         mock_pdfreader.side_effect = Exception("corrupt")
 
         with temporary_cookies(client, {'csrf_token': _csrf_for()}):
-            response = client.post('/upload', files={'file': ('test.pdf', b'bad', 'application/pdf')}, headers={'X-CSRF-Token': client.cookies.get('csrf_token', ''), 'Origin': 'http://localhost:5173'})
+            response = client.post('/upload', files={'file': ('test.pdf', b'%PDF-1.4 bad', 'application/pdf')}, headers={'X-CSRF-Token': client.cookies.get('csrf_token', ''), 'Origin': 'http://localhost:5173'})
         app.dependency_overrides = {}
 
         self.assertEqual(response.status_code, 400)
@@ -580,12 +602,12 @@ print("SET_COOKIE:", set_cookie)
         from app.core.dependencies import get_current_user
         app.dependency_overrides[get_current_user] = lambda: {"user_id": TEST_USER_ID, "email": "user@test.com"}
 
-        mock_reader_instance = MagicMock()
+        mock_reader_instance = MagicMock(is_encrypted=False)
         mock_reader_instance.pages = [MagicMock()] * 201
         mock_pdfreader.return_value = mock_reader_instance
 
         with temporary_cookies(client, {'csrf_token': _csrf_for()}):
-            response = client.post('/upload', files={'file': ('test.pdf', b'bad', 'application/pdf')}, headers={'X-CSRF-Token': client.cookies.get('csrf_token', ''), 'Origin': 'http://localhost:5173'})
+            response = client.post('/upload', files={'file': ('test.pdf', b'%PDF-1.4 bad', 'application/pdf')}, headers={'X-CSRF-Token': client.cookies.get('csrf_token', ''), 'Origin': 'http://localhost:5173'})
         app.dependency_overrides = {}
 
         self.assertEqual(response.status_code, 413)
@@ -599,14 +621,14 @@ print("SET_COOKIE:", set_cookie)
         from app.core.dependencies import get_current_user
         app.dependency_overrides[get_current_user] = lambda: {"user_id": TEST_USER_ID, "email": "user@test.com"}
 
-        mock_reader_instance = MagicMock()
+        mock_reader_instance = MagicMock(is_encrypted=False)
         mock_page = MagicMock()
         mock_page.extract_text.return_value = "   "
         mock_reader_instance.pages = [mock_page]
         mock_pdfreader.return_value = mock_reader_instance
 
         with temporary_cookies(client, {'csrf_token': _csrf_for()}):
-            response = client.post('/upload', files={'file': ('test.pdf', b'bad', 'application/pdf')}, headers={'X-CSRF-Token': client.cookies.get('csrf_token', ''), 'Origin': 'http://localhost:5173'})
+            response = client.post('/upload', files={'file': ('test.pdf', b'%PDF-1.4 bad', 'application/pdf')}, headers={'X-CSRF-Token': client.cookies.get('csrf_token', ''), 'Origin': 'http://localhost:5173'})
         app.dependency_overrides = {}
 
         self.assertEqual(response.status_code, 400)
@@ -620,7 +642,7 @@ print("SET_COOKIE:", set_cookie)
         from app.core.dependencies import get_current_user
         app.dependency_overrides[get_current_user] = lambda: {"user_id": TEST_USER_ID, "email": "user@test.com"}
 
-        mock_reader_instance = MagicMock()
+        mock_reader_instance = MagicMock(is_encrypted=False)
         mock_page = MagicMock()
         # Generates a massive string to trigger thousands of chunks
         mock_page.extract_text.return_value = "A" * 5000000
@@ -628,7 +650,7 @@ print("SET_COOKIE:", set_cookie)
         mock_pdfreader.return_value = mock_reader_instance
 
         with temporary_cookies(client, {'csrf_token': _csrf_for()}):
-            response = client.post('/upload', files={'file': ('test.pdf', b'bad', 'application/pdf')}, headers={'X-CSRF-Token': client.cookies.get('csrf_token', ''), 'Origin': 'http://localhost:5173'})
+            response = client.post('/upload', files={'file': ('test.pdf', b'%PDF-1.4 bad', 'application/pdf')}, headers={'X-CSRF-Token': client.cookies.get('csrf_token', ''), 'Origin': 'http://localhost:5173'})
         app.dependency_overrides = {}
 
         self.assertEqual(response.status_code, 413)
@@ -643,7 +665,7 @@ print("SET_COOKIE:", set_cookie)
         from app.core.dependencies import get_current_user
         app.dependency_overrides[get_current_user] = lambda: {"user_id": TEST_USER_ID, "email": "user@test.com"}
 
-        mock_reader_instance = MagicMock()
+        mock_reader_instance = MagicMock(is_encrypted=False)
         mock_page = MagicMock()
         mock_page.extract_text.return_value = "Valid text"
         mock_reader_instance.pages = [mock_page]
@@ -652,7 +674,7 @@ print("SET_COOKIE:", set_cookie)
         mock_embed.side_effect = Exception("API Timeout")
 
         with temporary_cookies(client, {'csrf_token': _csrf_for()}):
-            response = client.post('/upload', files={'file': ('test.pdf', b'bad', 'application/pdf')}, headers={'X-CSRF-Token': client.cookies.get('csrf_token', ''), 'Origin': 'http://localhost:5173'})
+            response = client.post('/upload', files={'file': ('test.pdf', b'%PDF-1.4 bad', 'application/pdf')}, headers={'X-CSRF-Token': client.cookies.get('csrf_token', ''), 'Origin': 'http://localhost:5173'})
         app.dependency_overrides = {}
 
         self.assertEqual(response.status_code, 500)
@@ -669,18 +691,18 @@ print("SET_COOKIE:", set_cookie)
         from app.core.dependencies import get_current_user
         app.dependency_overrides[get_current_user] = lambda: {"user_id": TEST_USER_ID, "email": "user@test.com"}
 
-        mock_reader_instance = MagicMock()
+        mock_reader_instance = MagicMock(is_encrypted=False)
         mock_page = MagicMock()
         mock_page.extract_text.return_value = "Valid text"
         mock_reader_instance.pages = [mock_page]
         mock_pdfreader.return_value = mock_reader_instance
 
-        mock_embed.return_value = [[0.1]*768] if "documents" in str(mock_embed) else [0.1]*768
+        mock_embed.return_value = [[0.1]*768]
 
         mock_insert.side_effect = Exception("DB Down")
 
         with temporary_cookies(client, {'csrf_token': _csrf_for()}):
-            response = client.post('/upload', files={'file': ('test.pdf', b'bad', 'application/pdf')}, headers={'X-CSRF-Token': client.cookies.get('csrf_token', ''), 'Origin': 'http://localhost:5173'})
+            response = client.post('/upload', files={'file': ('test.pdf', b'%PDF-1.4 bad', 'application/pdf')}, headers={'X-CSRF-Token': client.cookies.get('csrf_token', ''), 'Origin': 'http://localhost:5173'})
         app.dependency_overrides = {}
 
         self.assertEqual(response.status_code, 500)
@@ -773,11 +795,11 @@ print("SET_COOKIE:", set_cookie)
         with patch.object(runtime.security, "decode_access_token", return_value={"sub": "uid-upload", "sid": "sid-u"}):
             with temporary_cookies(client, cookies):
                 for _ in range(10):
-                    res = client.post('/upload', files={'file': ('test.pdf', b'fake', 'application/pdf')}, headers=headers)
+                    res = client.post('/upload', files={'file': ('test.pdf', b'%PDF-1.4 fake', 'application/pdf')}, headers=headers)
                     self.assertEqual(res.status_code, 200)
 
                 mock_process.reset_mock()
-                res = client.post('/upload', files={'file': ('test.pdf', b'fake', 'application/pdf')}, headers=headers)
+                res = client.post('/upload', files={'file': ('test.pdf', b'%PDF-1.4 fake', 'application/pdf')}, headers=headers)
                 self.assertEqual(res.status_code, 429)
             self.assertIn("Upload rate limit exceeded", res.json()["detail"])
             self.assertIn("retry-after", res.headers)
@@ -1182,13 +1204,13 @@ print(ACCESS_TOKEN_EXPIRE_MINUTES * 60)
         writer.write(pdf_bytes)
 
         # Mock extract_text_from_pdf to return many chunks to trigger batching
-        with patch("app.domains.ingestion.extract_text_from_pdf") as mock_extract:
+        with patch("app.domains.ingestion._read_pdf") as mock_extract:
             # We return 3 pages, each will be 1 chunk if we just provide small text
-            mock_extract.return_value = [
+            mock_extract.return_value = ([
                 {"page": 1, "text": "Chunk 1 text"},
                 {"page": 2, "text": "Chunk 2 text"},
                 {"page": 3, "text": "Chunk 3 text"}
-            ]
+            ], 3)
 
             # Temporary override EMBEDDING_BATCH_SIZE to 2 to test batching across 3 chunks
             clients = embeddings.standalone_clients()
@@ -1203,7 +1225,7 @@ print(ACCESS_TOKEN_EXPIRE_MINUTES * 60)
 
                 mock_embed.side_effect = [mock_embed_response_1, mock_embed_response_2]
 
-                await process_and_store_document("test.pdf", b'pdfbytes', TEST_USER_ID, TEST_KB_ID)
+                await process_and_store_document("test.pdf", b'%PDF-1.4 fixture', TEST_USER_ID, TEST_KB_ID)
 
                 # Should have been called twice (3 chunks / batch size 2)
                 self.assertEqual(mock_embed.call_count, 2)
@@ -1229,7 +1251,7 @@ print(ACCESS_TOKEN_EXPIRE_MINUTES * 60)
                 mock_embed.side_effect = [EmbeddingError("Batch response count mismatch"), mock_embed_response_2]
 
                 with self.assertRaises(Exception) as context:
-                    await process_and_store_document("test.pdf", b'pdfbytes', TEST_USER_ID, TEST_KB_ID)
+                    await process_and_store_document("test.pdf", b'%PDF-1.4 fixture', TEST_USER_ID, TEST_KB_ID)
                 self.assertIn("Upload aborted", str(context.exception))
                 mock_insert.assert_not_called()
 
@@ -1239,7 +1261,7 @@ print(ACCESS_TOKEN_EXPIRE_MINUTES * 60)
                 mock_embed.side_effect = Exception("Permanent API Error")
 
                 with self.assertRaises(Exception) as context:
-                    await process_and_store_document("test.pdf", b'pdfbytes', TEST_USER_ID, TEST_KB_ID)
+                    await process_and_store_document("test.pdf", b'%PDF-1.4 fixture', TEST_USER_ID, TEST_KB_ID)
                 self.assertIn("Upload aborted", str(context.exception))
                 mock_insert.assert_not_called()
 
@@ -1271,7 +1293,7 @@ class EmojiTestRunner(unittest.TextTestRunner):
         return EmojiTestResult(self.stream, self.descriptions, self.verbosity)
 
 
-class TestCYPHRPatch8A(unittest.IsolatedAsyncioTestCase):
+class TestCYPHRPatch8A(RegistryIsolatedTestCase):
     async def asyncSetUp(self):
         import embeddings
         await embeddings.close_embedding_provider()
@@ -1330,7 +1352,7 @@ class TestCYPHRPatch8A(unittest.IsolatedAsyncioTestCase):
         pdf_bytes = io.BytesIO()
         writer.write(pdf_bytes)
 
-        with patch("app.domains.ingestion.extract_text_from_pdf") as mock_extract, \
+        with patch("app.domains.ingestion._read_pdf") as mock_extract, \
              patch("embeddings.JinaEmbeddingProvider.embed_documents", new_callable=AsyncMock) as mock_embed_docs, \
              patch("embeddings.JinaEmbeddingProvider.embed_query", new_callable=AsyncMock) as mock_embed_query, \
              patch.object(database.standalone_store().collection, "insert_many", new_callable=AsyncMock) as mock_insert, \
@@ -1339,18 +1361,18 @@ class TestCYPHRPatch8A(unittest.IsolatedAsyncioTestCase):
              patch("llm_providers.ProviderClients.get_provider_client") as mock_provider:
 
             # K & M
-            mock_extract.return_value = [{"page": 1, "text": "Doc content"}]
+            mock_extract.return_value = ([{"page": 1, "text": "Doc content"}], 1)
             # Simulate failure first
             mock_embed_docs.side_effect = Exception("General Failure")
             with self.assertRaises(Exception):
-                await process_and_store_document("test.pdf", b"pdfbytes", TEST_USER_ID, TEST_KB_ID)
+                await process_and_store_document("test.pdf", b"%PDF-1.4 fixture", TEST_USER_ID, TEST_KB_ID)
             mock_insert.assert_not_called()  # TEST M
 
             # Simulate success
             mock_embed_docs.reset_mock()
             mock_embed_docs.side_effect = None
             mock_embed_docs.return_value = [[0.9]*768]
-            await process_and_store_document("test.pdf", b"pdfbytes", TEST_USER_ID, TEST_KB_ID)
+            await process_and_store_document("test.pdf", b"%PDF-1.4 fixture", TEST_USER_ID, TEST_KB_ID)
             mock_embed_docs.assert_called_once()  # TEST K
             mock_insert.assert_called_once()
             inserted_doc = mock_insert.call_args[0][0][0]
@@ -1374,7 +1396,7 @@ class TestCYPHRPatch8A(unittest.IsolatedAsyncioTestCase):
             mock_embed_query.assert_called_once()  # TEST L
 
 
-class TestCYPHRPatch8B2(unittest.IsolatedAsyncioTestCase):
+class TestCYPHRPatch8B2(RegistryIsolatedTestCase):
     async def asyncSetUp(self):
         import embeddings
         await embeddings.close_embedding_provider()
@@ -1666,9 +1688,9 @@ class TestCYPHRPatch8B2(unittest.IsolatedAsyncioTestCase):
         }
         mock_post.return_value = mock_resp
 
-        with patch("app.domains.ingestion.extract_text_from_pdf") as mock_extract:
-            mock_extract.return_value = [{"page": 1, "text": "Doc content"}]
-            await process_and_store_document("test.pdf", b"pdfbytes", TEST_USER_ID, TEST_KB_ID)
+        with patch("app.domains.ingestion._read_pdf") as mock_extract:
+            mock_extract.return_value = ([{"page": 1, "text": "Doc content"}], 1)
+            await process_and_store_document("test.pdf", b"%PDF-1.4 fixture", TEST_USER_ID, TEST_KB_ID)
 
         mock_insert.assert_called_once()
         inserted_doc = mock_insert.call_args[0][0][0]
@@ -1753,7 +1775,7 @@ class TestCYPHRPatch8B2(unittest.IsolatedAsyncioTestCase):
             await p.embed_documents(["a", "b"])
         self.assertIn("Invalid or out-of-bounds", str(ctx.exception))
 
-class TestCYPHRPatch8C(unittest.IsolatedAsyncioTestCase):
+class TestCYPHRPatch8C(RegistryIsolatedTestCase):
     async def asyncSetUp(self):
         import embeddings
         await embeddings.close_embedding_provider()
@@ -2015,9 +2037,9 @@ class TestCYPHRPatch8C(unittest.IsolatedAsyncioTestCase):
         mock_resp.json.return_value = {"data": [{"index":0, "embedding": [0.1]*768}]}
         mock_post.return_value = mock_resp
 
-        with patch("app.domains.ingestion.extract_text_from_pdf") as mock_extract:
-            mock_extract.return_value = [{"page": 1, "text": "Doc"}]
-            await process_and_store_document("test.pdf", b"pdfbytes", TEST_USER_ID, TEST_KB_ID)
+        with patch("app.domains.ingestion._read_pdf") as mock_extract:
+            mock_extract.return_value = ([{"page": 1, "text": "Doc"}], 1)
+            await process_and_store_document("test.pdf", b"%PDF-1.4 fixture", TEST_USER_ID, TEST_KB_ID)
 
         mock_acquire.assert_called()
 
@@ -2081,10 +2103,10 @@ class TestCYPHRPatch8C(unittest.IsolatedAsyncioTestCase):
 
         mock_post.side_effect = Exception("Boom")
 
-        with patch("app.domains.ingestion.extract_text_from_pdf") as mock_extract:
-            mock_extract.return_value = [{"page": 1, "text": "Doc"}]
+        with patch("app.domains.ingestion._read_pdf") as mock_extract:
+            mock_extract.return_value = ([{"page": 1, "text": "Doc"}], 1)
             with self.assertRaises(Exception):
-                await process_and_store_document("test.pdf", b"pdfbytes", TEST_USER_ID, TEST_KB_ID)
+                await process_and_store_document("test.pdf", b"%PDF-1.4 fixture", TEST_USER_ID, TEST_KB_ID)
 
         mock_insert.assert_not_called()
 
@@ -2099,9 +2121,9 @@ class TestCYPHRPatch8C(unittest.IsolatedAsyncioTestCase):
         mock_resp.json.return_value = {"data": [{"index":0, "embedding": [0.1]*768}]}
         mock_post.return_value = mock_resp
 
-        with patch("app.domains.ingestion.extract_text_from_pdf") as mock_extract:
-            mock_extract.return_value = [{"page": 1, "text": "Doc"}]
-            await process_and_store_document("test.pdf", b"pdfbytes", TEST_USER_ID, TEST_KB_ID)
+        with patch("app.domains.ingestion._read_pdf") as mock_extract:
+            mock_extract.return_value = ([{"page": 1, "text": "Doc"}], 1)
+            await process_and_store_document("test.pdf", b"%PDF-1.4 fixture", TEST_USER_ID, TEST_KB_ID)
 
         mock_insert.assert_called_once()
 
@@ -2168,7 +2190,7 @@ class TestCYPHRPatch8C(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(sleep_count > 0)
 
 
-class TestCYPHRPatch8CCorrection(unittest.IsolatedAsyncioTestCase):
+class TestCYPHRPatch8CCorrection(RegistryIsolatedTestCase):
     async def asyncSetUp(self):
         import embeddings
         await embeddings.close_embedding_provider()
@@ -2417,7 +2439,7 @@ class TestCYPHRPatch8CCorrection(unittest.IsolatedAsyncioTestCase):
             p.settings = original_settings
 
 import importlib
-class TestRuntimeRouting(unittest.IsolatedAsyncioTestCase):
+class TestRuntimeRouting(RegistryIsolatedTestCase):
     @patch("embeddings.EmbeddingClients.get_embedding_provider")
     @patch.object(database.standalone_store().collection, "distinct")
     @patch.object(database.standalone_store().collection, "aggregate")
@@ -2849,8 +2871,9 @@ class TestFrontendURLConfiguration(unittest.TestCase):
             self.assertEqual(settings.frontend_url, "https://cyphr-rag.vercel.app")
             self.assertIn(settings.frontend_url, RequestSecurity(settings).get_allowed_origins())
 
-class TestDynamicDualAuthAndMultiDomain(unittest.IsolatedAsyncioTestCase):
+class TestDynamicDualAuthAndMultiDomain(RegistryIsolatedTestCase):
     def setUp(self):
+        super().setUp()
         app.dependency_overrides = {}
         client.cookies.clear()
         self._kb_fau_patch = patch.object(
@@ -3544,7 +3567,7 @@ class TestDynamicDualAuthAndMultiDomain(unittest.IsolatedAsyncioTestCase):
         matched_krypton = match_target_document("What about KRYPTON?", filenames, chat_history=history)
         self.assertEqual(matched_krypton, "Vittal_JG_Resume.pdf")
 
-    @patch("app.domains.ingestion.extract_text_from_pdf")
+    @patch("app.domains.ingestion._read_pdf")
     @patch.object(database.standalone_store().collection, "insert_many", new_callable=AsyncMock)
     @patch("embeddings.EmbeddingClients.get_embedding_provider")
     async def test_enterprise_rag_contextual_section_propagation(self, mock_get_provider, mock_insert, mock_extract):
@@ -3563,10 +3586,10 @@ class TestDynamicDualAuthAndMultiDomain(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(detect_section_header("WORK EXPERIENCE"), "WORK EXPERIENCE")
 
         # Mock extraction of 2 pages
-        mock_extract.return_value = [
+        mock_extract.return_value = ([
             {"page": 1, "text": "PROJECTS\nCYPHR: Enterprise RAG system.\nEazyShop: E-commerce platform."},
             {"page": 2, "text": "AI House Price Estimator: Machine learning pipeline.\nKRYPTON: Security audit tool."}
-        ]
+        ], 2)
         await process_and_store_document("resume.pdf", b"%PDF-1.4 dummy", TEST_USER_ID, TEST_KB_ID)
 
         mock_insert.assert_called_once()

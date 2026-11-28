@@ -12,14 +12,6 @@ import { errorDetail } from '../lib/errors';
 const FILTER_THRESHOLD = 6;
 const CONFIRM_MS = 5000;
 
-/**
- * The knowledge base: add PDFs, review what is indexed, remove what is not
- * wanted.
- *
- * `/api/documents` reports filenames and nothing else, so filenames are all
- * this shows — no size, page count or date is implied that the server never
- * sent.
- */
 const KnowledgeBaseModal = ({ isOpen, onClose, documents, onUploaded, onRemoved }) => {
   const [query, setQuery] = useState('');
   const [pendingDelete, setPendingDelete] = useState(null);
@@ -57,12 +49,14 @@ const KnowledgeBaseModal = ({ isOpen, onClose, documents, onUploaded, onRemoved 
   );
 
   const handleDelete = useCallback(
-    async (filename) => {
-      setDeleting(filename);
+    async (filename, docId) => {
+      const ref = docId ?? filename;
+      setDeleting(ref);
       try {
-        await axios.delete(`/api/documents/${encodeURIComponent(filename)}`);
+        await axios.delete(`/api/documents/${encodeURIComponent(ref)}`);
         if (!mountedRef.current) return;
-        onRemoved?.(filename);
+        if (docId) onRemoved?.(filename, docId);
+        else onRemoved?.(filename);
         toast.success('Document removed');
       } catch (error) {
         if (!mountedRef.current) return;
@@ -152,13 +146,14 @@ const KnowledgeBaseModal = ({ isOpen, onClose, documents, onUploaded, onRemoved 
 
       {visible.length > 0 && (
         <ul className="mt-normal space-y-1.5">
-          {visible.map(({ filename }) => {
+          {visible.map(({ filename, doc_id: docId }) => {
+            const ref = docId ?? filename;
             const { stem, ext } = splitFilename(filename);
-            const armed = pendingDelete === filename;
-            const busy = deleting === filename;
+            const armed = pendingDelete === ref;
+            const busy = deleting === ref;
 
             return (
-              <li key={filename}>
+              <li key={ref}>
                 <div className={clsx('group/doc flex items-center gap-2.5 rounded-lg border border-line-subtle bg-surface-2/60 px-3 py-2.5 transition-all duration-fast ease-standard hover:shadow-subtle hover:-translate-y-px hover:border-line-strong hover:bg-surface-3/90', armed && 'border-danger/40 bg-danger/5', busy && 'opacity-50 grayscale')}>
                   <span className="grid h-8 w-8 shrink-0 place-items-center rounded-md border border-line bg-surface-3/70 text-accent">
                     <FileText className="h-4 w-4" aria-hidden="true" />
@@ -173,7 +168,7 @@ const KnowledgeBaseModal = ({ isOpen, onClose, documents, onUploaded, onRemoved 
                     <span className="flex shrink-0 items-center gap-1">
                       <button
                         type="button"
-                        onClick={() => handleDelete(filename)}
+                        onClick={() => handleDelete(filename, docId)}
                         disabled={busy}
                         className="btn btn-danger btn-sm"
                       >
@@ -187,7 +182,7 @@ const KnowledgeBaseModal = ({ isOpen, onClose, documents, onUploaded, onRemoved 
                   ) : (
                     <button
                       type="button"
-                      onClick={() => setPendingDelete(filename)}
+                      onClick={() => setPendingDelete(ref)}
                       className="icon-btn icon-btn-danger h-8 w-8 shrink-0 opacity-0 transition-opacity duration-fast focus-visible:opacity-100 group-hover/doc:opacity-100 [@media(hover:none)]:opacity-100"
                       aria-label={`Remove ${filename}`}
                     >

@@ -3,6 +3,7 @@
 import logging
 import re
 
+from app.domains.document_registry import DELETING, FAILED, INGESTING, READY, DocumentRegistry
 from database import MongoStore
 from embeddings import EmbeddingClients
 from llm_providers import ProviderClients, TITLE_MODEL, TITLE_PROVIDER, create_completion
@@ -63,10 +64,12 @@ def match_target_document(query: str, all_filenames: list[str], chat_history: li
 
 
 class RetrievalService:
-    def __init__(self, mongo: MongoStore, embeddings: EmbeddingClients, llm: ProviderClients):
+    def __init__(self, mongo: MongoStore, embeddings: EmbeddingClients, llm: ProviderClients, *, standalone=False):
         self.mongo = mongo
+        self.registry = DocumentRegistry(mongo)
         self.embeddings = embeddings
         self.llm = llm
+        self.standalone = standalone
 
     async def condense_query_with_history(self, query: str, chat_history: list[dict] | None = None) -> str:
         """Uses a fast model with bounded tokens to rewrite conversational follow-ups into standalone queries.
@@ -137,12 +140,23 @@ class RetrievalService:
             raise ValueError("Authenticated kb_id is required.")
         clean_user_id = user_id.strip()
         clean_kb_id = kb_id.strip()
+        if self.standalone:
+            self.mongo.registry_cutover = await self.mongo.document_registry_migrated()
 
         client, _, resolved_model = self.llm.get_provider_client(provider_id, model_id)
         provider = self.embeddings.get_embedding_provider()
 
         # 1. Query database for all unique filenames belonging to the authenticated user & KB
-        all_filenames = await self.mongo.collection.distinct("filename", {"user_id": clean_user_id, "kb_id": clean_kb_id})
+        scope = {"user_id": clean_user_id, "kb_id": clean_kb_id}
+        hidden_docs = await self.registry.records.distinct(
+            "doc_id", {**scope, "status": {"$in": [INGESTING, FAILED, DELETING]}},
+        )
+        legacy_filter = {**scope, "registry_managed": {"$ne": True}}
+        if hidden_docs:
+            legacy_filter["doc_id"] = {"$nin": hidden_docs}
+        legacy_filenames = [] if self.mongo.registry_cutover else await self.mongo.collection.distinct("filename", legacy_filter)
+        ready_filenames = await self.registry.records.distinct("filename", {**scope, "status": READY})
+        all_filenames = list(dict.fromkeys(legacy_filenames + ready_filenames))
 
         # 2. Match Target Document with affinity and alias support
         target_filename = match_target_document(query, all_filenames, chat_history)
@@ -166,6 +180,9 @@ class RetrievalService:
             vector_filter["doc_id"] = {"$eq": target_doc_id.strip()}
         elif target_filename:
             vector_filter["filename"] = {"$eq": target_filename}
+
+        if hidden_docs:
+            vector_filter.setdefault("doc_id", {})["$nin"] = hidden_docs
 
         # 4. Condense conversational follow-up query if applicable (0 extra LLM calls on turn 1)
         search_query = await self.condense_query_with_history(query, chat_history)
@@ -199,6 +216,8 @@ class RetrievalService:
             },
             {
                 "$project": {
+                    "registry_managed": 1,
+                    "ingestion_attempt": 1,
                     "text": 1,
                     "filename": 1,
                     "page": 1,
@@ -207,7 +226,8 @@ class RetrievalService:
                     "chunk_id": 1,
                     "score": {"$meta": "vectorSearchScore"}
                 }
-            }
+            },
+            *self.registry.visibility_stages(scope),
         ]
 
         cursor = self.mongo.collection.aggregate(pipeline)

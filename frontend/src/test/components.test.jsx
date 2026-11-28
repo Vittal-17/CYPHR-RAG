@@ -390,6 +390,27 @@ describe('components/KnowledgeBaseModal', () => {
     expect(screen.queryByText('Keep')).not.toBeInTheDocument();
     expect(screen.getByLabelText('Remove hr_policy.pdf')).toBeInTheDocument();
   });
+
+  it('deletes the selected immutable document ID when names match', async () => {
+    const user = userEvent.setup();
+    const onRemoved = vi.fn();
+    axios.delete.mockResolvedValueOnce({ data: { message: 'Deleted' } });
+    render(
+      <KnowledgeBaseModal
+        isOpen
+        onClose={vi.fn()}
+        documents={[
+          { filename: 'same.pdf', doc_id: 'doc-first' },
+          { filename: 'same.pdf', doc_id: 'doc-second' },
+        ]}
+        onRemoved={onRemoved}
+      />
+    );
+    await user.click(screen.getAllByLabelText('Remove same.pdf')[1]);
+    await user.click(screen.getByText('Remove'));
+    await waitFor(() => expect(onRemoved).toHaveBeenCalledWith('same.pdf', 'doc-second'));
+    expect(axios.delete).toHaveBeenCalledWith('/api/documents/doc-second');
+  });
 });
 
 describe('components/TopBar', () => {

@@ -571,8 +571,14 @@ def test_services_fail_closed_without_user_id_or_kb_id_and_stamp_provenance():
         async def capture_insert_many(docs):
             inserted_payloads.extend(docs)
 
+        from tests.app_support import mock_document_registry
         with (
-            patch("app.domains.ingestion.extract_text_from_pdf", return_value=[{"page": 1, "text": "Confidential KB text"}]),
+            patch.object(database.standalone_store(), "document_registry", mock_document_registry()),
+            patch.object(database.standalone_store().collection, "find_one", new_callable=AsyncMock, return_value=None),
+            patch("app.domains.knowledge_bases.KnowledgeBaseService._acquire_kb_write_lease", new_callable=AsyncMock, return_value="lease-test"),
+            patch("app.domains.knowledge_bases.KnowledgeBaseService._assert_kb_active_for_write", new_callable=AsyncMock),
+            patch("app.domains.knowledge_bases.KnowledgeBaseService._release_kb_write_lease", new_callable=AsyncMock),
+            patch("app.domains.ingestion._read_pdf", return_value=([{"page": 1, "text": "Confidential KB text"}], 1)),
             patch("embeddings.EmbeddingClients.get_embedding_provider", return_value=mock_provider),
             patch.object(database.standalone_store().collection, "insert_many", side_effect=capture_insert_many),
         ):
@@ -601,6 +607,7 @@ def test_services_fail_closed_without_user_id_or_kb_id_and_stamp_provenance():
 
 def test_services_vector_search_enforces_user_kb_and_target_doc_filters():
     async def _run():
+        from tests.app_support import mock_document_registry
         mock_coll = MagicMock()
         mock_coll.distinct = AsyncMock(return_value=["alpha.pdf", "beta.pdf"])
         mock_cursor = AsyncMock()
@@ -617,6 +624,8 @@ def test_services_vector_search_enforces_user_kb_and_target_doc_filters():
         with (
             patch.dict(os.environ, {"PROVIDER_PRIVACY_APPROVALS": "gemini,groq,jina", "JINA_API_KEY": "synthetic-jina-key"}),
             patch.object(database.standalone_store(), "collection", mock_coll),
+            patch.object(database.standalone_store(), "document_registry", mock_document_registry()),
+            patch.object(database.standalone_store(), "document_registry_migrated", new_callable=AsyncMock, return_value=False),
             patch("embeddings.JinaEmbeddingProvider.embed_query", new_callable=AsyncMock, return_value=[0.1] * 768),
             patch("llm_providers.ProviderClients.get_provider_client", return_value=(mock_client, "gemini", "gemini-2.5-flash")),
         ):
@@ -628,7 +637,9 @@ def test_services_vector_search_enforces_user_kb_and_target_doc_filters():
             )
 
         assert "alpha.pdf" in ans
-        mock_coll.distinct.assert_awaited_once_with("filename", {"user_id": "usr-alice", "kb_id": "kb-work"})
+        mock_coll.distinct.assert_awaited_once_with(
+            "filename", {"user_id": "usr-alice", "kb_id": "kb-work", "registry_managed": {"$ne": True}},
+        )
         pipeline = mock_coll.aggregate.call_args[0][0]
         vfilter = pipeline[0]["$vectorSearch"]["filter"]
         assert vfilter["user_id"] == {"$eq": "usr-alice"}

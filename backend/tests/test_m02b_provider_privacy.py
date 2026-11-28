@@ -91,10 +91,11 @@ def chat_api(providers, monkeypatch):
     from fastapi.testclient import TestClient
     import database
     from app.core.dependencies import get_current_user
-    from tests.app_support import make_test_app
+    from tests.app_support import make_test_app, mock_document_registry
 
     app = make_test_app()
     runtime = app.state.runtime
+    monkeypatch.setattr(runtime.mongo, "document_registry", mock_document_registry())
 
     monkeypatch.setattr(database, "M01_INDEX_STATUS", "ready")
     monkeypatch.setattr(database, "M03_INDEX_STATUS", "ready")
@@ -178,9 +179,9 @@ def test_invalid_embedding_blocks_chat_and_pdf_processing(chat_api, providers, m
         monkeypatch.setattr(chat_api.app.state.runtime.embeddings, "settings", replace(chat_api.app.state.runtime.embeddings.settings, provider=value))
     else:
         monkeypatch.setenv(setting, value)
-    monkeypatch.setattr(ingestion, "extract_text_from_pdf", lambda *_: [{"page": 1, "text": CHUNK}])
+    monkeypatch.setattr(ingestion, "_read_pdf", lambda *_: ([{"page": 1, "text": CHUNK}], 1))
     chat = chat_api.post("/chat", json={"message": QUERY})
-    upload = chat_api.post("/upload", files={"file": ("synthetic.pdf", b"synthetic bytes", "application/pdf")})
+    upload = chat_api.post("/upload", files={"file": ("synthetic.pdf", b"%PDF-1.4 synthetic bytes", "application/pdf")})
     assert chat.status_code == upload.status_code == 503
     assert chat_api.get("/api/llm/providers").json()["providers"] == []
     assert providers[0] == []
@@ -260,9 +261,9 @@ def test_allowed_rag_routes_sensitive_data_and_only_its_own_credential(chat_api,
 
 def test_allowed_upload_posts_only_to_jina(chat_api, providers, monkeypatch):
 
-    monkeypatch.setattr(ingestion, "extract_text_from_pdf", lambda *_: [{"page": 1, "text": CHUNK}])
+    monkeypatch.setattr(ingestion, "_read_pdf", lambda *_: ([{"page": 1, "text": CHUNK}], 1))
     chat_api.app.state.runtime.mongo.collection.insert_many = AsyncMock()
-    response = chat_api.post("/upload", files={"file": ("synthetic.pdf", b"synthetic bytes", "application/pdf")})
+    response = chat_api.post("/upload", files={"file": ("synthetic.pdf", b"%PDF-1.4 synthetic bytes", "application/pdf")})
     assert response.status_code == 200
     request, = providers[0]
     assert str(request.url) == JINA
@@ -274,9 +275,9 @@ def test_allowed_upload_posts_only_to_jina(chat_api, providers, monkeypatch):
 def test_upload_storage_error_keeps_document_content_out_of_logs(chat_api, monkeypatch, caplog):
 
     filename = "synthetic-private-filename.pdf"
-    monkeypatch.setattr(ingestion, "extract_text_from_pdf", lambda *_: [{"page": 1, "text": CHUNK}])
+    monkeypatch.setattr(ingestion, "_read_pdf", lambda *_: ([{"page": 1, "text": CHUNK}], 1))
     chat_api.app.state.runtime.mongo.collection.insert_many = AsyncMock(side_effect=RuntimeError(CHUNK))
-    response = chat_api.post("/upload", files={"file": (filename, b"synthetic bytes", "application/pdf")})
+    response = chat_api.post("/upload", files={"file": (filename, b"%PDF-1.4 synthetic bytes", "application/pdf")})
     assert response.status_code == 500
     assert response.json()["detail"] == "Database insertion failed. Upload aborted."
     assert "Document storage failed" in caplog.text

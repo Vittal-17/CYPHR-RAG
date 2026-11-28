@@ -228,6 +228,11 @@ class KnowledgeBaseService:
                 if rem_chats > 0:
                     raise RuntimeError(f"Residual chats ({rem_chats}) remain after KB delete sweep")
 
+            scope = {"user_id": user_id, "kb_id": target_kb_id}
+            await self.mongo.document_registry.delete_many(scope)
+            if await self.mongo.document_registry.count_documents(scope):
+                raise RuntimeError("Registry entries remain after KB delete sweep")
+
             del_filter = {"kb_id": target_kb_id, "user_id": user_id, "status": "deleting", "delete_token": delete_token}
             res = await self.mongo.knowledge_bases_collection.delete_one(del_filter)
             if res.deleted_count == 0:

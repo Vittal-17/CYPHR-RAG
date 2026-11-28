@@ -94,6 +94,7 @@ def _restore_app_and_db_state():
         runtime.mongo.sessions_collection,
         runtime.mongo.oauth_exchanges_collection,
         runtime.mongo.migration_state_collection,
+        runtime.mongo.document_registry,
         runtime.mongo.readiness,
         app.state.limiter.enabled,
     )
@@ -126,6 +127,7 @@ def _restore_app_and_db_state():
         runtime.mongo.sessions_collection,
         runtime.mongo.oauth_exchanges_collection,
         runtime.mongo.migration_state_collection,
+        runtime.mongo.document_registry,
         runtime.mongo.readiness,
         app.state.limiter.enabled,
     ) = orig_main
@@ -158,6 +160,7 @@ async def _reset_db():
     runtime.mongo.sessions_collection = database.sessions_collection
     runtime.mongo.oauth_exchanges_collection = database.oauth_exchanges_collection
     runtime.mongo.migration_state_collection = database.migration_state_collection
+    runtime.mongo.document_registry = db["document_registry"]
     if hasattr(app.state.limiter, "_storage") and hasattr(app.state.limiter._storage, "reset"):
         app.state.limiter._storage.reset()
     return client, db

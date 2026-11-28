@@ -8,8 +8,10 @@ import uuid
 from datetime import datetime, timezone
 from motor.motor_asyncio import AsyncIOMotorClient
 from pymongo.errors import DuplicateKeyError
+from pymongo.write_concern import WriteConcern
 
 logger = logging.getLogger(__name__)
+DOCUMENT_REGISTRY_MIGRATION = "m04_document_registry"
 
 
 @dataclass
@@ -22,23 +24,36 @@ class MongoStore:
     """Own the MongoDB client, collection handles and index readiness for an app."""
 
     def __init__(self, settings: MongoSettings):
+        if settings.collection_name == "document_registry":
+            raise ValueError("The chunk collection cannot be named document_registry.")
         self.settings = settings
         self.client = AsyncIOMotorClient(settings.uri, **settings.options)
         self.db = self.client[settings.db_name]
-        self.collection = self.db[settings.collection_name]
+        durable = WriteConcern(w="majority")
+        self.collection = self.db.get_collection(settings.collection_name, write_concern=durable)
+        self.document_registry = self.db.get_collection("document_registry", write_concern=durable)
+        self.registry_cutover = False
         self.users_collection = self.db["users"]
-        self.knowledge_bases_collection = self.db["knowledge_bases"]
+        self.knowledge_bases_collection = self.db.get_collection("knowledge_bases", write_concern=durable)
         self.chats_collection = self.db["chats"]
         self.sessions_collection = self.db["sessions"]
         self.oauth_exchanges_collection = self.db["oauth_exchanges"]
-        self.migration_state_collection = self.db["migration_state"]
+        self.migration_state_collection = self.db.get_collection("migration_state", write_concern=durable)
         self.readiness = IndexReadiness()
 
     async def check_connection(self):
         await check_db_connection(self.client)
 
     async def ensure_indexes(self):
-        return await ensure_m01_indexes(store=self)
+        result = await ensure_m01_indexes(store=self)
+        await ensure_document_registry_indexes(self.document_registry)
+        self.registry_cutover = await self.document_registry_migrated()
+        return result
+
+    async def document_registry_migrated(self):
+        return bool(await self.migration_state_collection.find_one(
+            {"_id": DOCUMENT_REGISTRY_MIGRATION, "status": "completed"}, {"_id": 1},
+        ))
 
     def close(self):
         self.client.close()
@@ -54,12 +69,25 @@ def standalone_store() -> MongoStore:
 def __getattr__(name):
     if name in {"client", "db", "collection", "users_collection", "knowledge_bases_collection",
                 "chats_collection", "sessions_collection", "oauth_exchanges_collection",
-                "migration_state_collection"}:
+                "migration_state_collection", "document_registry"}:
         return getattr(standalone_store(), name)
     fields = {"MONGODB_URI": "uri", "DB_NAME": "db_name", "COLLECTION_NAME": "collection_name"}
     if name in fields:
         return getattr(standalone_store().settings, fields[name])
     raise AttributeError(name)
+
+
+async def ensure_document_registry_indexes(registry):
+    await registry.create_index("doc_id", unique=True, name="uniq_registry_doc_id")
+    await registry.create_index(
+        [("user_id", 1), ("kb_id", 1), ("sha256", 1)],
+        unique=True, partialFilterExpression={"sha256": {"$type": "string"}},
+        name="uniq_registry_scoped_content",
+    )
+    await registry.create_index(
+        [("user_id", 1), ("kb_id", 1), ("status", 1), ("filename", 1)],
+        name="registry_scope_status_filename",
+    )
 
 
 async def check_db_connection(client=None):

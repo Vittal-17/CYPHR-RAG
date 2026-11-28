@@ -1,47 +1,95 @@
 """Documents API routes."""
 
+import asyncio
 import logging
+
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
+from fastapi.routing import APIRoute
+from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.formparsers import MultiPartException
+
 from app.core.context import get_runtime
 from app.core.dependencies import get_current_user
+from app.domains.document_registry import DocumentStorageError
+from app.domains.ingestion import PdfLimitError, sanitize_pdf_filename
 from embeddings import EmbeddingConfigurationError
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
-from app.domains.ingestion import DocumentStorageError
 
 
 logger = logging.getLogger(__name__)
+UPLOAD_READ_TIMEOUT_SECONDS = 30
+MULTIPART_OVERHEAD_BYTES = 64 * 1024
+
+
+class UploadRoute(APIRoute):
+    """Bound request spooling before FastAPI parses the multipart form."""
+
+    def get_route_handler(self):
+        handler = super().get_route_handler()
+
+        async def bounded_upload(request):
+            runtime = get_runtime(request)
+            admission = runtime.ingestion.admission
+            if admission.locked():
+                raise HTTPException(503, "Upload capacity is busy. Retry shortly.")
+            async with admission:
+                limit = runtime.settings.max_pdf_size_bytes + MULTIPART_OVERHEAD_BYTES
+                detail = f"PDF is too large. Maximum size is {runtime.settings.max_pdf_size_mb} MB."
+                length = request.headers.get("content-length", "")
+                if length.isascii() and length.isdecimal() and (len(length) > 20 or int(length) > limit):
+                    raise HTTPException(413, detail)
+                remaining = limit
+                deadline = asyncio.get_running_loop().time() + UPLOAD_READ_TIMEOUT_SECONDS
+                rejection = None
+
+                async def receive():
+                    nonlocal remaining, rejection
+                    try:
+                        async with asyncio.timeout_at(deadline):
+                            message = await request.receive()
+                    except TimeoutError:
+                        rejection = HTTPException(408, "Upload body timed out.")
+                        raise MultiPartException(rejection.detail) from None
+                    remaining -= len(message.get("body", b""))
+                    if remaining < 0:
+                        rejection = HTTPException(413, detail)
+                        raise MultiPartException(detail)
+                    if message["type"] == "http.disconnect":
+                        raise MultiPartException("Upload body disconnected.")
+                    return message
+
+                try:
+                    return await handler(Request(request.scope, receive=receive))
+                except StarletteHTTPException:
+                    if rejection:
+                        raise rejection from None
+                    raise
+
+        return bounded_upload
 
 
 async def get_documents(request: Request, kb_id: str | None = None, current_user: dict = Depends(get_current_user)):
     runtime = get_runtime(request)
     user_id = current_user["user_id"]
     kb = await runtime.kbs.resolve_user_kb(user_id, kb_id)
-    pipeline = [
-        {"$match": {"user_id": user_id, "kb_id": kb["kb_id"]}},
-        {"$group": {"_id": "$doc_id", "filename": {"$first": "$filename"}, "kb_id": {"$first": "$kb_id"}}},
-        {"$sort": {"filename": 1}},
-    ]
-    cursor = runtime.mongo.collection.aggregate(pipeline)
-    docs = await cursor.to_list(length=None)
-    return [
-        {
-            "doc_id": doc["_id"],
-            "filename": doc["filename"],
-            "kb_id": doc.get("kb_id", kb["kb_id"]),
-        }
-        for doc in docs
-        if doc.get("_id") and doc.get("filename")
-    ]
+    return await runtime.ingestion.registry.list_ready({"user_id": user_id, "kb_id": kb["kb_id"]})
 
 
 async def delete_document(request: Request, doc_ref: str, kb_id: str | None = None, current_user: dict = Depends(get_current_user)):
     runtime = get_runtime(request)
     user_id = current_user["user_id"]
     kb = await runtime.kbs.resolve_user_kb(user_id, kb_id)
-    result = await runtime.mongo.collection.delete_many({"user_id": user_id, "kb_id": kb["kb_id"], "doc_id": doc_ref})
-    if result.deleted_count == 0:
-        result = await runtime.mongo.collection.delete_many({"user_id": user_id, "kb_id": kb["kb_id"], "filename": doc_ref})
-    if result.deleted_count == 0:
-        raise HTTPException(status_code=404, detail="Document not found")
+    target_kb_id = kb["kb_id"]
+    lease_id = await runtime.kbs._acquire_kb_write_lease(user_id, target_kb_id)
+    try:
+        await runtime.ingestion.registry.delete({"user_id": user_id, "kb_id": target_kb_id}, doc_ref)
+    except HTTPException:
+        await runtime.kbs._release_kb_write_lease(user_id, target_kb_id, lease_id)
+        raise
+    except Exception:
+        logger.error("Document deletion failed with uncertain DB outcome.")
+        raise HTTPException(500, "Document deletion could not be confirmed. Retry deletion.") from None
+    else:
+        await runtime.kbs._release_kb_write_lease(user_id, target_kb_id, lease_id)
     return {"message": "Document deleted successfully"}
 
 
@@ -61,77 +109,71 @@ async def upload_document(
     kb = await runtime.kbs.resolve_user_kb(user_id, requested_kb_id)
     target_kb_id = kb["kb_id"]
 
-    if not file.filename or not file.filename.endswith('.pdf'):
-        raise HTTPException(status_code=400, detail="Only PDF files are supported.")
-
-    contents = bytearray()
-    while chunk := await file.read(1024 * 1024):
-        contents.extend(chunk)
-        if len(contents) > runtime.settings.max_pdf_size_bytes:
-            raise HTTPException(status_code=413, detail=f"PDF is too large. Maximum size is {runtime.settings.max_pdf_size_mb} MB.")
+    try:
+        filename = sanitize_pdf_filename(file.filename)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from None
+    limit = runtime.settings.max_pdf_size_bytes
+    contents = await file.read(limit + 1)
+    if len(contents) > limit:
+        raise HTTPException(413, f"PDF is too large. Maximum size is {runtime.settings.max_pdf_size_mb} MB.")
+    if not contents.startswith(b"%PDF-"):
+        raise HTTPException(400, "Invalid or corrupted PDF file.")
 
     lease_id = await runtime.kbs._acquire_kb_write_lease(user_id, target_kb_id)
     safe_to_release = False
-    compensation_failed = False
 
-    async def _pre_insert_kb_check() -> None:
+    async def check_kb():
         await runtime.kbs._assert_kb_active_for_write(user_id, target_kb_id)
 
     try:
         doc_id = await runtime.ingestion.process_and_store_document(
-            file.filename,
-            bytes(contents),
-            user_id,
-            target_kb_id,
-            pre_insert_check=_pre_insert_kb_check,
+            filename, contents, user_id, target_kb_id, pre_insert_check=check_kb, lease_id=lease_id,
         )
-        try:
-            await runtime.kbs._assert_kb_active_for_write(user_id, target_kb_id)
-        except HTTPException:
-            compensation_failed = True
-            await runtime.mongo.collection.delete_many({"user_id": user_id, "kb_id": target_kb_id, "doc_id": doc_id})
-            compensation_failed = False
-            safe_to_release = True
-            raise
         safe_to_release = True
-        return {
-            "message": f"Successfully processed and stored {file.filename}",
-            "doc_id": doc_id,
-            "kb_id": target_kb_id,
-            "filename": file.filename,
-        }
+    except DocumentStorageError as exc:
+        logger.error("Document storage failed with uncertain DB outcome.")
+        raise HTTPException(500, str(exc)) from None
     except HTTPException:
-        if not compensation_failed:
-            safe_to_release = True
+        safe_to_release = True
         raise
     except EmbeddingConfigurationError as exc:
         safe_to_release = True
-        raise HTTPException(status_code=503, detail=str(exc)) from None
-    except ValueError as ve:
+        raise HTTPException(503, str(exc)) from None
+    except PdfLimitError as exc:
         safe_to_release = True
-        error_msg = str(ve)
-        if "too many" in error_msg.lower():
-            raise HTTPException(status_code=413, detail=error_msg)
-        raise HTTPException(status_code=400, detail=error_msg)
-    except DocumentStorageError as e:
-        logger.error("Document storage failed with uncertain DB outcome.")
-        raise HTTPException(status_code=500, detail=str(e)) from None
-    except Exception as e:
-        if not compensation_failed:
-            safe_to_release = True
+        raise HTTPException(413, str(exc)) from None
+    except ValueError as exc:
+        safe_to_release = True
+        raise HTTPException(400, str(exc)) from None
+    except Exception as exc:
+        safe_to_release = True
         logger.error("Document processing failed.")
-        # Only pass through our own controlled Exception messages, otherwise generic 500
-        safe_messages = ["Failed to generate embeddings. Upload aborted."]
-        detail = str(e) if str(e) in safe_messages else "An internal server error occurred while processing the document."
-        raise HTTPException(status_code=500, detail=detail)
+        detail = "An internal server error occurred while processing the document."
+        if str(exc) == "Failed to generate embeddings. Upload aborted.":
+            detail = str(exc)
+        raise HTTPException(500, detail) from None
     finally:
         if safe_to_release:
             await runtime.kbs._release_kb_write_lease(user_id, target_kb_id, lease_id)
+
+    record = await runtime.mongo.document_registry.find_one(
+        {"user_id": user_id, "kb_id": target_kb_id, "doc_id": doc_id}, {"filename": 1, "page_count": 1},
+    )
+    filename = record["filename"] if record else filename
+    return {
+        "message": f"Successfully processed and stored {filename}",
+        "doc_id": doc_id,
+        "kb_id": target_kb_id,
+        "filename": filename,
+        "status": "READY",
+        "page_count": record.get("page_count") if record else None,
+    }
 
 
 def build_router(limit) -> APIRouter:
     router = APIRouter()
     router.get("/api/documents")(limit("general")(get_documents))
     router.delete("/api/documents/{doc_ref}")(limit("general")(delete_document))
-    router.post("/upload")(limit("upload")(upload_document))
+    router.add_api_route("/upload", limit("upload")(upload_document), methods=["POST"], route_class_override=UploadRoute)
     return router
