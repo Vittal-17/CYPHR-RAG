@@ -1,5 +1,7 @@
-import config
-import os
+from dataclasses import dataclass
+from functools import lru_cache
+
+from config import MongoSettings, get_motor_client_options, load_environment
 import logging
 import re
 import uuid
@@ -10,53 +12,64 @@ from pymongo.errors import DuplicateKeyError
 logger = logging.getLogger(__name__)
 
 
-def _parse_positive_int_env(name: str, default: int) -> int:
-    raw = os.getenv(name)
-    if raw is None or not str(raw).strip():
-        return default
+@dataclass
+class IndexReadiness:
+    m01: str = "uninitialized"
+    m03: str = "uninitialized"
+
+
+class MongoStore:
+    """Own the MongoDB client, collection handles and index readiness for an app."""
+
+    def __init__(self, settings: MongoSettings):
+        self.settings = settings
+        self.client = AsyncIOMotorClient(settings.uri, **settings.options)
+        self.db = self.client[settings.db_name]
+        self.collection = self.db[settings.collection_name]
+        self.users_collection = self.db["users"]
+        self.knowledge_bases_collection = self.db["knowledge_bases"]
+        self.chats_collection = self.db["chats"]
+        self.sessions_collection = self.db["sessions"]
+        self.oauth_exchanges_collection = self.db["oauth_exchanges"]
+        self.migration_state_collection = self.db["migration_state"]
+        self.readiness = IndexReadiness()
+
+    async def check_connection(self):
+        await check_db_connection(self.client)
+
+    async def ensure_indexes(self):
+        return await ensure_m01_indexes(store=self)
+
+    def close(self):
+        self.client.close()
+
+
+@lru_cache(maxsize=1)
+def standalone_store() -> MongoStore:
+    """Compatibility entry point for CLI callers without a FastAPI lifespan."""
+    load_environment()
+    return MongoStore(MongoSettings.from_env())
+
+
+def __getattr__(name):
+    if name in {"client", "db", "collection", "users_collection", "knowledge_bases_collection",
+                "chats_collection", "sessions_collection", "oauth_exchanges_collection",
+                "migration_state_collection"}:
+        return getattr(standalone_store(), name)
+    fields = {"MONGODB_URI": "uri", "DB_NAME": "db_name", "COLLECTION_NAME": "collection_name"}
+    if name in fields:
+        return getattr(standalone_store().settings, fields[name])
+    raise AttributeError(name)
+
+
+async def check_db_connection(client=None):
+    target = client if client is not None else standalone_store().client
     try:
-        value = int(str(raw).strip())
-    except ValueError as exc:
-        raise ValueError(f"FATAL: {name} must be a positive integer") from exc
-    if value <= 0:
-        raise ValueError(f"FATAL: {name} must be greater than zero")
-    return value
-
-
-def get_motor_client_options() -> dict:
-    """Return bounded Motor timeout and pool configuration for predictable DB failure bounds."""
-    return {
-        "serverSelectionTimeoutMS": _parse_positive_int_env("MONGO_SERVER_SELECTION_TIMEOUT_MS", 5000),
-        "connectTimeoutMS": _parse_positive_int_env("MONGO_CONNECT_TIMEOUT_MS", 10000),
-        "socketTimeoutMS": _parse_positive_int_env("MONGO_SOCKET_TIMEOUT_MS", 15000),
-        "maxPoolSize": _parse_positive_int_env("MONGO_MAX_POOL_SIZE", 50),
-    }
-
-
-MONGODB_URI = os.getenv("MONGODB_URI")
-if not MONGODB_URI:
-    raise ValueError("FATAL: MONGODB_URI environment variable is not set!")
-DB_NAME = os.getenv("MONGODB_DB_NAME", "vault_ai")
-COLLECTION_NAME = os.getenv("MONGODB_COLLECTION_NAME", "documents")
-
-client = AsyncIOMotorClient(MONGODB_URI, **get_motor_client_options())
-db = client[DB_NAME]
-collection = db[COLLECTION_NAME]
-users_collection = db["users"]
-knowledge_bases_collection = db["knowledge_bases"]
-chats_collection = db["chats"]
-sessions_collection = db["sessions"]
-oauth_exchanges_collection = db["oauth_exchanges"]
-migration_state_collection = db["migration_state"]
-
-
-async def check_db_connection():
-    try:
-        await client.admin.command("ping")
+        await target.admin.command("ping")
         logger.info("Successfully connected to MongoDB Atlas!")
-    except Exception as e:
+    except Exception as exc:
         logger.exception("Error connecting to MongoDB Atlas")
-        raise RuntimeError("FATAL: Could not connect to MongoDB") from e
+        raise RuntimeError("FATAL: Could not connect to MongoDB") from exc
 
 
 M01_INDEX_STATUS = "uninitialized"
@@ -92,7 +105,7 @@ async def ensure_default_kb(
     if default_kb_id is not None and not is_valid_id(default_kb_id):
         raise ValueError("default_kb_id must be a valid non-empty identifier")
     clean_uid = user_id
-    target = kbs_col if kbs_col is not None else knowledge_bases_collection
+    target = kbs_col if kbs_col is not None else standalone_store().knowledge_bases_collection
 
     existing = await target.find_one({"user_id": clean_uid, "is_default": True})
     if existing:
@@ -131,14 +144,14 @@ async def _find_duplicates(target, field: str) -> list:
     return await target.aggregate(pipeline).to_list(length=5)
 
 
-async def ensure_m01_indexes(users_col=None) -> dict:
+async def ensure_m01_indexes(users_col=None, *, store: MongoStore | None = None) -> dict:
     """
     Idempotently ensure mandatory unique identity indexes for M-01.
     When called with default users_col=None, also verifies M-02 and M-03 indexes.
     Fails closed (raises RuntimeError) if duplicate canonical emails or conflicts exist.
     """
     global M01_INDEX_STATUS, M03_INDEX_STATUS
-    target = users_col if users_col is not None else users_collection
+    target = users_col if users_col is not None else (store or standalone_store()).users_collection
     result = {"email_unique": False, "google_provider_unique": False, "github_provider_unique": False}
     try:
         if hasattr(target, "aggregate"):
@@ -152,8 +165,6 @@ async def ensure_m01_indexes(users_col=None) -> dict:
             cursor = target.aggregate(pipeline)
             dups = await cursor.to_list(length=10)
             if dups:
-                M01_INDEX_STATUS = "failed"
-                M03_INDEX_STATUS = "failed"
                 raise RuntimeError(
                     f"FATAL: {len(dups)} duplicate canonical email(s) detected in users collection. "
                     "Run backend/migrations/m01_identity_migration.py before starting."
@@ -168,8 +179,6 @@ async def ensure_m01_indexes(users_col=None) -> dict:
             non_canon_cursor = target.aggregate(non_canon_pipeline)
             non_canon = await non_canon_cursor.to_list(length=1)
             if non_canon:
-                M01_INDEX_STATUS = "failed"
-                M03_INDEX_STATUS = "failed"
                 raise RuntimeError(
                     "FATAL: Non-canonical legacy email(s) detected in users collection. "
                     "Run backend/migrations/m01_identity_migration.py --apply before starting."
@@ -198,8 +207,6 @@ async def ensure_m01_indexes(users_col=None) -> dict:
                         if pid:
                             pid_owners.setdefault(pid, set()).add(doc_id)
                 if any(len(owners) > 1 for owners in pid_owners.values()):
-                    M01_INDEX_STATUS = "failed"
-                    M03_INDEX_STATUS = "failed"
                     raise RuntimeError(
                         f"FATAL: Cross-schema duplicate {provider} provider identity detected in users collection. "
                         "Run backend/migrations/m01_identity_migration.py before starting."
@@ -218,14 +225,23 @@ async def ensure_m01_indexes(users_col=None) -> dict:
             )
             result[f"{provider}_provider_unique"] = True
 
-        M01_INDEX_STATUS = "ready"
+        if store is None:
+            M01_INDEX_STATUS = "ready"
+        else:
+            store.readiness.m01 = "ready"
         if users_col is None:
-            m03_res = await ensure_m03_indexes()
+            m03_res = await ensure_m03_indexes(store=store)
             result.update(m03_res)
         return result
     except Exception as exc:
-        M01_INDEX_STATUS = "failed"
-        M03_INDEX_STATUS = "failed"
+        if store is None:
+            M01_INDEX_STATUS = "failed"
+        else:
+            store.readiness.m01 = "failed"
+        if store is None:
+            M03_INDEX_STATUS = "failed"
+        else:
+            store.readiness.m03 = "failed"
         logger.error("FATAL: Mandatory M-01 identity index verification failed: %s", exc)
         raise RuntimeError(f"Mandatory M-01 identity index verification failed: {exc}") from exc
 
@@ -234,8 +250,8 @@ async def ensure_m02_indexes(sessions_col=None, oauth_exchanges_col=None) -> dic
     """
     Idempotently ensure mandatory session and OAuth exchange indexes for M-02/M-03.
     """
-    s_col = sessions_col if sessions_col is not None else sessions_collection
-    e_col = oauth_exchanges_col if oauth_exchanges_col is not None else oauth_exchanges_collection
+    s_col = sessions_col if sessions_col is not None else standalone_store().sessions_collection
+    e_col = oauth_exchanges_col if oauth_exchanges_col is not None else standalone_store().oauth_exchanges_collection
     result = {
         "sessions_sid_unique": False,
         "sessions_user_id": False,
@@ -314,19 +330,20 @@ async def ensure_m03_indexes(
     docs_col=None,
     migration_col=None,
     expected_migration_owner: str | None = None,
+    store: MongoStore | None = None,
 ) -> dict:
     """
     Idempotently verify M-03 immutable identity invariants and enforce unique/compound DB indexes.
     Fails closed (sets M03_INDEX_STATUS='failed' and raises RuntimeError) on any legacy or conflicting records.
     """
     global M03_INDEX_STATUS
-    u_col = users_col if users_col is not None else users_collection
-    kb_col = kbs_col if kbs_col is not None else knowledge_bases_collection
-    s_col = sessions_col if sessions_col is not None else sessions_collection
-    e_col = oauth_exchanges_col if oauth_exchanges_col is not None else oauth_exchanges_collection
-    c_col = chats_col if chats_col is not None else chats_collection
-    d_col = docs_col if docs_col is not None else collection
-    m_col = migration_col if migration_col is not None else migration_state_collection
+    u_col = users_col if users_col is not None else (store or standalone_store()).users_collection
+    kb_col = kbs_col if kbs_col is not None else (store or standalone_store()).knowledge_bases_collection
+    s_col = sessions_col if sessions_col is not None else (store or standalone_store()).sessions_collection
+    e_col = oauth_exchanges_col if oauth_exchanges_col is not None else (store or standalone_store()).oauth_exchanges_collection
+    c_col = chats_col if chats_col is not None else (store or standalone_store()).chats_collection
+    d_col = docs_col if docs_col is not None else (store or standalone_store()).collection
+    m_col = migration_col if migration_col is not None else (store or standalone_store()).migration_state_collection
 
     result = {
         "users_user_id_unique": False,
@@ -470,10 +487,16 @@ async def ensure_m03_indexes(
         )
         result["chunks_user_kb_filename"] = True
 
-        M03_INDEX_STATUS = "ready"
+        if store is None:
+            M03_INDEX_STATUS = "ready"
+        else:
+            store.readiness.m03 = "ready"
         return result
     except Exception as exc:
-        M03_INDEX_STATUS = "failed"
+        if store is None:
+            M03_INDEX_STATUS = "failed"
+        else:
+            store.readiness.m03 = "failed"
         logger.error("FATAL: Mandatory M-03 identity/KB index verification failed: %s", exc)
         raise RuntimeError(f"Mandatory M-03 identity/KB index verification failed: {exc}") from exc
 

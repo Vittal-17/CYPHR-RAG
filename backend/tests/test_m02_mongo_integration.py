@@ -48,7 +48,10 @@ try:
         os.environ.update(_ENV_OVERRIDES)
         import auth
         import database
-        import main
+        from tests.app_support import make_test_app
+
+        app = make_test_app()
+        runtime = app.state.runtime
 finally:
     for k, prev in _PRIOR_ENV.items():
         if prev is None:
@@ -77,15 +80,15 @@ async def _with_m02_db(coro_fn, uri: str = TEST_MONGO_URI, db_name: str = TEST_D
             docs_col=db[database.COLLECTION_NAME],
             migration_col=db["migration_state"],
         )
-        if hasattr(main.limiter, "_storage") and hasattr(main.limiter._storage, "reset"):
-            main.limiter._storage.reset()
-        if hasattr(main.app.state, "limiter") and hasattr(main.app.state, "limiter") and hasattr(main.app.state.limiter, "_storage") and hasattr(main.app.state.limiter._storage, "reset"):
-            main.app.state.limiter._storage.reset()
-        orig_limiter_enabled = main.limiter.enabled
-        orig_state_limiter_enabled = getattr(getattr(main.app.state, "limiter", None), "enabled", True)
-        main.limiter.enabled = False
-        if hasattr(main.app.state, "limiter"):
-            main.app.state.limiter.enabled = False
+        if hasattr(app.state.limiter, "_storage") and hasattr(app.state.limiter._storage, "reset"):
+            app.state.limiter._storage.reset()
+        if hasattr(app.state, "limiter") and hasattr(app.state, "limiter") and hasattr(app.state.limiter, "_storage") and hasattr(app.state.limiter._storage, "reset"):
+            app.state.limiter._storage.reset()
+        orig_limiter_enabled = app.state.limiter.enabled
+        orig_state_limiter_enabled = getattr(getattr(app.state, "limiter", None), "enabled", True)
+        app.state.limiter.enabled = False
+        if hasattr(app.state, "limiter"):
+            app.state.limiter.enabled = False
 
         try:
             with (
@@ -96,21 +99,21 @@ async def _with_m02_db(coro_fn, uri: str = TEST_MONGO_URI, db_name: str = TEST_D
                 patch.object(database, "chats_collection", db["chats"]),
                 patch.object(database, "collection", db[database.COLLECTION_NAME]),
                 patch.object(database, "migration_state_collection", db["migration_state"]),
-                patch.object(main, "users_collection", db["users"]),
-                patch.object(main, "knowledge_bases_collection", db["knowledge_bases"]),
-                patch.object(main, "sessions_collection", db["sessions"]),
-                patch.object(main, "oauth_exchanges_collection", db["oauth_exchanges"]),
-                patch.object(main, "chats_collection", db["chats"]),
-                patch.object(main, "collection", db[database.COLLECTION_NAME]),
-                patch.object(main, "migration_state_collection", db["migration_state"]),
+                patch.object(runtime.mongo, "users_collection", db["users"]),
+                patch.object(runtime.mongo, "knowledge_bases_collection", db["knowledge_bases"]),
+                patch.object(runtime.mongo, "sessions_collection", db["sessions"]),
+                patch.object(runtime.mongo, "oauth_exchanges_collection", db["oauth_exchanges"]),
+                patch.object(runtime.mongo, "chats_collection", db["chats"]),
+                patch.object(runtime.mongo, "collection", db[database.COLLECTION_NAME]),
+                patch.object(runtime.mongo, "migration_state_collection", db["migration_state"]),
                 patch.object(database, "M01_INDEX_STATUS", "ready"),
                 patch.object(database, "M03_INDEX_STATUS", "ready"),
             ):
                 await coro_fn(db)
         finally:
-            main.limiter.enabled = orig_limiter_enabled
-            if hasattr(main.app.state, "limiter"):
-                main.app.state.limiter.enabled = orig_state_limiter_enabled
+            app.state.limiter.enabled = orig_limiter_enabled
+            if hasattr(app.state, "limiter"):
+                app.state.limiter.enabled = orig_state_limiter_enabled
     finally:
         for col_name in ("users", "knowledge_bases", "sessions", "oauth_exchanges", "chats", database.COLLECTION_NAME, "migration_state"):
             await db[col_name].drop()
@@ -137,7 +140,7 @@ def test_m02_indexes_created_in_real_mongo():
 
 def test_m02_login_logout_replay_and_legacy_jwt_rejection():
     async def _run(db):
-        transport = httpx.ASGITransport(app=main.app)
+        transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://localhost:8000") as client:
             csrf_res = await client.get("/api/csrf", headers={"Origin": "http://localhost:5173"})
             assert csrf_res.status_code == 200
@@ -156,8 +159,8 @@ def test_m02_login_logout_replay_and_legacy_jwt_rejection():
             new_csrf = reg_data["csrf_token"]
 
             # Cookie and Bearer share the same sid; Bearer is short-lived (0 < exp-iat <= 900s) vs cookie (~24h)
-            cookie_payload = auth.decode_access_token(cookie_token)
-            bearer_payload = auth.decode_access_token(bearer_token)
+            cookie_payload = runtime.security.decode_access_token(cookie_token)
+            bearer_payload = runtime.security.decode_access_token(bearer_token)
             assert cookie_payload["sid"] == bearer_payload["sid"]
             bearer_ttl = bearer_payload["exp"] - bearer_payload["iat"]
             assert 0 < bearer_ttl <= 900
@@ -188,7 +191,7 @@ def test_m02_login_logout_replay_and_legacy_jwt_rejection():
             assert still_valid_cookie_res.status_code == 200
 
             # Conflicting same-user sid (cookie sid != Bearer sid) is rejected (401)
-            other_sid_jwt = auth.create_access_token({"sub": alice_uid})
+            other_sid_jwt = runtime.security.create_access_token({"sub": alice_uid})
             conflict_res = await client.get(
                 "/api/me",
                 headers={"Authorization": f"Bearer {other_sid_jwt}", "Origin": "http://localhost:5173"},
@@ -212,7 +215,7 @@ def test_m02_login_logout_replay_and_legacy_jwt_rejection():
                 )
                 assert legacy_res.status_code == 401
 
-                orphan_jwt = auth.create_access_token({"sub": alice_uid})
+                orphan_jwt = runtime.security.create_access_token({"sub": alice_uid})
                 orphan_res = await anon_client.get(
                     "/api/me",
                     headers={"Authorization": f"Bearer {orphan_jwt}", "Origin": "http://localhost:5173"},
@@ -249,8 +252,8 @@ def test_m02_expired_session_rejected():
                 "auth_provider": "password",
             }
         )
-        token = auth.create_access_token({"sub": "bob-expired-uid"})
-        payload = auth.decode_access_token(token)
+        token = runtime.security.create_access_token({"sub": "bob-expired-uid"})
+        payload = runtime.security.decode_access_token(token)
         await db["sessions"].insert_one(
             {
                 "sid": payload["sid"],
@@ -260,7 +263,7 @@ def test_m02_expired_session_rejected():
                 "revoked_at": None,
             }
         )
-        transport = httpx.ASGITransport(app=main.app)
+        transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://localhost:8000") as client:
             res = await client.get(
                 "/api/me",
@@ -301,7 +304,7 @@ def test_m02_oauth_exchange_single_use_and_binding():
             }
         )
 
-        transport = httpx.ASGITransport(app=main.app)
+        transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://localhost:8000") as client:
             # 1. Wrong origin -> 403
             bad_origin = await client.post(
@@ -556,7 +559,7 @@ def test_m02_revocation_persists_across_real_process_restart():
 def test_m02_defer_bearer_bootstrap_proof_and_revocation_guard():
     """Verify cookie-first default omits JWTs and /api/auth/bearer-fallback enforces eligibility, no-cookie necessity, origin, single-use, and active session."""
     async def _run(db):
-        transport = httpx.ASGITransport(app=main.app)
+        transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
             csrf_res = await client.get("/api/csrf", headers={"Origin": "http://localhost:5173"})
             csrf_token = csrf_res.json()["csrf_token"]
@@ -576,7 +579,7 @@ def test_m02_defer_bearer_bootstrap_proof_and_revocation_guard():
             assert "access" not in reg_data
             proof = reg_data["bootstrap_proof"]
             expected_binding = reg_data["session_binding"]
-            cookie_sid = auth.decode_access_token(client.cookies.get("access_token"))["sid"]
+            cookie_sid = runtime.security.decode_access_token(client.cookies.get("access_token"))["sid"]
 
             # Cookie-only /api/me returns matching session_binding
             me_cookie = await client.get("/api/me", headers={"Origin": "http://localhost:5173"})
@@ -618,7 +621,7 @@ def test_m02_defer_bearer_bootstrap_proof_and_revocation_guard():
             )
             assert fb_res.status_code == 200
             bearer_jwt = fb_res.json()["access_token"]
-            bearer_payload = auth.decode_access_token(bearer_jwt)
+            bearer_payload = runtime.security.decode_access_token(bearer_jwt)
             assert bearer_payload["sid"] == cookie_sid
             assert 0 < (bearer_payload["exp"] - bearer_payload["iat"]) <= 900
 
@@ -698,7 +701,7 @@ def test_m02_no_store_headers_on_all_auth_responses():
                 "ownership_verified": True,
             }
         )
-        transport = httpx.ASGITransport(app=main.app)
+        transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
             csrf_res = await client.get("/api/csrf", headers={"Origin": "http://localhost:5173"})
             assert csrf_res.status_code == 200
@@ -881,11 +884,11 @@ def test_m02_session_binding_header_blocks_cross_identity_reads_and_mutations():
     async def _run(db):
         with (
             patch.object(database, "chats_collection", db["chats"]),
-            patch.object(main, "chats_collection", db["chats"]),
+            patch.object(runtime.mongo, "chats_collection", db["chats"]),
             patch.object(database, "collection", db[database.COLLECTION_NAME]),
-            patch.object(main, "collection", db[database.COLLECTION_NAME]),
+            patch.object(runtime.mongo, "collection", db[database.COLLECTION_NAME]),
         ):
-            async with httpx.AsyncClient(transport=httpx.ASGITransport(app=main.app), base_url="http://localhost:8000") as client:
+            async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://localhost:8000") as client:
                 csrf_a = (await client.get("/api/csrf", headers={"Origin": "http://localhost:5173"})).json()["csrf_token"]
                 reg_a = await client.post(
                     "/api/register",

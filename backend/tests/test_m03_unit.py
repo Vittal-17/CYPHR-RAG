@@ -42,7 +42,11 @@ try:
         os.environ.update(_ENV_OVERRIDES)
         import auth  # noqa: E402
         import database  # noqa: E402
-        import main  # noqa: E402
+        from app.core.dependencies import get_current_user
+        from tests.app_support import make_test_app
+
+        app = make_test_app()
+        runtime = app.state.runtime
         import services  # noqa: E402
         from infra.atlas import provision_vector_index as pvi  # noqa: E402
 finally:
@@ -64,7 +68,8 @@ def _restore_index_state():
     finally:
         database.M01_INDEX_STATUS = orig_m01
         database.M03_INDEX_STATUS = orig_m03
-        main.app.dependency_overrides = {}
+        app.dependency_overrides = {}
+        runtime.mongo.readiness.m03 = "ready"
 
 
 class _EmptyCursor:
@@ -409,7 +414,7 @@ def test_atlas_provision_dry_run_apply_and_unsupported():
 
 
 def test_maintenance_mode_blocks_auth_and_resources_but_keeps_health():
-    client = TestClient(main.app)
+    client = TestClient(app)
     headers = _csrf_headers(client)
     with patch.dict(os.environ, {"MAINTENANCE_MODE": "true"}, clear=False):
         health = client.get("/health")
@@ -423,22 +428,22 @@ def test_maintenance_mode_blocks_auth_and_resources_but_keeps_health():
         assert res_login.status_code == 503
         assert "maintenance mode" in res_login.json()["detail"].lower()
 
-        token = auth.create_access_token({"sub": "usr-maint", "email": "user@example.com"})
+        token = runtime.security.create_access_token({"sub": "usr-maint", "email": "user@example.com"})
         res_me = client.get("/api/me", headers={"Authorization": f"Bearer {token}", "Origin": "http://localhost:5173"})
         assert res_me.status_code == 503
 
 
 def test_m03_index_not_ready_returns_503():
-    client = TestClient(main.app)
-    database.M03_INDEX_STATUS = "failed"
-    token = auth.create_access_token({"sub": "usr-idx", "email": "user@example.com"})
+    client = TestClient(app)
+    runtime.mongo.readiness.m03 = "failed"
+    token = runtime.security.create_access_token({"sub": "usr-idx", "email": "user@example.com"})
     res = client.get("/api/me", headers={"Authorization": f"Bearer {token}", "Origin": "http://localhost:5173"})
     assert res.status_code == 503
     assert "index verification not ready" in res.json()["detail"].lower()
 
 
 def test_extra_forbid_rejects_client_supplied_ownership_fields():
-    client = TestClient(main.app)
+    client = TestClient(app)
     headers = _csrf_headers(client)
 
     res_reg = client.post(
@@ -464,7 +469,7 @@ def test_extra_forbid_rejects_client_supplied_ownership_fields():
     )
     assert res_login.status_code == 422
 
-    main.app.dependency_overrides[main.get_current_user] = lambda: {
+    app.dependency_overrides[get_current_user] = lambda: {
         "user_id": "usr-alice",
         "email": "alice@example.com",
         "fullname": "Alice",
@@ -493,10 +498,10 @@ def test_extra_forbid_rejects_client_supplied_ownership_fields():
 
 
 def test_legacy_email_sub_jwt_never_falls_back_to_email():
-    client = TestClient(main.app)
+    client = TestClient(app)
     legacy_email = "legacy@example.com"
-    token = auth.create_access_token({"sub": legacy_email})
-    sid = auth.decode_access_token(token)["sid"]
+    token = runtime.security.create_access_token({"sub": legacy_email})
+    sid = runtime.security.decode_access_token(token)["sid"]
 
     # Even if sessions somehow held a matching sid for user_id=legacy_email OR user exists by email without user_id,
     # get_current_user_with_session must query by {"user_id": sub} and fail closed on missing/mismatched user_id.
@@ -515,8 +520,8 @@ def test_legacy_email_sub_jwt_never_falls_back_to_email():
     )
 
     with (
-        patch.object(main, "users_collection", mock_users),
-        patch.object(main, "sessions_collection", mock_sessions),
+        patch.object(runtime.mongo, "users_collection", mock_users),
+        patch.object(runtime.mongo, "sessions_collection", mock_sessions),
     ):
         res = client.get("/api/me", headers={"Authorization": f"Bearer {token}", "Origin": "http://localhost:5173"})
     assert res.status_code == 401
@@ -524,9 +529,9 @@ def test_legacy_email_sub_jwt_never_falls_back_to_email():
 
 
 def test_empty_and_conflicting_kb_id_rejected():
-    client = TestClient(main.app)
+    client = TestClient(app)
     headers = _csrf_headers(client)
-    main.app.dependency_overrides[main.get_current_user] = lambda: {
+    app.dependency_overrides[get_current_user] = lambda: {
         "user_id": "usr-alice",
         "email": "alice@example.com",
         "fullname": "Alice",
@@ -567,9 +572,9 @@ def test_services_fail_closed_without_user_id_or_kb_id_and_stamp_provenance():
             inserted_payloads.extend(docs)
 
         with (
-            patch("services.extract_text_from_pdf", return_value=[{"page": 1, "text": "Confidential KB text"}]),
-            patch("services.get_embedding_provider", return_value=mock_provider),
-            patch("services.collection.insert_many", side_effect=capture_insert_many),
+            patch("app.domains.ingestion.extract_text_from_pdf", return_value=[{"page": 1, "text": "Confidential KB text"}]),
+            patch("embeddings.EmbeddingClients.get_embedding_provider", return_value=mock_provider),
+            patch.object(database.standalone_store().collection, "insert_many", side_effect=capture_insert_many),
         ):
             returned_doc_id = await services.process_and_store_document(
                 "secret.pdf",
@@ -611,9 +616,9 @@ def test_services_vector_search_enforces_user_kb_and_target_doc_filters():
 
         with (
             patch.dict(os.environ, {"PROVIDER_PRIVACY_APPROVALS": "gemini,groq,jina", "JINA_API_KEY": "synthetic-jina-key"}),
-            patch("services.collection", mock_coll),
+            patch.object(database.standalone_store(), "collection", mock_coll),
             patch("embeddings.JinaEmbeddingProvider.embed_query", new_callable=AsyncMock, return_value=[0.1] * 768),
-            patch("services.get_provider_client", return_value=(mock_client, "gemini", "gemini-2.5-flash")),
+            patch("llm_providers.ProviderClients.get_provider_client", return_value=(mock_client, "gemini", "gemini-2.5-flash")),
         ):
             ans = await services.generate_chat_response(
                 "Summarize alpha",

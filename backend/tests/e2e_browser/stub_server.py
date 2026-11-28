@@ -34,7 +34,7 @@ sys.path.insert(0, str(BACKEND_DIR))
 os.environ["ENV"] = "development"
 os.environ["MONGODB_URI"] = MONGO_URI
 os.environ["MONGO_URI"] = MONGO_URI
-os.environ["DB_NAME"] = DB_NAME
+os.environ["MONGODB_DB_NAME"] = DB_NAME
 os.environ["JWT_SECRET_KEY"] = "synthetic-browser-e2e-jwt-secret-key-32bytes"
 os.environ["CSRF_SECRET"] = "synthetic-browser-e2e-csrf-secret-key-32bytes"
 os.environ["FRONTEND_URL"] = FRONTEND_ORIGIN
@@ -56,29 +56,10 @@ from motor.motor_asyncio import AsyncIOMotorClient  # noqa: E402
 from starlette.middleware.base import BaseHTTPMiddleware  # noqa: E402
 
 import database  # noqa: E402
-import main  # noqa: E402
+from app.api import authentication  # noqa: E402
+from main import app  # noqa: E402
 
-client = AsyncIOMotorClient(MONGO_URI)
-db = client[DB_NAME]
-database.client = client
-database.db = db
-database.collection = db[database.COLLECTION_NAME]
-database.users_collection = db["users"]
-database.knowledge_bases_collection = db["knowledge_bases"]
-database.chats_collection = db["chats"]
-database.sessions_collection = db["sessions"]
-database.oauth_exchanges_collection = db["oauth_exchanges"]
-database.migration_state_collection = db["migration_state"]
-database.M01_INDEX_STATUS = "ready"
-database.M03_INDEX_STATUS = "ready"
 
-main.users_collection = database.users_collection
-main.knowledge_bases_collection = database.knowledge_bases_collection
-main.chats_collection = database.chats_collection
-main.collection = database.collection
-main.sessions_collection = database.sessions_collection
-main.oauth_exchanges_collection = database.oauth_exchanges_collection
-main.migration_state_collection = database.migration_state_collection
 
 
 class _StubAsyncClient:
@@ -112,8 +93,8 @@ class _StubAsyncClient:
         raise RuntimeError("Unexpected outbound GET in local stub")
 
 
-main.httpx.AsyncClient = _StubAsyncClient
-main.id_token.verify_oauth2_token = lambda token, req, audience, **kwargs: {
+authentication.httpx.AsyncClient = _StubAsyncClient
+authentication.id_token.verify_oauth2_token = lambda token, req, audience, **kwargs: {
     "sub": "google-e2e-sub-1",
     "email": "google-e2e@example.com",
     "email_verified": True,
@@ -138,35 +119,27 @@ class _LocalOAuthStubRewriteMiddleware(BaseHTTPMiddleware):
         return response
 
 
-main.app.add_middleware(_LocalOAuthStubRewriteMiddleware)
+app.add_middleware(_LocalOAuthStubRewriteMiddleware)
 
 
-@main.app.get("/stub-idp/health")
+@app.get("/stub-idp/health")
 async def stub_idp_health():
     return {"status": "ok", "pid": os.getpid(), "instance_token": INSTANCE_TOKEN}
 
 
-@main.app.get("/stub-idp/google")
+@app.get("/stub-idp/google")
 async def stub_idp_google(state: str):
     return RedirectResponse(
         url=f"/api/auth/google/callback?{urlencode({'code': 'stub-google-auth-code', 'state': state})}"
     )
 
 
-@main.app.get("/stub-idp/github")
+@app.get("/stub-idp/github")
 async def stub_idp_github(state: str):
     return RedirectResponse(
         url=f"/api/auth/github/callback?{urlencode({'code': 'stub-github-auth-code', 'state': state})}"
     )
 
 
-@main.app.on_event("startup")
-async def _init_e2e_db():
-    _validate_test_db_target(MONGO_URI, DB_NAME)
-    for col_name in ("users", "knowledge_bases", "chats", database.COLLECTION_NAME, "sessions", "oauth_exchanges", "migration_state"):
-        await db[col_name].delete_many({})
-    await database.ensure_indexes()
-
-
 if __name__ == "__main__":
-    uvicorn.run(main.app, host="127.0.0.1", port=BACKEND_PORT, log_level="warning")
+    uvicorn.run(app, host="127.0.0.1", port=BACKEND_PORT, log_level="warning")

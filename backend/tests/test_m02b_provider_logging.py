@@ -66,9 +66,9 @@ def diagnostics(request, monkeypatch, caplog):
             caplog.set_level(logging.DEBUG, logger=name)
     caplog.handler.setLevel(logging.DEBUG)
 
-    monkeypatch.setattr(embeddings, "EMBEDDING_PROVIDER", "jina")
-    monkeypatch.setattr(llm_providers.PROVIDER_REGISTRY["groq"], "enabled", True)
-    monkeypatch.setattr(llm_providers, "_client_cache", {})
+    monkeypatch.setenv("EMBEDDING_PROVIDER", "jina")
+    monkeypatch.setattr(llm_providers.standalone_clients().registry["groq"], "enabled", True)
+    monkeypatch.setattr(llm_providers.standalone_clients(), "client_cache", {})
     yield replies, connections, written
 
     asyncio.run(llm_providers.close_provider_clients())

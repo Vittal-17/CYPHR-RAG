@@ -2,12 +2,15 @@
 
 import asyncio
 import json
+from dataclasses import replace
 from itertools import count
 from unittest.mock import AsyncMock, MagicMock
 
 import dotenv
 import httpx
 import pytest
+
+from app.domains import ingestion
 
 GEMINI = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
 GROQ = "https://api.groq.com/openai/v1/chat/completions"
@@ -69,12 +72,14 @@ def providers(monkeypatch):
     import embeddings
     import llm_providers
 
-    monkeypatch.setattr(embeddings, "EMBEDDING_PROVIDER", "jina")
-    monkeypatch.setattr(embeddings, "_provider_instance", None)
-    monkeypatch.setattr(llm_providers, "LLM_DEFAULT_PROVIDER", "groq")
-    monkeypatch.setattr(llm_providers, "LLM_DEFAULT_MODEL", "openai/gpt-oss-20b")
-    monkeypatch.setattr(llm_providers, "_client_cache", {})
-    for provider in llm_providers.PROVIDER_REGISTRY.values():
+    monkeypatch.setenv("EMBEDDING_PROVIDER", "jina")
+    monkeypatch.setenv("LLM_GROQ_ENABLED", "true")
+    monkeypatch.setenv("LLM_GEMINI_ENABLED", "true")
+    monkeypatch.setattr(embeddings.standalone_clients(), "provider", None)
+    monkeypatch.setattr(llm_providers.standalone_clients(), "default_provider", "groq")
+    monkeypatch.setattr(llm_providers.standalone_clients(), "default_model", "openai/gpt-oss-20b")
+    monkeypatch.setattr(llm_providers.standalone_clients(), "client_cache", {})
+    for provider in llm_providers.standalone_clients().registry.values():
         monkeypatch.setattr(provider, "enabled", True)
     yield sent, outcome
     asyncio.run(embeddings.close_embedding_provider())
@@ -85,17 +90,20 @@ def providers(monkeypatch):
 def chat_api(providers, monkeypatch):
     from fastapi.testclient import TestClient
     import database
-    import main
-    import services
+    from app.core.dependencies import get_current_user
+    from tests.app_support import make_test_app
+
+    app = make_test_app()
+    runtime = app.state.runtime
 
     monkeypatch.setattr(database, "M01_INDEX_STATUS", "ready")
     monkeypatch.setattr(database, "M03_INDEX_STATUS", "ready")
     monkeypatch.setitem(
-        main.app.dependency_overrides,
-        main.get_current_user,
+        app.dependency_overrides,
+        get_current_user,
         lambda: {"user_id": "synthetic-user-id", "email": "synthetic@example.test"},
     )
-    monkeypatch.setattr(main, "knowledge_bases_collection", MagicMock(
+    monkeypatch.setattr(runtime.mongo, "knowledge_bases_collection", MagicMock(
         find_one=AsyncMock(return_value={
             "kb_id": "synthetic-kb-id",
             "user_id": "synthetic-user-id",
@@ -111,7 +119,7 @@ def chat_api(providers, monkeypatch):
         update_one=AsyncMock(),
         insert_one=AsyncMock(),
     ))
-    monkeypatch.setattr(main, "chats_collection", MagicMock(
+    monkeypatch.setattr(runtime.mongo, "chats_collection", MagicMock(
         find_one=AsyncMock(return_value={
             "chat_id": "synthetic-chat",
             "user_id": "synthetic-user-id",
@@ -123,18 +131,19 @@ def chat_api(providers, monkeypatch):
         }),
         insert_one=AsyncMock(), update_one=AsyncMock(),
     ))
-    monkeypatch.setattr(services, "collection", MagicMock(
+    monkeypatch.setattr(runtime.mongo, "collection", MagicMock(
         distinct=AsyncMock(return_value=["synthetic.pdf"]),
         aggregate=MagicMock(return_value=MagicMock(
             to_list=AsyncMock(return_value=[{"filename": "synthetic.pdf", "text": CHUNK}])
         )),
     ))
-    client = TestClient(main.app, client=(f"127.0.0.{next(CLIENT_ADDRESSES)}", 50000))
-    origin = main.ALLOWED_ORIGIN
+    client = TestClient(app, client=(f"127.0.0.{next(CLIENT_ADDRESSES)}", 50000))
+    origin = runtime.settings.frontend_url
     token = client.get("/api/csrf", headers={"Origin": origin}).json()["csrf_token"]
     client.headers.update({"Origin": origin, "X-CSRF-Token": token})
     yield client
     client.close()
+    asyncio.run(runtime.close())
 
 
 @pytest.mark.parametrize("provider", ["tokenforge", "conduit", "justworker", "tabitoken", "synthetic-unknown-provider"])
@@ -165,14 +174,11 @@ def test_approval_fails_closed(chat_api, providers, monkeypatch, approval):
     ("JINA_EMBEDDING_MODEL", ""),
 ])
 def test_invalid_embedding_blocks_chat_and_pdf_processing(chat_api, providers, monkeypatch, setting, value):
-    import embeddings
-    import services
-
     if setting == "EMBEDDING_PROVIDER":
-        monkeypatch.setattr(embeddings, setting, value)
+        monkeypatch.setattr(chat_api.app.state.runtime.embeddings, "settings", replace(chat_api.app.state.runtime.embeddings.settings, provider=value))
     else:
         monkeypatch.setenv(setting, value)
-    monkeypatch.setattr(services, "extract_text_from_pdf", lambda _: [{"page": 1, "text": CHUNK}])
+    monkeypatch.setattr(ingestion, "extract_text_from_pdf", lambda *_: [{"page": 1, "text": CHUNK}])
     chat = chat_api.post("/chat", json={"message": QUERY})
     upload = chat_api.post("/upload", files={"file": ("synthetic.pdf", b"synthetic bytes", "application/pdf")})
     assert chat.status_code == upload.status_code == 503
@@ -181,9 +187,7 @@ def test_invalid_embedding_blocks_chat_and_pdf_processing(chat_api, providers, m
 
 
 def test_catalog_excludes_invalid_destination_and_unavailable_default(chat_api, providers, monkeypatch):
-    import llm_providers
-
-    monkeypatch.setattr(llm_providers.PROVIDER_REGISTRY["groq"], "base_url", "https://api.groq.com/openai/v2")
+    monkeypatch.setattr(chat_api.app.state.runtime.llm.registry["groq"], "base_url", "https://api.groq.com/openai/v2")
     response = chat_api.get("/api/llm/providers").json()
     assert [provider["id"] for provider in response["providers"]] == ["gemini"]
     assert response["default_provider"] is None and response["default_model"] is None
@@ -192,9 +196,7 @@ def test_catalog_excludes_invalid_destination_and_unavailable_default(chat_api, 
 
 
 def test_configured_quarantined_default_does_not_fall_back(chat_api, providers, monkeypatch):
-    import llm_providers
-
-    monkeypatch.setattr(llm_providers, "LLM_DEFAULT_PROVIDER", "tokenforge")
+    monkeypatch.setattr(chat_api.app.state.runtime.llm, "default_provider", "tokenforge")
     assert chat_api.post("/chat", json={"message": QUERY}).status_code == 503
     catalog = chat_api.get("/api/llm/providers").json()
     assert [provider["id"] for provider in catalog["providers"]] == ["gemini", "groq"]
@@ -257,25 +259,23 @@ def test_allowed_rag_routes_sensitive_data_and_only_its_own_credential(chat_api,
 
 
 def test_allowed_upload_posts_only_to_jina(chat_api, providers, monkeypatch):
-    import services
 
-    monkeypatch.setattr(services, "extract_text_from_pdf", lambda _: [{"page": 1, "text": CHUNK}])
-    services.collection.insert_many = AsyncMock()
+    monkeypatch.setattr(ingestion, "extract_text_from_pdf", lambda *_: [{"page": 1, "text": CHUNK}])
+    chat_api.app.state.runtime.mongo.collection.insert_many = AsyncMock()
     response = chat_api.post("/upload", files={"file": ("synthetic.pdf", b"synthetic bytes", "application/pdf")})
     assert response.status_code == 200
     request, = providers[0]
     assert str(request.url) == JINA
     assert json.loads(request.content)["input"] == [CHUNK]
     assert request.headers["Authorization"] == "Bearer synthetic-jina-key"
-    services.collection.insert_many.assert_awaited_once()
+    chat_api.app.state.runtime.mongo.collection.insert_many.assert_awaited_once()
 
 
 def test_upload_storage_error_keeps_document_content_out_of_logs(chat_api, monkeypatch, caplog):
-    import services
 
     filename = "synthetic-private-filename.pdf"
-    monkeypatch.setattr(services, "extract_text_from_pdf", lambda _: [{"page": 1, "text": CHUNK}])
-    services.collection.insert_many = AsyncMock(side_effect=RuntimeError(CHUNK))
+    monkeypatch.setattr(ingestion, "extract_text_from_pdf", lambda *_: [{"page": 1, "text": CHUNK}])
+    chat_api.app.state.runtime.mongo.collection.insert_many = AsyncMock(side_effect=RuntimeError(CHUNK))
     response = chat_api.post("/upload", files={"file": (filename, b"synthetic bytes", "application/pdf")})
     assert response.status_code == 500
     assert response.json()["detail"] == "Database insertion failed. Upload aborted."

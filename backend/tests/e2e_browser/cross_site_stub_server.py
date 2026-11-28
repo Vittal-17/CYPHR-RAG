@@ -78,29 +78,10 @@ from motor.motor_asyncio import AsyncIOMotorClient  # noqa: E402
 from starlette.middleware.base import BaseHTTPMiddleware  # noqa: E402
 
 import database  # noqa: E402
-import main  # noqa: E402
+from app.api import authentication  # noqa: E402
+from main import app  # noqa: E402
 
-client = AsyncIOMotorClient(MONGO_URI)
-db = client[DB_NAME]
-database.client = client
-database.db = db
-database.collection = db[database.COLLECTION_NAME]
-database.users_collection = db["users"]
-database.knowledge_bases_collection = db["knowledge_bases"]
-database.chats_collection = db["chats"]
-database.sessions_collection = db["sessions"]
-database.oauth_exchanges_collection = db["oauth_exchanges"]
-database.migration_state_collection = db["migration_state"]
-database.M01_INDEX_STATUS = "ready"
-database.M03_INDEX_STATUS = "ready"
 
-main.users_collection = database.users_collection
-main.knowledge_bases_collection = database.knowledge_bases_collection
-main.chats_collection = database.chats_collection
-main.collection = database.collection
-main.sessions_collection = database.sessions_collection
-main.oauth_exchanges_collection = database.oauth_exchanges_collection
-main.migration_state_collection = database.migration_state_collection
 
 _real_async_client_cls = httpx.AsyncClient
 
@@ -133,7 +114,7 @@ class _LocalHttpsIdpAsyncClient:
         raise RuntimeError(f"Blocked unexpected outbound GET in M-02V stub: {url}")
 
 
-main.httpx.AsyncClient = _LocalHttpsIdpAsyncClient
+authentication.httpx.AsyncClient = _LocalHttpsIdpAsyncClient
 
 
 def _verify_stub_google_id_token(token_value, req, audience, **kwargs):
@@ -147,7 +128,7 @@ def _verify_stub_google_id_token(token_value, req, audience, **kwargs):
     }
 
 
-main.id_token.verify_oauth2_token = _verify_stub_google_id_token
+authentication.id_token.verify_oauth2_token = _verify_stub_google_id_token
 
 
 class _CrossSiteIdPRedirectMiddleware(BaseHTTPMiddleware):
@@ -177,10 +158,10 @@ class _CrossSiteIdPRedirectMiddleware(BaseHTTPMiddleware):
         return response
 
 
-main.app.add_middleware(_CrossSiteIdPRedirectMiddleware)
+app.add_middleware(_CrossSiteIdPRedirectMiddleware)
 
 
-@main.app.get("/stub-idp/health")
+@app.get("/stub-idp/health")
 async def stub_idp_health():
     return {"status": "ok", "pid": os.getpid(), "instance_token": INSTANCE_TOKEN}
 
@@ -215,7 +196,7 @@ def _prepare_e2e_db_sync() -> None:
 if __name__ == "__main__":
     _prepare_e2e_db_sync()
     uvicorn.run(
-        main.app,
+        app,
         host="127.0.0.1",
         port=BACKEND_PORT,
         ssl_keyfile=SSL_KEY_PATH,

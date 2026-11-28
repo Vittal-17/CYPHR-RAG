@@ -1,7 +1,8 @@
 """Server-side approval and transport policy for inference and embeddings."""
 
+from config import provider_approvals, provider_credential
+
 import logging
-import os
 from dataclasses import dataclass
 from types import MappingProxyType
 
@@ -72,14 +73,14 @@ def require_provider(kind: str, provider_id: str) -> tuple[ProviderDestination, 
     if destination is None or destination.kind != kind:
         raise ProviderSelectionError("This provider is not supported. Select an available provider.")
 
-    configured = os.getenv("PROVIDER_PRIVACY_APPROVALS", "")
+    configured = provider_approvals()
     approvals = {item.strip() for item in configured.split(",")} if configured.strip() else set()
     if not approvals.issubset(DESTINATIONS):
         raise ProviderPolicyError("Provider approvals are invalid. Contact your administrator.")
     if provider_id not in approvals:
         raise ProviderPolicyError("This provider requires privacy approval. Contact your administrator or select an available model.")
 
-    api_key = os.getenv(destination.api_key_env, "")
+    api_key = provider_credential(destination.api_key_env)
     if not api_key or any(not 33 <= ord(char) <= 126 for char in api_key):
         raise ProviderPolicyError("Provider credentials are missing or invalid. Contact your administrator.")
     return destination, api_key

@@ -1,22 +1,24 @@
-import config
+from config import TokenSettings, load_environment
 from datetime import datetime, timedelta, timezone
-import os
 import bcrypt
 import jwt
 import hashlib
 import secrets
 
 
-# FATAL CRASH if secret is missing
-SECRET_KEY = os.getenv("JWT_SECRET_KEY")
-if not SECRET_KEY:
-    raise ValueError("FATAL: JWT_SECRET_KEY environment variable is not set!")
+def _standalone_tokens() -> TokenSettings:
+    load_environment()
+    return TokenSettings.from_env()
 
-IS_PRODUCTION = os.getenv("ENVIRONMENT") == "production"
-if IS_PRODUCTION and len(SECRET_KEY) < 32:
-    raise ValueError("FATAL: JWT_SECRET_KEY must be at least 32 characters long in production")
 
-ALGORITHM = os.getenv("JWT_ALGORITHM", "HS256")
+def __getattr__(name):
+    if name == "SECRET_KEY":
+        return _standalone_tokens().secret_key
+    if name == "ALGORITHM":
+        return _standalone_tokens().algorithm
+    raise AttributeError(name)
+
+
 ACCESS_TOKEN_EXPIRE_MINUTES = 1440
 
 def hash_password(password: str) -> str:
@@ -39,17 +41,19 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
     except (ValueError, TypeError):
         return False
 
-def create_access_token(data: dict, expires_delta: timedelta = None):
+def create_access_token(data: dict, expires_delta: timedelta = None, *, settings: TokenSettings | None = None):
+    settings = settings or _standalone_tokens()
     to_encode = data.copy()
     to_encode.setdefault("sid", secrets.token_hex(16))
     now = datetime.now(timezone.utc)
     expire = now + (expires_delta if expires_delta else timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES))
     to_encode.update({"iat": now, "exp": expire})
-    return jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
+    return jwt.encode(to_encode, settings.secret_key, algorithm=settings.algorithm)
 
-def decode_access_token(token: str):
+def decode_access_token(token: str, *, settings: TokenSettings | None = None):
+    settings = settings or _standalone_tokens()
     try:
-        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+        payload = jwt.decode(token, settings.secret_key, algorithms=[settings.algorithm])
         return payload 
     except jwt.PyJWTError:
         return None

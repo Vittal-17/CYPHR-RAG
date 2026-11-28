@@ -38,7 +38,15 @@ import auth  # noqa: E402
 import database  # noqa: E402
 database.M01_INDEX_STATUS = "ready"
 database.M03_INDEX_STATUS = "ready"
-import main  # noqa: E402
+from fastapi import HTTPException
+from app.core.security import _csrf_binding
+from app.core.rate_limits import dynamic_key_func
+from app.core.lifecycle import lifespan
+from config import validate_production_backend_url
+from tests.app_support import make_test_app
+
+app = make_test_app()
+runtime = app.state.runtime
 from migrations.m01_identity_migration import run_m01_identity_migration  # noqa: E402
 
 
@@ -179,14 +187,14 @@ class InMemoryCollection:
         return _InMemoryCursor(dups)
 
 
-client = TestClient(main.app)
+client = TestClient(app)
 
 
 def test_sec001_evil_vercel_subdomain_rejected_everywhere():
     evil = "https://cyphr-rag-evil.vercel.app"
-    assert main.is_origin_allowed(evil) is False
-    assert main.is_origin_allowed("https://cyphr-rag.vercel.app") is True
-    assert main.is_origin_allowed("https://cyphr.cfd") is True
+    assert runtime.security.is_origin_allowed(evil) is False
+    assert runtime.security.is_origin_allowed("https://cyphr-rag.vercel.app") is True
+    assert runtime.security.is_origin_allowed("https://cyphr.cfd") is True
 
     # CORS preflight must not reflect evil origin
     preflight = client.options(
@@ -198,18 +206,18 @@ def test_sec001_evil_vercel_subdomain_rejected_everywhere():
     # OAuth return_to must reject evil origin and fall back to FRONTEND_URL
     res = client.get(f"/api/auth/google/login?return_to={evil}", follow_redirects=False)
     assert res.status_code in (302, 307)
-    assert res.cookies.get("google_oauth_return_to", "").strip('"') == main.FRONTEND_URL
+    assert res.cookies.get("google_oauth_return_to", "").strip('"') == runtime.settings.frontend_url
 
     # return_to with path/query/userinfo must be rejected
     for bad in ("https://cyphr.cfd/evil", "https://cyphr.cfd?x=1", "https://attacker@cyphr.cfd"):
         req = MagicMock()
         req.headers = {}
-        assert main.resolve_frontend_return_url(req, bad) == main.FRONTEND_URL
+        assert runtime.security.resolve_frontend_return_url(req, bad) == runtime.settings.frontend_url
 
 
 def test_sec001_csrf_missing_origin_forged_cookie_and_replay_rejected():
     # 1. Missing Origin and Referer on browser POST -> 403
-    token = main.create_csrf_token(subject="anon", origin="http://localhost:5173")
+    token = runtime.security.create_csrf_token(subject="anon", origin="http://localhost:5173")
     client.cookies.clear()
     client.cookies.set("csrf_token", token)
     res_no_origin = client.post("/api/logout", headers={"X-CSRF-Token": token})
@@ -225,7 +233,7 @@ def test_sec001_csrf_missing_origin_forged_cookie_and_replay_rejected():
     assert res_forged.status_code == 403
 
     # 3. Cross-origin / cross-user Mode B replay -> 403
-    user_a_token = main.create_csrf_token(subject="usera@example.com", origin="https://cyphr.cfd")
+    user_a_token = runtime.security.create_csrf_token(subject="usera@example.com", origin="https://cyphr.cfd")
     client.cookies.clear()
     res_replay = client.post(
         "/api/logout",
@@ -234,13 +242,13 @@ def test_sec001_csrf_missing_origin_forged_cookie_and_replay_rejected():
     assert res_replay.status_code == 403
 
     # 4. Expired CSRF token -> 403
-    expired_token = f"abc.{int(time.time()) - 99999}.{main._csrf_binding('anon', '', 'http://localhost:5173')}.deadbeef"
-    assert main.verify_csrf_token(expired_token, expected_subject="anon", expected_session_id="", expected_origin="http://localhost:5173") is False
+    expired_token = f"abc.{int(time.time()) - 99999}.{_csrf_binding('anon', '', 'http://localhost:5173')}.deadbeef"
+    assert runtime.security.verify_csrf_token(expired_token, expected_subject="anon", expected_session_id="", expected_origin="http://localhost:5173") is False
 
 
 def test_sec004_conflicting_credentials_and_rate_limit_fallback():
-    token_a = auth.create_access_token({"sub": "alice@example.com"})
-    token_b = auth.create_access_token({"sub": "bob@example.com"})
+    token_a = runtime.security.create_access_token({"sub": "alice@example.com"})
+    token_b = runtime.security.create_access_token({"sub": "bob@example.com"})
 
     # Conflicting cookie + Bearer must be rejected with 401
     client.cookies.clear()
@@ -251,10 +259,11 @@ def test_sec004_conflicting_credentials_and_rate_limit_fallback():
 
     # Stale/invalid cookie + valid Bearer must key rate-limit to Bearer user, not IP
     req = MagicMock()
+    req.app = app
     req.cookies = {"access_token": "expired.or.invalid"}
     req.headers = {"authorization": f"Bearer {token_b}"}
     req.client = SimpleNamespace(host="10.0.0.99")
-    assert main.dynamic_key_func(req) == "user:bob@example.com"
+    assert dynamic_key_func(req) == "user:bob@example.com"
 
 
 def test_sec002_oauth_pre_account_takeover_blocked_and_github_edge_cases():
@@ -269,9 +278,9 @@ def test_sec002_oauth_pre_account_takeover_blocked_and_github_edge_cases():
         }
     ])
 
-    with patch.object(main, "users_collection", users_col):
+    with patch.object(runtime.mongo, "users_collection", users_col):
         # Google OAuth for victim@example.com must be blocked
-        user, err = asyncio.run(main._find_or_create_oauth_user(
+        user, err = asyncio.run(runtime.identity._find_or_create_oauth_user(
             provider="google",
             provider_id="google-sub-123",
             email="Victim@example.com",
@@ -281,7 +290,7 @@ def test_sec002_oauth_pre_account_takeover_blocked_and_github_edge_cases():
         assert err is not None
 
         # GitHub OAuth for victim@example.com must also be blocked
-        user2, err2 = asyncio.run(main._find_or_create_oauth_user(
+        user2, err2 = asyncio.run(runtime.identity._find_or_create_oauth_user(
             provider="github",
             provider_id="gh-999",
             email="victim@example.com",
@@ -297,7 +306,7 @@ def test_sec002_oauth_pre_account_takeover_blocked_and_github_edge_cases():
     assert "/login?error=Authentication+cancelled" in res_cancel.headers["location"]
 
     # GitHub /user/emails returning a dict error must not 500
-    state, tx_nonce = main.create_oauth_state(
+    state, tx_nonce = runtime.identity.create_oauth_state(
         "github",
         return_origin="http://localhost:5173",
         redirect_uri="http://localhost:8000/api/auth/github/callback",
@@ -312,7 +321,7 @@ def test_sec002_oauth_pre_account_takeover_blocked_and_github_edge_cases():
         SimpleNamespace(status_code=200, json=lambda: {"id": 42, "login": "octo", "email": "unverified@evil.com"}),
         SimpleNamespace(status_code=403, json=lambda: {"message": "API rate limit exceeded"}),
     ]
-    with patch("main.GITHUB_CLIENT_SECRET", "gh_secret"), patch("httpx.AsyncClient", return_value=mock_http):
+    with patch.object(runtime.settings, "github_client_secret", "gh_secret"), patch("httpx.AsyncClient", return_value=mock_http):
         res_nonlist = client.get(f"/api/auth/github/callback?code=abc&state={state}", follow_redirects=False)
         assert res_nonlist.status_code in (302, 307)
         assert "/login?error=Authentication+failed" in res_nonlist.headers["location"]
@@ -327,24 +336,24 @@ def test_sec002_oauth_pre_account_takeover_blocked_and_github_edge_cases():
 
 def test_sec004_production_backend_url_required_and_dockerfile_hardened():
     with pytest.raises(ValueError):
-        main.validate_production_backend_url(None)
+        validate_production_backend_url(None)
     with pytest.raises(ValueError):
-        main.validate_production_backend_url("http://api.cyphr.cfd")
-    assert main.validate_production_backend_url("https://api.cyphr.cfd/") == "https://api.cyphr.cfd"
+        validate_production_backend_url("http://api.cyphr.cfd")
+    assert validate_production_backend_url("https://api.cyphr.cfd/") == "https://api.cyphr.cfd"
 
-    orig_prod = main.IS_PRODUCTION
-    orig_backend = main.BACKEND_URL
+    orig_prod = runtime.settings.is_production
+    orig_backend = runtime.settings.backend_url
     try:
-        main.IS_PRODUCTION = True
-        main.BACKEND_URL = None
+        runtime.settings.is_production = True
+        runtime.settings.backend_url = None
         req = MagicMock()
         req.headers = {"x-forwarded-host": "evil.attacker.com", "x-forwarded-proto": "https"}
-        with pytest.raises(main.HTTPException) as exc_info:
-            main.get_canonical_backend_url(req)
+        with pytest.raises(HTTPException) as exc_info:
+            runtime.security.get_canonical_backend_url(req)
         assert exc_info.value.status_code == 500
     finally:
-        main.IS_PRODUCTION = orig_prod
-        main.BACKEND_URL = orig_backend
+        runtime.settings.is_production = orig_prod
+        runtime.settings.backend_url = orig_backend
 
     dockerfile_text = (BACKEND_DIR / "Dockerfile").read_text(encoding="utf-8")
     assert "--forwarded-allow-ips *" not in dockerfile_text
@@ -353,7 +362,7 @@ def test_sec004_production_backend_url_required_and_dockerfile_hardened():
 
 
 def test_sec005_sec006_input_bounds_bcrypt_and_error_headers():
-    csrf = main.create_csrf_token(subject="anon", origin="http://localhost:5173")
+    csrf = runtime.security.create_csrf_token(subject="anon", origin="http://localhost:5173")
     client.cookies.clear()
     client.cookies.set("csrf_token", csrf)
 
@@ -366,16 +375,16 @@ def test_sec005_sec006_input_bounds_bcrypt_and_error_headers():
     assert r1.status_code == 422
 
     # Empty title rejected (422)
-    token = auth.create_access_token({"sub": "alice-uid-1"})
+    token = runtime.security.create_access_token({"sub": "alice-uid-1"})
     from datetime import datetime, timedelta, timezone
     with (
-        patch("main.users_collection.find_one", new_callable=AsyncMock) as mock_find_user,
-        patch("main.sessions_collection.find_one", new_callable=AsyncMock) as mock_find_session,
-        patch("main.knowledge_bases_collection.find_one", new_callable=AsyncMock) as mock_find_kb,
+        patch.object(runtime.mongo.users_collection, "find_one", new_callable=AsyncMock) as mock_find_user,
+        patch.object(runtime.mongo.sessions_collection, "find_one", new_callable=AsyncMock) as mock_find_session,
+        patch.object(runtime.mongo.knowledge_bases_collection, "find_one", new_callable=AsyncMock) as mock_find_kb,
     ):
         mock_find_user.return_value = {"user_id": "alice-uid-1", "email": "alice@example.com", "fullname": "Alice"}
         mock_find_session.return_value = {
-            "sid": auth.decode_access_token(token)["sid"],
+            "sid": runtime.security.decode_access_token(token)["sid"],
             "user_id": "alice-uid-1",
             "revoked_at": None,
             "expires_at": datetime.now(timezone.utc) + timedelta(minutes=30),
@@ -407,7 +416,7 @@ def test_sec005_sec006_input_bounds_bcrypt_and_error_headers():
     # Corrupted bcrypt hash returns 401 (not 500)
     client.cookies.clear()
     client.cookies.set("csrf_token", csrf)
-    with patch("main.users_collection.find_one", new_callable=AsyncMock) as mock_find:
+    with patch.object(runtime.mongo.users_collection, "find_one", new_callable=AsyncMock) as mock_find:
         mock_find.return_value = {
             "email": "alice@example.com",
             "fullname": "Alice",
@@ -421,15 +430,15 @@ def test_sec005_sec006_input_bounds_bcrypt_and_error_headers():
         assert r4.status_code == 401
 
     # Unhandled 500 preserves CORS and security headers
-    token = auth.create_access_token({"sub": "alice-uid-1"})
+    token = runtime.security.create_access_token({"sub": "alice-uid-1"})
     with (
-        patch("main.sessions_collection.find_one", new_callable=AsyncMock, return_value={
-            "sid": auth.decode_access_token(token)["sid"],
+        patch.object(runtime.mongo.sessions_collection, "find_one", new_callable=AsyncMock, return_value={
+            "sid": runtime.security.decode_access_token(token)["sid"],
             "user_id": "alice-uid-1",
             "revoked_at": None,
             "expires_at": datetime.now(timezone.utc) + timedelta(minutes=30),
         }),
-        patch("main.users_collection.find_one", new_callable=AsyncMock, side_effect=RuntimeError("boom")),
+        patch.object(runtime.mongo.users_collection, "find_one", new_callable=AsyncMock, side_effect=RuntimeError("boom")),
     ):
         client.cookies.clear()
         r5 = client.get(
@@ -497,9 +506,9 @@ def test_migration_idempotency_collision_detection_and_ownership_preservation():
 
 
 def test_same_user_cross_session_csrf_replay_rejected():
-    jwt_s1 = auth.create_access_token({"sub": "alice@example.com"})
-    jwt_s2 = auth.create_access_token({"sub": "alice@example.com"})
-    assert auth.decode_access_token(jwt_s1)["sid"] != auth.decode_access_token(jwt_s2)["sid"]
+    jwt_s1 = runtime.security.create_access_token({"sub": "alice@example.com"})
+    jwt_s2 = runtime.security.create_access_token({"sub": "alice@example.com"})
+    assert runtime.security.decode_access_token(jwt_s1)["sid"] != runtime.security.decode_access_token(jwt_s2)["sid"]
 
     # Session 1 fetches CSRF token
     client.cookies.clear()
@@ -532,9 +541,9 @@ def test_csrf_renewal_across_login_logout_missing_get_origin_and_dual_auth():
         {"_id": "kb1", "kb_id": "kb-alice-1", "user_id": "alice-uid-1", "name": "Default", "is_default": True}
     ])
     with (
-        patch("main.users_collection.find_one", new_callable=AsyncMock) as mock_find,
-        patch("main.sessions_collection", sessions_col),
-        patch("main.knowledge_bases_collection", kbs_col),
+        patch.object(runtime.mongo.users_collection, "find_one", new_callable=AsyncMock) as mock_find,
+        patch.object(runtime.mongo, "sessions_collection", sessions_col),
+        patch.object(runtime.mongo, "knowledge_bases_collection", kbs_col),
     ):
         mock_find.return_value = {
             "user_id": "alice-uid-1",
@@ -571,24 +580,24 @@ def test_mandatory_index_failure_blocks_startup_and_auth():
         {"_id": "u1", "email": "Dup@example.com"},
         {"_id": "u2", "email": "dup@example.com"},
     ])
-    orig_status = database.M01_INDEX_STATUS
-    orig_m03_status = database.M03_INDEX_STATUS
+    orig_status = runtime.mongo.readiness.m01
+    orig_m03_status = runtime.mongo.readiness.m03
     try:
         with pytest.raises(RuntimeError):
-            asyncio.run(database.ensure_m01_indexes(dup_users))
-        assert database.M01_INDEX_STATUS == "failed"
+            asyncio.run(database.ensure_m01_indexes(dup_users, store=runtime.mongo))
+        assert runtime.mongo.readiness.m01 == "failed"
 
-        token = auth.create_access_token({"sub": "alice-uid-1"})
+        token = runtime.security.create_access_token({"sub": "alice-uid-1"})
         client.cookies.clear()
         r_me = client.get("/api/me", headers={"Authorization": f"Bearer {token}"})
         assert r_me.status_code == 503
 
-        database.M01_INDEX_STATUS = "uninitialized"
+        runtime.mongo.readiness.m01 = "uninitialized"
         r_uninit = client.get("/api/me", headers={"Authorization": f"Bearer {token}"})
         assert r_uninit.status_code == 503
     finally:
-        database.M01_INDEX_STATUS = orig_status
-        database.M03_INDEX_STATUS = orig_m03_status
+        runtime.mongo.readiness.m01 = orig_status
+        runtime.mongo.readiness.m03 = orig_m03_status
 
 
 def test_no_email_only_oauth_linking_provider_mismatch_and_ambiguous_mixed_auth():
@@ -623,21 +632,21 @@ def test_no_email_only_oauth_linking_provider_mismatch_and_ambiguous_mixed_auth(
                 "email_verified": True,
             },
         ])
-        with patch.object(main, "users_collection", users_col):
+        with patch.object(runtime.mongo, "users_collection", users_col):
             # Residual email-only OAuth linking blocked
-            u1, e1 = await main._find_or_create_oauth_user(
+            u1, e1 = await runtime.identity._find_or_create_oauth_user(
                 provider="google", provider_id="g-new", email="legacy@example.com", name="Legacy"
             )
             assert u1 is None and "disabled" in e1.lower()
 
             # Provider-ID mismatch blocked (no reassignment)
-            u2, e2 = await main._find_or_create_oauth_user(
+            u2, e2 = await runtime.identity._find_or_create_oauth_user(
                 provider="google", provider_id="g-other", email="mismatch@example.com", name="Mismatch"
             )
             assert u2 is None and "mismatch" in e2.lower()
 
             # Ambiguous mixed-auth blocked on OAuth
-            u3, e3 = await main._find_or_create_oauth_user(
+            u3, e3 = await runtime.identity._find_or_create_oauth_user(
                 provider="google", provider_id="g-mixed", email="mixed@example.com", name="Mixed"
             )
             assert u3 is None and "ownership verification" in e3.lower()
@@ -645,10 +654,10 @@ def test_no_email_only_oauth_linking_provider_mismatch_and_ambiguous_mixed_auth(
     asyncio.run(_run())
 
     # Ambiguous mixed-auth blocked on password login (403)
-    csrf = main.create_csrf_token(subject="anon", origin="http://localhost:5173")
+    csrf = runtime.security.create_csrf_token(subject="anon", origin="http://localhost:5173")
     client.cookies.clear()
     client.cookies.set("csrf_token", csrf)
-    with patch("main.users_collection.find_one", new_callable=AsyncMock) as mock_find:
+    with patch.object(runtime.mongo.users_collection, "find_one", new_callable=AsyncMock) as mock_find:
         mock_find.return_value = {
             "email": "mixed@example.com",
             "fullname": "Mixed",
@@ -664,34 +673,36 @@ def test_no_email_only_oauth_linking_provider_mismatch_and_ambiguous_mixed_auth(
 
 
 def test_no_vercel_regex_and_no_implicit_dev_origins_in_production():
-    assert not hasattr(main, "VERCEL_ORIGIN_REGEX")
-    assert main.is_origin_allowed("https://cyphr-rag-team-preview.vercel.app") is False
+    from app.core import security
 
-    orig_prod = main.IS_PRODUCTION
-    orig_allowed = main.ALLOWED_ORIGIN
+    assert not hasattr(security, "VERCEL_ORIGIN_REGEX")
+    assert runtime.security.is_origin_allowed("https://cyphr-rag-team-preview.vercel.app") is False
+
+    orig_prod = runtime.settings.is_production
+    orig_allowed = runtime.settings.frontend_url
     try:
-        main.IS_PRODUCTION = True
-        main.ALLOWED_ORIGIN = "https://cyphr.cfd"
-        prod_origins = main.get_allowed_origins()
+        runtime.settings.is_production = True
+        runtime.settings.frontend_url = "https://cyphr.cfd"
+        prod_origins = runtime.security.get_allowed_origins()
         assert "http://localhost:5173" not in prod_origins
         assert "http://127.0.0.1:5173" not in prod_origins
         assert "http://localhost:3000" not in prod_origins
-        assert main.is_origin_allowed("http://localhost:5173") is False
-        assert main.is_origin_allowed("https://cyphr.cfd") is True
+        assert runtime.security.is_origin_allowed("http://localhost:5173") is False
+        assert runtime.security.is_origin_allowed("https://cyphr.cfd") is True
     finally:
-        main.IS_PRODUCTION = orig_prod
-        main.ALLOWED_ORIGIN = orig_allowed
+        runtime.settings.is_production = orig_prod
+        runtime.settings.frontend_url = orig_allowed
 
 
 def test_oauth_state_transaction_binding_bounded_store_and_replay():
-    main._oauth_state_store.clear()
-    state, tx = main.create_oauth_state(
+    runtime.identity._oauth_state_store.clear()
+    state, tx = runtime.identity.create_oauth_state(
         "google",
         return_origin="https://cyphr.cfd",
         redirect_uri="https://api.cyphr.cfd/api/auth/google/callback",
     )
     # Wrong tx_nonce -> rejected & consumed
-    assert main.consume_oauth_state(
+    assert runtime.identity.consume_oauth_state(
         "google",
         state,
         tx_nonce="wrong-tx",
@@ -699,7 +710,7 @@ def test_oauth_state_transaction_binding_bounded_store_and_replay():
         redirect_uri="https://api.cyphr.cfd/api/auth/google/callback",
     ) is False
     # Replay after failed consumption -> rejected
-    assert main.consume_oauth_state(
+    assert runtime.identity.consume_oauth_state(
         "google",
         state,
         tx_nonce=tx,
@@ -708,16 +719,16 @@ def test_oauth_state_transaction_binding_bounded_store_and_replay():
     ) is False
 
     # Bounded store capacity
-    orig_max = main.OAUTH_STATE_MAX_ENTRIES
+    orig_max = runtime.settings.oauth_state_max_entries
     try:
-        main.OAUTH_STATE_MAX_ENTRIES = 5
-        main._oauth_state_store.clear()
+        runtime.settings.oauth_state_max_entries = 5
+        runtime.identity._oauth_state_store.clear()
         for i in range(10):
-            main.create_oauth_state("google", return_origin="https://cyphr.cfd", redirect_uri=f"https://api.cyphr.cfd/cb/{i}")
-        assert len(main._oauth_state_store) == 5
+            runtime.identity.create_oauth_state("google", return_origin="https://cyphr.cfd", redirect_uri=f"https://api.cyphr.cfd/cb/{i}")
+        assert len(runtime.identity._oauth_state_store) == 5
     finally:
-        main.OAUTH_STATE_MAX_ENTRIES = orig_max
-        main._oauth_state_store.clear()
+        runtime.settings.oauth_state_max_entries = orig_max
+        runtime.identity._oauth_state_store.clear()
 
 
 def test_migration_preflight_ambiguous_flag_and_orphan_isolation():
@@ -770,14 +781,14 @@ def test_migration_detects_cross_legacy_and_current_oauth_provider_collision():
 
 def test_legacy_jwt_quarantine_for_ambiguous_mixed_auth():
     from datetime import datetime, timedelta, timezone
-    token = auth.create_access_token({"sub": "mixed-uid-1"})
+    token = runtime.security.create_access_token({"sub": "mixed-uid-1"})
     client.cookies.clear()
     with (
-        patch("main.users_collection.find_one", new_callable=AsyncMock) as mock_find,
-        patch("main.sessions_collection.find_one", new_callable=AsyncMock) as mock_find_session,
+        patch.object(runtime.mongo.users_collection, "find_one", new_callable=AsyncMock) as mock_find,
+        patch.object(runtime.mongo.sessions_collection, "find_one", new_callable=AsyncMock) as mock_find_session,
     ):
         mock_find_session.return_value = {
-            "sid": auth.decode_access_token(token)["sid"],
+            "sid": runtime.security.decode_access_token(token)["sid"],
             "user_id": "mixed-uid-1",
             "revoked_at": None,
             "expires_at": datetime.now(timezone.utc) + timedelta(minutes=30),
@@ -807,6 +818,7 @@ def test_noncanonical_legacy_email_fails_startup_readiness():
     finally:
         database.M01_INDEX_STATUS = orig_status
         database.M03_INDEX_STATUS = orig_m03_status
+        runtime.mongo.readiness.m01 = "ready"
 
 
 def test_conflicting_legacy_and_new_oauth_provider_mappings_blocked():
@@ -823,13 +835,13 @@ def test_conflicting_legacy_and_new_oauth_provider_mappings_blocked():
                 "email_verified": True,
             }
         ])
-        with patch.object(main, "users_collection", users_col):
-            u1, e1 = await main._find_or_create_oauth_user(
+        with patch.object(runtime.mongo, "users_collection", users_col):
+            u1, e1 = await runtime.identity._find_or_create_oauth_user(
                 provider="google", provider_id="g-2", email="conflict@example.com", name="Conflict"
             )
             assert u1 is None and "conflict" in e1.lower()
 
-            u2, e2 = await main._find_or_create_oauth_user(
+            u2, e2 = await runtime.identity._find_or_create_oauth_user(
                 provider="google", provider_id="g-1", email="conflict@example.com", name="Conflict"
             )
             assert u2 is None and "conflict" in e2.lower()
@@ -843,7 +855,7 @@ def test_single_worker_constraint_enforced_in_lifespan():
         os.environ["WEB_CONCURRENCY"] = "2"
 
         async def _enter():
-            async with main.lifespan(main.app):
+            async with lifespan(app):
                 pass
 
         with pytest.raises(RuntimeError, match="WEB_CONCURRENCY > 1"):

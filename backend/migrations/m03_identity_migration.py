@@ -17,22 +17,8 @@ from typing import Any, Awaitable, Callable
 from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError
 
-from database import (
-    COLLECTION_NAME as DEFAULT_COLLECTION_NAME,
-    VALID_ID_PATTERN,
-    chats_collection,
-    collection as documents_collection,
-    db as default_db,
-    ensure_default_kb,
-    ensure_m01_indexes,
-    ensure_m03_indexes,
-    is_valid_id,
-    knowledge_bases_collection,
-    migration_state_collection,
-    oauth_exchanges_collection,
-    sessions_collection,
-    users_collection,
-)
+import database
+from database import VALID_ID_PATTERN, ensure_default_kb, ensure_m01_indexes, ensure_m03_indexes, is_valid_id
 
 logger = logging.getLogger(__name__)
 
@@ -1489,15 +1475,15 @@ async def run_m03_identity_migration(
     - Uses conditional updates and detects concurrent drift including TTL deletions.
     - Marks 'completed' ONLY after strict validation, strict fence, and mandatory indexes pass.
     """
-    u_col = users_col if users_col is not None else users_collection
-    kb_col = kbs_col if kbs_col is not None else knowledge_bases_collection
-    s_col = sessions_col if sessions_col is not None else sessions_collection
-    e_col = oauth_exchanges_col if oauth_exchanges_col is not None else oauth_exchanges_collection
-    c_col = chats_col if chats_col is not None else chats_collection
-    d_col = docs_col if docs_col is not None else documents_collection
-    m_col = migration_col if migration_col is not None else migration_state_collection
-    target_db = db_handle if db_handle is not None else (default_db if users_col is None else None)
-    resolved_chunks_col_name = chunks_collection_name or getattr(d_col, "name", None) or DEFAULT_COLLECTION_NAME
+    u_col = users_col if users_col is not None else database.users_collection
+    kb_col = kbs_col if kbs_col is not None else database.knowledge_bases_collection
+    s_col = sessions_col if sessions_col is not None else database.sessions_collection
+    e_col = oauth_exchanges_col if oauth_exchanges_col is not None else database.oauth_exchanges_collection
+    c_col = chats_col if chats_col is not None else database.chats_collection
+    d_col = docs_col if docs_col is not None else database.collection
+    m_col = migration_col if migration_col is not None else database.migration_state_collection
+    target_db = db_handle if db_handle is not None else (database.db if users_col is None else None)
+    resolved_chunks_col_name = chunks_collection_name or getattr(d_col, "name", None) or database.COLLECTION_NAME
 
     if dry_run:
         existing_state = await m_col.find_one({"_id": MIGRATION_DOC_ID}) if hasattr(m_col, "find_one") else None
@@ -2147,15 +2133,15 @@ async def rollback_m03_pre_traffic(
       record lacks user_email, any non-default KB exists, or content/ID hashes diverged from
       baseline — operators MUST restore a pre-migration snapshot in that scenario.
     """
-    u_col = users_col if users_col is not None else users_collection
-    kb_col = kbs_col if kbs_col is not None else knowledge_bases_collection
-    s_col = sessions_col if sessions_col is not None else sessions_collection
-    e_col = oauth_exchanges_col if oauth_exchanges_col is not None else oauth_exchanges_collection
-    c_col = chats_col if chats_col is not None else chats_collection
-    d_col = docs_col if docs_col is not None else documents_collection
-    m_col = migration_col if migration_col is not None else migration_state_collection
-    target_db = db_handle if db_handle is not None else (default_db if users_col is None else None)
-    resolved_chunks_col_name = chunks_collection_name or getattr(d_col, "name", None) or DEFAULT_COLLECTION_NAME
+    u_col = users_col if users_col is not None else database.users_collection
+    kb_col = kbs_col if kbs_col is not None else database.knowledge_bases_collection
+    s_col = sessions_col if sessions_col is not None else database.sessions_collection
+    e_col = oauth_exchanges_col if oauth_exchanges_col is not None else database.oauth_exchanges_collection
+    c_col = chats_col if chats_col is not None else database.chats_collection
+    d_col = docs_col if docs_col is not None else database.collection
+    m_col = migration_col if migration_col is not None else database.migration_state_collection
+    target_db = db_handle if db_handle is not None else (database.db if users_col is None else None)
+    resolved_chunks_col_name = chunks_collection_name or getattr(d_col, "name", None) or database.COLLECTION_NAME
 
     state_doc = await m_col.find_one({"_id": MIGRATION_DOC_ID}) if hasattr(m_col, "find_one") else None
     if not state_doc:

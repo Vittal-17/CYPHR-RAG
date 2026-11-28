@@ -56,7 +56,12 @@ try:
         os.environ.update(_ENV_OVERRIDES)
         import auth  # noqa: E402
         import database  # noqa: E402
-        import main  # noqa: E402
+        from database import IndexReadiness  # noqa: E402
+        from app.api import authentication
+        from tests.app_support import make_test_app
+
+        app = make_test_app()
+        runtime = app.state.runtime
         from migrations.m01_identity_migration import run_m01_identity_migration  # noqa: E402
 finally:
     for _k, _prev in _PRIOR_ENV.items():
@@ -82,22 +87,22 @@ def _restore_app_and_db_state():
         database.M03_INDEX_STATUS,
     )
     orig_main = (
-        main.users_collection,
-        main.knowledge_bases_collection,
-        main.collection,
-        main.chats_collection,
-        main.sessions_collection,
-        main.oauth_exchanges_collection,
-        main.migration_state_collection,
-        main.limiter.enabled,
-        main.app.state.limiter.enabled,
+        runtime.mongo.users_collection,
+        runtime.mongo.knowledge_bases_collection,
+        runtime.mongo.collection,
+        runtime.mongo.chats_collection,
+        runtime.mongo.sessions_collection,
+        runtime.mongo.oauth_exchanges_collection,
+        runtime.mongo.migration_state_collection,
+        runtime.mongo.readiness,
+        app.state.limiter.enabled,
     )
     with (
         patch.dict(os.environ, _ENV_OVERRIDES),
-        patch.object(main, "GOOGLE_CLIENT_ID", _ENV_OVERRIDES["GOOGLE_CLIENT_ID"]),
-        patch.object(main, "GOOGLE_CLIENT_SECRET", _ENV_OVERRIDES["GOOGLE_CLIENT_SECRET"]),
-        patch.object(main, "GITHUB_CLIENT_ID", _ENV_OVERRIDES["GITHUB_CLIENT_ID"]),
-        patch.object(main, "GITHUB_CLIENT_SECRET", _ENV_OVERRIDES["GITHUB_CLIENT_SECRET"]),
+        patch.object(runtime.settings, "google_client_id", _ENV_OVERRIDES["GOOGLE_CLIENT_ID"]),
+        patch.object(runtime.settings, "google_client_secret", _ENV_OVERRIDES["GOOGLE_CLIENT_SECRET"]),
+        patch.object(runtime.settings, "github_client_id", _ENV_OVERRIDES["GITHUB_CLIENT_ID"]),
+        patch.object(runtime.settings, "github_client_secret", _ENV_OVERRIDES["GITHUB_CLIENT_SECRET"]),
     ):
         yield
     (
@@ -114,18 +119,18 @@ def _restore_app_and_db_state():
         database.M03_INDEX_STATUS,
     ) = orig_db
     (
-        main.users_collection,
-        main.knowledge_bases_collection,
-        main.collection,
-        main.chats_collection,
-        main.sessions_collection,
-        main.oauth_exchanges_collection,
-        main.migration_state_collection,
-        main.limiter.enabled,
-        main.app.state.limiter.enabled,
+        runtime.mongo.users_collection,
+        runtime.mongo.knowledge_bases_collection,
+        runtime.mongo.collection,
+        runtime.mongo.chats_collection,
+        runtime.mongo.sessions_collection,
+        runtime.mongo.oauth_exchanges_collection,
+        runtime.mongo.migration_state_collection,
+        runtime.mongo.readiness,
+        app.state.limiter.enabled,
     ) = orig_main
-    if hasattr(main.limiter, "_storage") and hasattr(main.limiter._storage, "reset"):
-        main.limiter._storage.reset()
+    if hasattr(app.state.limiter, "_storage") and hasattr(app.state.limiter._storage, "reset"):
+        app.state.limiter._storage.reset()
 
 
 async def _reset_db():
@@ -145,15 +150,16 @@ async def _reset_db():
     database.M01_INDEX_STATUS = "uninitialized"
     database.M03_INDEX_STATUS = "uninitialized"
 
-    main.users_collection = database.users_collection
-    main.knowledge_bases_collection = database.knowledge_bases_collection
-    main.collection = database.collection
-    main.chats_collection = database.chats_collection
-    main.sessions_collection = database.sessions_collection
-    main.oauth_exchanges_collection = database.oauth_exchanges_collection
-    main.migration_state_collection = database.migration_state_collection
-    if hasattr(main.limiter, "_storage") and hasattr(main.limiter._storage, "reset"):
-        main.limiter._storage.reset()
+    runtime.mongo.readiness = IndexReadiness()
+    runtime.mongo.users_collection = database.users_collection
+    runtime.mongo.knowledge_bases_collection = database.knowledge_bases_collection
+    runtime.mongo.collection = database.collection
+    runtime.mongo.chats_collection = database.chats_collection
+    runtime.mongo.sessions_collection = database.sessions_collection
+    runtime.mongo.oauth_exchanges_collection = database.oauth_exchanges_collection
+    runtime.mongo.migration_state_collection = database.migration_state_collection
+    if hasattr(app.state.limiter, "_storage") and hasattr(app.state.limiter._storage, "reset"):
+        app.state.limiter._storage.reset()
     return client, db
 
 
@@ -161,8 +167,8 @@ def test_mongo_unique_indexes_and_concurrent_registration():
     async def _run():
         client, db = await _reset_db()
         try:
-            await database.ensure_m01_indexes()
-            assert database.M01_INDEX_STATUS == "ready"
+            await runtime.mongo.ensure_indexes()
+            assert runtime.mongo.readiness.m01 == "ready"
 
             indexes = await db["users"].index_information()
             assert "uniq_users_email" in indexes
@@ -170,7 +176,7 @@ def test_mongo_unique_indexes_and_concurrent_registration():
             assert "uniq_users_oauth_google" in indexes
             assert "uniq_users_oauth_github" in indexes
 
-            transport = ASGITransport(app=main.app)
+            transport = ASGITransport(app=app)
             async with AsyncClient(transport=transport, base_url="http://localhost:8000") as ac:
                 csrf_res = await ac.get("/api/csrf", headers={"Origin": "http://localhost:5173"})
                 assert csrf_res.status_code == 200
@@ -290,10 +296,10 @@ def test_mongo_startup_rejects_unresolved_collisions():
                 ]
             )
             with pytest.raises(RuntimeError):
-                await database.ensure_m01_indexes()
-            assert database.M01_INDEX_STATUS == "failed"
+                await runtime.mongo.ensure_indexes()
+            assert runtime.mongo.readiness.m01 == "failed"
 
-            transport = ASGITransport(app=main.app)
+            transport = ASGITransport(app=app)
             async with AsyncClient(transport=transport, base_url="http://localhost:8000") as ac:
                 me = await ac.get("/api/chats", headers={"Origin": "http://localhost:5173"})
                 assert me.status_code == 503
@@ -307,10 +313,10 @@ def test_mongo_session_bound_csrf_rotation_and_oauth_replay():
     async def _run():
         client, db = await _reset_db()
         try:
-            await database.ensure_m01_indexes()
-            main.limiter.enabled = False
-            main.app.state.limiter.enabled = False
-            transport = ASGITransport(app=main.app)
+            await runtime.mongo.ensure_indexes()
+            app.state.limiter.enabled = False
+            app.state.limiter.enabled = False
+            transport = ASGITransport(app=app)
             async with AsyncClient(transport=transport, base_url="http://localhost:8000") as ac:
                 # 1. Get initial CSRF
                 r0 = await ac.get("/api/csrf", headers={"Origin": "http://localhost:5173"})
@@ -363,7 +369,7 @@ def test_mongo_session_bound_csrf_rotation_and_oauth_replay():
                 mock_resp.status_code = 400
                 mock_resp.json.return_value = {"error": "invalid_grant"}
                 mock_http.post = AsyncMock(return_value=mock_resp)
-                with patch.object(main.httpx, "AsyncClient", return_value=mock_http) as mock_client:
+                with patch.object(authentication.httpx, "AsyncClient", return_value=mock_http) as mock_client:
                     cb1 = await ac.get(
                         f"/api/auth/google/callback?code=abc&state={state}",
                         follow_redirects=False,
@@ -402,11 +408,11 @@ def test_mongo_destination_collision_blocks_migration_and_prevents_access_transf
 
             # Startup index check must fail closed and block authenticated access
             with pytest.raises(RuntimeError):
-                await database.ensure_m01_indexes()
-            assert database.M01_INDEX_STATUS == "failed"
+                await runtime.mongo.ensure_indexes()
+            assert runtime.mongo.readiness.m01 == "failed"
 
-            alice_jwt = auth.create_access_token({"sub": "Alice@example.com"})
-            transport = ASGITransport(app=main.app)
+            alice_jwt = runtime.security.create_access_token({"sub": "Alice@example.com"})
+            transport = ASGITransport(app=app)
             async with AsyncClient(transport=transport, base_url="http://localhost:8000") as ac:
                 docs_res = await ac.get(
                     "/api/documents",
@@ -416,7 +422,7 @@ def test_mongo_destination_collision_blocks_migration_and_prevents_access_transf
                     },
                 )
                 assert docs_res.status_code == 503
-            assert await main.collection.count_documents({"user_email": "Alice@example.com"}) == 0
+            assert await runtime.mongo.collection.count_documents({"user_email": "Alice@example.com"}) == 0
         finally:
             client.close()
     asyncio.run(_run())
@@ -442,10 +448,10 @@ def test_mongo_startup_rejects_cross_schema_provider_collision():
                 ]
             )
             with pytest.raises(RuntimeError):
-                await database.ensure_m01_indexes()
-            assert database.M01_INDEX_STATUS == "failed"
+                await runtime.mongo.ensure_indexes()
+            assert runtime.mongo.readiness.m01 == "failed"
 
-            transport = ASGITransport(app=main.app)
+            transport = ASGITransport(app=app)
             async with AsyncClient(transport=transport, base_url="http://localhost:8000") as ac:
                 chats_res = await ac.get("/api/chats", headers={"Origin": "http://localhost:5173"})
                 assert chats_res.status_code == 503
@@ -464,8 +470,8 @@ def test_m01_harness_secret_safe_validation_and_state_restoration():
 
     orig_sessions = database.sessions_collection
     orig_exchanges = database.oauth_exchanges_collection
-    orig_main_sessions = main.sessions_collection
-    orig_main_exchanges = main.oauth_exchanges_collection
+    orig_main_sessions = runtime.mongo.sessions_collection
+    orig_main_exchanges = runtime.mongo.oauth_exchanges_collection
     orig_google_secret = os.environ.get("GOOGLE_CLIENT_SECRET")
 
     gen = _restore_app_and_db_state.__wrapped__()
@@ -473,13 +479,13 @@ def test_m01_harness_secret_safe_validation_and_state_restoration():
     os.environ["GOOGLE_CLIENT_SECRET"] = "mutated-secret"
     database.sessions_collection = MagicMock()
     database.oauth_exchanges_collection = MagicMock()
-    main.sessions_collection = MagicMock()
-    main.oauth_exchanges_collection = MagicMock()
+    runtime.mongo.sessions_collection = MagicMock()
+    runtime.mongo.oauth_exchanges_collection = MagicMock()
     with pytest.raises(StopIteration):
         next(gen)
 
     assert os.environ.get("GOOGLE_CLIENT_SECRET") == orig_google_secret
     assert database.sessions_collection is orig_sessions
     assert database.oauth_exchanges_collection is orig_exchanges
-    assert main.sessions_collection is orig_main_sessions
-    assert main.oauth_exchanges_collection is orig_main_exchanges
+    assert runtime.mongo.sessions_collection is orig_main_sessions
+    assert runtime.mongo.oauth_exchanges_collection is orig_main_exchanges

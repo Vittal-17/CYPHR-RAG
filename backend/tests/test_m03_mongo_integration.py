@@ -89,7 +89,13 @@ try:
         os.environ.update(_ENV_OVERRIDES)
         import auth  # noqa: E402
         import database  # noqa: E402
-        import main  # noqa: E402
+        from fastapi import HTTPException
+        from app.domains.knowledge_bases import recover_stranded_kb_locks
+        from app.domains import knowledge_bases
+        from tests.app_support import make_test_app
+
+        app = make_test_app()
+        runtime = app.state.runtime
         import services  # noqa: E402
         from migrations.m03_identity_migration import (  # noqa: E402
             apply_m03_write_fence,
@@ -117,8 +123,8 @@ async def _with_m03_db(coro_fn, *, setup_indexes: bool = True):
     db = client[TEST_DB_NAME]
     orig_m01 = database.M01_INDEX_STATUS
     orig_m03 = database.M03_INDEX_STATUS
-    orig_limiter_enabled = main.limiter.enabled
-    orig_state_limiter = getattr(getattr(main.app.state, "limiter", None), "enabled", True)
+    orig_limiter_enabled = app.state.limiter.enabled
+    orig_state_limiter = getattr(getattr(app.state, "limiter", None), "enabled", True)
 
     try:
         await client.admin.command("ping")
@@ -136,9 +142,9 @@ async def _with_m03_db(coro_fn, *, setup_indexes: bool = True):
                 migration_col=db["migration_state"],
             )
 
-        main.limiter.enabled = False
-        if hasattr(main.app.state, "limiter"):
-            main.app.state.limiter.enabled = False
+        app.state.limiter.enabled = False
+        if hasattr(app.state, "limiter"):
+            app.state.limiter.enabled = False
 
         with ExitStack() as stack:
             for col_attr, name in (
@@ -151,15 +157,15 @@ async def _with_m03_db(coro_fn, *, setup_indexes: bool = True):
                 ("migration_state_collection", "migration_state"),
             ):
                 stack.enter_context(patch.object(database, col_attr, db[name]))
-                stack.enter_context(patch.object(main, col_attr, db[name]))
-            stack.enter_context(patch.object(services, "collection", db["documents"]))
+                stack.enter_context(patch.object(runtime.mongo, col_attr, db[name]))
+            stack.enter_context(patch.object(database.standalone_store(), "collection", db["documents"]))
             return await coro_fn(db)
     finally:
         database.M01_INDEX_STATUS = orig_m01
         database.M03_INDEX_STATUS = orig_m03
-        main.limiter.enabled = orig_limiter_enabled
-        if hasattr(main.app.state, "limiter"):
-            main.app.state.limiter.enabled = orig_state_limiter
+        app.state.limiter.enabled = orig_limiter_enabled
+        if hasattr(app.state, "limiter"):
+            app.state.limiter.enabled = orig_state_limiter
         client.close()
 
 
@@ -203,7 +209,7 @@ def test_concurrent_registration_and_default_kb_provisioning():
         assert await db["knowledge_bases"].count_documents({"user_id": uid, "is_default": True}) == 1
 
         # Verify concurrent /api/register with identical canonical email creates exactly 1 user and 1 Default KB
-        transport = httpx.ASGITransport(app=main.app)
+        transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://localhost:8000") as ac:
             headers = await _csrf_headers(ac)
             reqs = [
@@ -331,7 +337,7 @@ def test_cross_user_and_cross_kb_isolation_end_to_end():
         fake_emb_provider.dimensions = 768
         fake_emb_provider.embed_documents = AsyncMock(side_effect=lambda texts: [[0.1] * 768 for _ in texts])
 
-        transport = httpx.ASGITransport(app=main.app)
+        transport = httpx.ASGITransport(app=app)
         async with (
             httpx.AsyncClient(transport=transport, base_url="http://localhost:8000") as ac_alice,
             httpx.AsyncClient(transport=transport, base_url="http://localhost:8000") as ac_bob,
@@ -389,12 +395,12 @@ def test_cross_user_and_cross_kb_isolation_end_to_end():
 
             # Upload PDFs across Alice Default, Alice Work, and Bob Default
             with (
-                patch("services.extract_text_from_pdf", side_effect=[
+                patch("app.domains.ingestion.extract_text_from_pdf", side_effect=[
                     [{"page": 1, "text": "Alice default public handbook"}],
                     [{"page": 1, "text": "Alice work confidential financials"}],
                     [{"page": 1, "text": "Bob private patent filing"}],
                 ]),
-                patch("services.get_embedding_provider", return_value=fake_emb_provider),
+                patch("embeddings.EmbeddingClients.get_embedding_provider", return_value=fake_emb_provider),
             ):
                 up_a_def = await ac_alice.post(
                     "/upload",
@@ -490,11 +496,11 @@ def test_cross_user_and_cross_kb_isolation_end_to_end():
                         "LLM_GROQ_ENABLED": "true",
                     },
                 ),
-                patch.object(llm_providers, "LLM_DEFAULT_PROVIDER", "gemini"),
-                patch.object(llm_providers, "LLM_DEFAULT_MODEL", "gemini-2.5-flash"),
-                patch.object(llm_providers.PROVIDER_REGISTRY["gemini"], "enabled", True),
-                patch("main.generate_chat_response", new_callable=AsyncMock, return_value="Work secret answer") as mock_gen,
-                patch("main.generate_auto_title", new_callable=AsyncMock, return_value="Work Chat"),
+                patch.object(runtime.llm, "default_provider", "gemini"),
+                patch.object(runtime.llm, "default_model", "gemini-2.5-flash"),
+                patch.object(runtime.llm.registry["gemini"], "enabled", True),
+                patch.object(runtime.retrieval, "generate_chat_response", new_callable=AsyncMock, return_value="Work secret answer") as mock_gen,
+                patch.object(runtime.retrieval, "generate_auto_title", new_callable=AsyncMock, return_value="Work Chat"),
             ):
                 chat_ok = await ac_alice.post(
                     "/chat",
@@ -1012,9 +1018,9 @@ async def _atlas_local_real_vector_search_scenario():
                         "JINA_API_KEY": "synthetic-jina-key",
                     },
                 ),
-                patch.object(services, "collection", db["documents"]),
+                patch.object(database.standalone_store(), "collection", db["documents"]),
                 patch("embeddings.JinaEmbeddingProvider.embed_query", new_callable=AsyncMock, return_value=query_vec),
-                patch("services.get_provider_client", return_value=(mock_llm, "gemini", "gemini-2.5-flash")),
+                patch("llm_providers.ProviderClients.get_provider_client", return_value=(mock_llm, "gemini", "gemini-2.5-flash")),
             ):
                 ans = await services.generate_chat_response(
                     "Tell me the details",
@@ -1587,7 +1593,7 @@ def test_r03_concurrent_kb_deletion_upload_chat_and_partial_failure_recovery():
 
         fake_emb_provider.embed_documents = _slow_embed
 
-        transport = httpx.ASGITransport(app=main.app)
+        transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://localhost:8000") as ac:
             alice = await _register_user(ac, "Alice R03", "alice.r03@example.com")
             headers = {
@@ -1610,13 +1616,13 @@ def test_r03_concurrent_kb_deletion_upload_chat_and_partial_failure_recovery():
                         "LLM_GEMINI_ENABLED": "true",
                     },
                 ),
-                patch.object(llm_providers, "LLM_DEFAULT_PROVIDER", "gemini"),
-                patch.object(llm_providers, "LLM_DEFAULT_MODEL", "gemini-2.5-flash"),
-                patch.object(llm_providers.PROVIDER_REGISTRY["gemini"], "enabled", True),
-                patch("services.extract_text_from_pdf", return_value=[{"page": 1, "text": "Racing chunk content"}]),
-                patch("services.get_embedding_provider", return_value=fake_emb_provider),
-                patch("main.generate_chat_response", new_callable=AsyncMock, return_value="Race answer"),
-                patch("main.generate_auto_title", new_callable=AsyncMock, return_value="Race Title"),
+                patch.object(runtime.llm, "default_provider", "gemini"),
+                patch.object(runtime.llm, "default_model", "gemini-2.5-flash"),
+                patch.object(runtime.llm.registry["gemini"], "enabled", True),
+                patch("app.domains.ingestion.extract_text_from_pdf", return_value=[{"page": 1, "text": "Racing chunk content"}]),
+                patch("embeddings.EmbeddingClients.get_embedding_provider", return_value=fake_emb_provider),
+                patch.object(runtime.retrieval, "generate_chat_response", new_callable=AsyncMock, return_value="Race answer"),
+                patch.object(runtime.retrieval, "generate_auto_title", new_callable=AsyncMock, return_value="Race Title"),
             ):
                 async def _delayed_delete():
                     await asyncio.sleep(0.03)
@@ -1653,8 +1659,8 @@ def test_r03_concurrent_kb_deletion_upload_chat_and_partial_failure_recovery():
             # 2. Partial deletion failure MUST NOT return 200, keeps 'deleting' tombstone, blocks writers, and recovers on retry
             rec_kb_id = (await ac.post("/api/kbs", json={"name": "RecoverKB"}, headers=headers)).json()["kb_id"]
             with (
-                patch("services.extract_text_from_pdf", return_value=[{"page": 1, "text": "Recoverable doc"}]),
-                patch("services.get_embedding_provider", return_value=fake_emb_provider),
+                patch("app.domains.ingestion.extract_text_from_pdf", return_value=[{"page": 1, "text": "Recoverable doc"}]),
+                patch("embeddings.EmbeddingClients.get_embedding_provider", return_value=fake_emb_provider),
             ):
                 up_rec = await ac.post(
                     "/upload",
@@ -1665,7 +1671,7 @@ def test_r03_concurrent_kb_deletion_upload_chat_and_partial_failure_recovery():
                 assert up_rec.status_code == 200
             assert (await ac.post("/api/chats/new", json={"kb_id": rec_kb_id}, headers=headers)).status_code == 200
 
-            with patch.object(main.chats_collection, "delete_many", new_callable=AsyncMock, side_effect=RuntimeError("Injected partial failure")):
+            with patch.object(runtime.mongo.chats_collection, "delete_many", new_callable=AsyncMock, side_effect=RuntimeError("Injected partial failure")):
                 partial_res = await ac.delete(f"/api/kbs/{rec_kb_id}", headers=headers)
             assert partial_res.status_code == 500
 
@@ -1945,7 +1951,7 @@ def test_r01_expired_ownership_with_still_active_runner():
 
 def test_r02_delayed_kb_writes_beyond_lease_expiry_and_failed_compensation():
     async def scenario(db):
-        transport = httpx.ASGITransport(app=main.app)
+        transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://localhost:8000") as ac:
             alice = await _register_user(ac, "Alice R02", "alice.r02_lease@example.com")
             headers = {
@@ -1962,7 +1968,7 @@ def test_r02_delayed_kb_writes_beyond_lease_expiry_and_failed_compensation():
             )
 
             # DELETE must NOT treat expired lease as writer termination; must drain/fail 409 & preserve KB
-            with patch.object(main, "KB_DELETE_DRAIN_TIMEOUT_SECONDS", 0.1):
+            with patch.object(knowledge_bases, "KB_DELETE_DRAIN_TIMEOUT_SECONDS", 0.1):
                 del_res = await ac.delete(f"/api/kbs/{kb_id}", headers=headers)
             assert del_res.status_code == 409
             kb_doc = await db["knowledge_bases"].find_one({"kb_id": kb_id})
@@ -2182,7 +2188,7 @@ def test_r04_ttl_drift_during_final_index_verification():
 
 def test_r3_stranded_kb_locks_offline_cas_recovery_and_cancellation_safety():
     async def scenario(db):
-        transport = httpx.ASGITransport(app=main.app)
+        transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://localhost:8000") as ac:
             alice = await _register_user(ac, "Alice R3", "alice.r3@example.com")
             headers = {
@@ -2206,7 +2212,7 @@ def test_r3_stranded_kb_locks_offline_cas_recovery_and_cancellation_safety():
 
             # Must fail closed without explicit offline confirmation
             with pytest.raises(ValueError, match="writers_stopped_confirmed"):
-                await main.recover_stranded_kb_locks(
+                await recover_stranded_kb_locks(
                     user_id=alice["user"]["user_id"],
                     kb_id=kb_id,
                     expected_delete_token="stranded-del-tok-1",
@@ -2216,7 +2222,7 @@ def test_r3_stranded_kb_locks_offline_cas_recovery_and_cancellation_safety():
                 )
 
             # Wrong expected-owner CAS must be rejected
-            wrong_cas = await main.recover_stranded_kb_locks(
+            wrong_cas = await recover_stranded_kb_locks(
                 user_id=alice["user"]["user_id"],
                 kb_id=kb_id,
                 expected_delete_token="wrong-del-tok",
@@ -2228,7 +2234,7 @@ def test_r3_stranded_kb_locks_offline_cas_recovery_and_cancellation_safety():
             assert wrong_cas["status"] == "conflict_or_not_found"
 
             # Exact expected-owner CAS recovers cleanly while preserving 'deleting' tombstone
-            ok_cas = await main.recover_stranded_kb_locks(
+            ok_cas = await recover_stranded_kb_locks(
                 user_id=alice["user"]["user_id"],
                 kb_id=kb_id,
                 expected_delete_token="stranded-del-tok-1",
@@ -2250,7 +2256,7 @@ def test_r3_stranded_kb_locks_offline_cas_recovery_and_cancellation_safety():
 
             # 2. CancelledError during /upload must NOT unsafely release active_write_leases
             kb_cancel = (await ac.post("/api/kbs", json={"name": "CancelKB"}, headers=headers)).json()["kb_id"]
-            with patch("main.process_and_store_document", new_callable=AsyncMock, side_effect=asyncio.CancelledError()):
+            with patch.object(runtime.ingestion, "process_and_store_document", new_callable=AsyncMock, side_effect=asyncio.CancelledError()):
                 with pytest.raises((asyncio.CancelledError, RuntimeError)):
                     await ac.post(
                         "/upload",
@@ -2272,7 +2278,7 @@ def test_r3_actual_delayed_insertion_and_injected_compensation_failure():
         fake_emb.dimensions = 768
         fake_emb.embed_documents = AsyncMock(return_value=[[0.1] * 768])
 
-        transport = httpx.ASGITransport(app=main.app)
+        transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://localhost:8000") as ac:
             alice = await _register_user(ac, "Alice Comp", "alice.comp@example.com")
             headers = {
@@ -2282,7 +2288,7 @@ def test_r3_actual_delayed_insertion_and_injected_compensation_failure():
             kb_id = (await ac.post("/api/kbs", json={"name": "CompKB"}, headers=headers)).json()["kb_id"]
 
             # Inject compensation failure when KB is marked deleting right before post-insert check
-            orig_assert = main._assert_kb_active_for_write
+            orig_assert = runtime.kbs._assert_kb_active_for_write
 
             calls = 0
 
@@ -2294,10 +2300,10 @@ def test_r3_actual_delayed_insertion_and_injected_compensation_failure():
                 await orig_assert(uid, kid)
 
             with (
-                patch("services.extract_text_from_pdf", return_value=[{"page": 1, "text": "Delayed chunk"}]),
-                patch("services.get_embedding_provider", return_value=fake_emb),
-                patch("main._assert_kb_active_for_write", side_effect=_flip_deleting_after_insert),
-                patch.object(main.collection, "delete_many", new_callable=AsyncMock, side_effect=RuntimeError("Compensation failed")),
+                patch("app.domains.ingestion.extract_text_from_pdf", return_value=[{"page": 1, "text": "Delayed chunk"}]),
+                patch("embeddings.EmbeddingClients.get_embedding_provider", return_value=fake_emb),
+                patch.object(runtime.kbs, "_assert_kb_active_for_write", side_effect=_flip_deleting_after_insert),
+                patch.object(runtime.mongo.collection, "delete_many", new_callable=AsyncMock, side_effect=RuntimeError("Compensation failed")),
             ):
                 res = await ac.post(
                     "/upload",
@@ -2514,7 +2520,7 @@ def test_r4_delayed_insertion_compensation_failure_blocks_deletion_and_recovers_
         fake_emb.dimensions = 768
         fake_emb.embed_documents = AsyncMock(return_value=[[0.1] * 768])
 
-        transport = httpx.ASGITransport(app=main.app)
+        transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://localhost:8000") as ac:
             alice = await _register_user(ac, "Alice R4", "alice.r4@example.com")
             headers = {
@@ -2523,7 +2529,7 @@ def test_r4_delayed_insertion_compensation_failure_blocks_deletion_and_recovers_
             }
             kb_id = (await ac.post("/api/kbs", json={"name": "R4CompKB"}, headers=headers)).json()["kb_id"]
 
-            orig_assert = main._assert_kb_active_for_write
+            orig_assert = runtime.kbs._assert_kb_active_for_write
             calls = 0
 
             async def _flip_deleting(uid, kid):
@@ -2534,10 +2540,10 @@ def test_r4_delayed_insertion_compensation_failure_blocks_deletion_and_recovers_
                 await orig_assert(uid, kid)
 
             with (
-                patch("services.extract_text_from_pdf", return_value=[{"page": 1, "text": "R4 delayed"}]),
-                patch("services.get_embedding_provider", return_value=fake_emb),
-                patch("main._assert_kb_active_for_write", side_effect=_flip_deleting),
-                patch.object(main.collection, "delete_many", new_callable=AsyncMock, side_effect=RuntimeError("Comp fail")),
+                patch("app.domains.ingestion.extract_text_from_pdf", return_value=[{"page": 1, "text": "R4 delayed"}]),
+                patch("embeddings.EmbeddingClients.get_embedding_provider", return_value=fake_emb),
+                patch.object(runtime.kbs, "_assert_kb_active_for_write", side_effect=_flip_deleting),
+                patch.object(runtime.mongo.collection, "delete_many", new_callable=AsyncMock, side_effect=RuntimeError("Comp fail")),
             ):
                 up_res = await ac.post(
                     "/upload",
@@ -2552,12 +2558,12 @@ def test_r4_delayed_insertion_compensation_failure_blocks_deletion_and_recovers_
             leases = list((kb_doc.get("active_write_leases") or {}).keys())
             assert len(leases) == 1
 
-            with patch.object(main, "KB_DELETE_DRAIN_TIMEOUT_SECONDS", 0.1):
+            with patch.object(knowledge_bases, "KB_DELETE_DRAIN_TIMEOUT_SECONDS", 0.1):
                 del_blk = await ac.delete(f"/api/kbs/{kb_id}", headers=headers)
             assert del_blk.status_code == 409
 
             # Offline recovery clears the stranded lease, then DELETE succeeds with 0 orphans
-            rec = await main.recover_stranded_kb_locks(
+            rec = await recover_stranded_kb_locks(
                 user_id=alice["user"]["user_id"],
                 kb_id=kb_id,
                 expected_lease_ids=leases,
@@ -2585,7 +2591,7 @@ def test_r4_1_chat_compensation_failure_retains_lease_and_recovers_zero_orphans(
     monkeypatch.setenv("EMBEDDING_PROVIDER", "jina")
     monkeypatch.setenv("JINA_API_KEY", "mock-jina-api-key")
     async def scenario(db):
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=main.app), base_url="http://testserver") as ac:
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://testserver") as ac:
             alice = await _register_user(ac, "Alice R4 Chat", "alice-r4-chat@example.com", "StrongPass!123")
             headers = {"Authorization": f"Bearer {alice['access_token']}", "X-CSRF-Token": alice["csrf_token"], "Origin": "http://localhost:5173"}
             kb_res = await ac.post("/api/kbs", json={"name": "R4 Chat Comp"}, headers=headers)
@@ -2601,7 +2607,7 @@ def test_r4_1_chat_compensation_failure_retains_lease_and_recovers_zero_orphans(
             fake_llm = AsyncMock()
             fake_llm.generate_answer = AsyncMock(return_value="Mocked answer")
 
-            orig_assert = main._assert_kb_active_for_write
+            orig_assert = runtime.kbs._assert_kb_active_for_write
             call_count = 0
 
             async def _flip_on_second(uid: str, kid: str):
@@ -2609,13 +2615,13 @@ def test_r4_1_chat_compensation_failure_retains_lease_and_recovers_zero_orphans(
                 call_count += 1
                 if call_count == 2:
                     await db["knowledge_bases"].update_one({"kb_id": kid}, {"$set": {"status": "deleting"}})
-                    raise main.HTTPException(status_code=409, detail="Knowledge base is being deleted")
+                    raise HTTPException(status_code=409, detail="Knowledge base is being deleted")
                 return await orig_assert(uid, kid)
 
             with (
-                patch("main.resolve_provider", return_value=("gemini", "gemini-2.5-flash", "https://generativelanguage.googleapis.com/v1beta/openai/")),
-                patch("main._assert_kb_active_for_write", side_effect=_flip_on_second),
-                patch.object(main.chats_collection, "delete_one", new_callable=AsyncMock, side_effect=RuntimeError("Chat comp fail")),
+                patch.object(runtime.llm, "resolve_provider", return_value=("gemini", "gemini-2.5-flash", "https://generativelanguage.googleapis.com/v1beta/openai/")),
+                patch.object(runtime.kbs, "_assert_kb_active_for_write", side_effect=_flip_on_second),
+                patch.object(runtime.mongo.chats_collection, "delete_one", new_callable=AsyncMock, side_effect=RuntimeError("Chat comp fail")),
             ):
                 chat_res = await ac.post(
                     "/chat",
@@ -2628,11 +2634,11 @@ def test_r4_1_chat_compensation_failure_retains_lease_and_recovers_zero_orphans(
             leases = list((kb_doc.get("active_write_leases") or {}).keys())
             assert len(leases) == 1
 
-            with patch.object(main, "KB_DELETE_DRAIN_TIMEOUT_SECONDS", 0.1):
+            with patch.object(knowledge_bases, "KB_DELETE_DRAIN_TIMEOUT_SECONDS", 0.1):
                 del_blk = await ac.delete(f"/api/kbs/{kb_id}", headers=headers)
             assert del_blk.status_code == 409
 
-            rec = await main.recover_stranded_kb_locks(
+            rec = await recover_stranded_kb_locks(
                 user_id=alice["user"]["user_id"],
                 kb_id=kb_id,
                 expected_lease_ids=leases,

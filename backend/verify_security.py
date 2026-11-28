@@ -1,4 +1,4 @@
-import config
+from dataclasses import replace
 import unittest
 from unittest.mock import patch, MagicMock, AsyncMock, ANY
 from fastapi.testclient import TestClient
@@ -8,14 +8,26 @@ import os
 # Ensure backend directory is in path
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
-from main import app
+from app.core.rate_limits import dynamic_key_func
+from app.core.dependencies import get_current_user
+from config import Settings
+from app.core.security import RequestSecurity
+from app.api import authentication
+from tests.app_support import make_test_app
+
+app = make_test_app()
+runtime = app.state.runtime
 import database
-database.M01_INDEX_STATUS = "ready"
-database.M03_INDEX_STATUS = "ready"
+import embeddings
 from services import generate_chat_response, generate_auto_title
 
 TEST_USER_ID = "uid-test-user"
 TEST_KB_ID = "kb-test-default"
+
+def _set_embedding_provider(name):
+    for clients in (embeddings.standalone_clients(), runtime.embeddings):
+        clients.settings = replace(clients.settings, provider=name)
+
 
 def _mock_kb_doc(user_id=TEST_USER_ID, kb_id=TEST_KB_ID):
     return {"kb_id": kb_id, "user_id": user_id, "name": "Default", "is_default": True}
@@ -51,21 +63,19 @@ def temporary_cookies(test_client, new_cookies):
             test_client.cookies.jar.set_cookie(cookie)
 
 def _csrf_for(subject="anon", session_id="", origin="http://localhost:5173"):
-    import main
-    return main.create_csrf_token(subject=subject, session_id=session_id, origin=origin)
+    return runtime.security.create_csrf_token(subject=subject, session_id=session_id, origin=origin)
 
 client = TestClient(app)
 
 
 class TestCYPHRSecurityAndRAG(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
-        import main
         self._kb_fau_patch = patch.object(
-            main.knowledge_bases_collection,
+            runtime.mongo.knowledge_bases_collection,
             "find_one_and_update",
-            new=AsyncMock(side_effect=lambda f, u, **kw: main.knowledge_bases_collection.find_one({"kb_id": f.get("kb_id"), "user_id": f.get("user_id")})),
+            new=AsyncMock(side_effect=lambda f, u, **kw: runtime.mongo.knowledge_bases_collection.find_one({"kb_id": f.get("kb_id"), "user_id": f.get("user_id")})),
         )
-        self._kb_upd_patch = patch.object(main.knowledge_bases_collection, "update_one", new=AsyncMock())
+        self._kb_upd_patch = patch.object(runtime.mongo.knowledge_bases_collection, "update_one", new=AsyncMock())
         self._kb_fau_patch.start()
         self._kb_upd_patch.start()
 
@@ -73,11 +83,11 @@ class TestCYPHRSecurityAndRAG(unittest.IsolatedAsyncioTestCase):
         self._kb_fau_patch.stop()
         self._kb_upd_patch.stop()
 
-    @patch("main.knowledge_bases_collection.find_one", new_callable=AsyncMock)
-    @patch("main.chats_collection.find_one", new_callable=AsyncMock)
-    @patch("main.chats_collection.update_one", new_callable=AsyncMock)
-    @patch("main.generate_chat_response", new_callable=AsyncMock)
-    @patch("main.generate_auto_title", new_callable=AsyncMock)
+    @patch.object(runtime.mongo.knowledge_bases_collection, "find_one", new_callable=AsyncMock)
+    @patch.object(runtime.mongo.chats_collection, "find_one", new_callable=AsyncMock)
+    @patch.object(runtime.mongo.chats_collection, "update_one", new_callable=AsyncMock)
+    @patch.object(runtime.retrieval, "generate_chat_response", new_callable=AsyncMock)
+    @patch.object(runtime.retrieval, "generate_auto_title", new_callable=AsyncMock)
     def test_sidebar_flow_updates_title(self, mock_auto_title, mock_generate_chat, mock_update, mock_find, mock_kb_find):
         """Verify that an existing chat with 'New Conversation' gets its title updated in DB and response."""
         mock_kb_find.return_value = _mock_kb_doc()
@@ -85,7 +95,7 @@ class TestCYPHRSecurityAndRAG(unittest.IsolatedAsyncioTestCase):
         mock_generate_chat.return_value = "Mock answer"
         mock_auto_title.return_value = "Generated Awesome Title"
 
-        from main import get_current_user
+        from app.core.dependencies import get_current_user
         app.dependency_overrides[get_current_user] = lambda: {"user_id": TEST_USER_ID, "email": "user@test.com"}
         csrf_token = _csrf_for()
 
@@ -113,7 +123,7 @@ class TestCYPHRSecurityAndRAG(unittest.IsolatedAsyncioTestCase):
         app.dependency_overrides = {}
 
 
-    @patch("services.get_provider_client")
+    @patch("llm_providers.ProviderClients.get_provider_client")
     async def test_auto_title_always_resolves_groq_20b(self, mock_get_client):
         """Verify generate_auto_title ALWAYS resolves Groq 20B regardless of anything else."""
         mock_client = AsyncMock()
@@ -133,17 +143,17 @@ class TestCYPHRSecurityAndRAG(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(kwargs["model"], "openai/gpt-oss-20b")
         self.assertTrue("hello world" in kwargs["messages"][0]["content"])
 
-    @patch("main.knowledge_bases_collection.find_one", new_callable=AsyncMock)
-    @patch("main.chats_collection.insert_one", new_callable=AsyncMock)
-    @patch("main.chats_collection.update_one", new_callable=AsyncMock)
-    @patch("main.generate_chat_response", new_callable=AsyncMock)
-    @patch("main.generate_auto_title", new_callable=AsyncMock)
+    @patch.object(runtime.mongo.knowledge_bases_collection, "find_one", new_callable=AsyncMock)
+    @patch.object(runtime.mongo.chats_collection, "insert_one", new_callable=AsyncMock)
+    @patch.object(runtime.mongo.chats_collection, "update_one", new_callable=AsyncMock)
+    @patch.object(runtime.retrieval, "generate_chat_response", new_callable=AsyncMock)
+    @patch.object(runtime.retrieval, "generate_auto_title", new_callable=AsyncMock)
     def test_auto_title_independent_of_answer_model(self, mock_auto_title, mock_generate_chat, mock_update, mock_insert, mock_kb_find):
         """Prove the /chat endpoint isolates answer routing from title routing for multiple models."""
         mock_kb_find.return_value = _mock_kb_doc()
         mock_generate_chat.return_value = "Mock answer"
         mock_auto_title.return_value = "Mock title"
-        from main import get_current_user
+        from app.core.dependencies import get_current_user
         app.dependency_overrides[get_current_user] = lambda: {"user_id": TEST_USER_ID, "email": "user@test.com"}
         csrf_token = _csrf_for()
         test_cases = [
@@ -186,10 +196,10 @@ if 'COOKIE_SAMESITE' in os.environ: del os.environ['COOKIE_SAMESITE']
 os.environ['ENVIRONMENT'] = 'production'
 os.environ['FRONTEND_URL'] = 'https://example.com'
 os.environ['JWT_SECRET_KEY'] = 'A'*32
-import main
 from fastapi.testclient import TestClient
+from tests.app_support import make_test_app
 
-client = TestClient(main.app)
+client = TestClient(make_test_app())
 
 response = client.get('/api/csrf')
 set_cookie = response.headers.get('set-cookie', '')
@@ -205,9 +215,8 @@ print("SET_COOKIE:", set_cookie)
 
     async def test_patch_9_jwt_length(self):
         """PATCH 9: Verify JWT_SECRET_KEY must be >= 32 chars in production."""
-        import auth
         import os
-        import importlib
+        from config import TokenSettings
 
         old_env = os.environ.get("ENVIRONMENT")
         old_key = os.environ.get("JWT_SECRET_KEY")
@@ -217,7 +226,7 @@ print("SET_COOKIE:", set_cookie)
             os.environ["JWT_SECRET_KEY"] = "short"
 
             with self.assertRaises(ValueError) as context:
-                importlib.reload(auth)
+                TokenSettings.from_env()
 
             self.assertIn("must be at least 32 characters", str(context.exception))
         finally:
@@ -231,7 +240,6 @@ print("SET_COOKIE:", set_cookie)
             else:
                 os.environ["JWT_SECRET_KEY"] = old_key
 
-            importlib.reload(auth)
 
 
     def test_patch_8f_health_check(self):
@@ -242,21 +250,20 @@ print("SET_COOKIE:", set_cookie)
 
     async def asyncSetUp(self):
         import embeddings
-        import main
-        main.limiter._storage.reset()
+        app.state.limiter._storage.reset()
         await embeddings.close_embedding_provider()
-        self.original_provider = embeddings.EMBEDDING_PROVIDER
-        embeddings.EMBEDDING_PROVIDER = "jina"
+        self.original_provider = embeddings.standalone_clients().settings.provider
+        _set_embedding_provider("jina")
 
     async def asyncTearDown(self):
         import embeddings
         await embeddings.close_embedding_provider()
-        embeddings.EMBEDDING_PROVIDER = self.original_provider
+        _set_embedding_provider(self.original_provider)
 
 
-    @patch("services.collection")
+    @patch.object(database.standalone_store(), "collection")
     @patch("embeddings.JinaEmbeddingProvider.embed_query", new_callable=AsyncMock)
-    @patch("services.get_provider_client")
+    @patch("llm_providers.ProviderClients.get_provider_client")
     async def test_1_multi_tenant_isolation(self, mock_provider, mock_embed, mock_collection):
         """[1] Multi-Tenant Isolation Verification Test"""
         mock_embed.return_value = [[0.1]*768] if "documents" in str(mock_embed) else [0.1]*768
@@ -287,9 +294,9 @@ print("SET_COOKIE:", set_cookie)
         self.assertEqual(vector_search_stage_beta["filter"]["user_id"], {"$eq": "uid-beta"})
         self.assertEqual(vector_search_stage_beta["filter"]["kb_id"], {"$eq": "kb-beta"})
 
-    @patch("services.collection")
+    @patch.object(database.standalone_store(), "collection")
     @patch("embeddings.JinaEmbeddingProvider.embed_query", new_callable=AsyncMock)
-    @patch("services.get_provider_client")
+    @patch("llm_providers.ProviderClients.get_provider_client")
     async def test_2_filename_aware_scoping(self, mock_provider, mock_embed, mock_collection):
         """[2] Filename-Aware Scoping Verification Test"""
         mock_embed.return_value = [[0.1]*768] if "documents" in str(mock_embed) else [0.1]*768
@@ -315,9 +322,9 @@ print("SET_COOKIE:", set_cookie)
         self.assertEqual(vector_search_stage["filter"]["kb_id"], {"$eq": TEST_KB_ID})
         self.assertEqual(vector_search_stage["filter"]["filename"], {"$eq": "testnewnewtestnew.pdf"})
 
-    @patch("services.collection")
+    @patch.object(database.standalone_store(), "collection")
     @patch("embeddings.JinaEmbeddingProvider.embed_query", new_callable=AsyncMock)
-    @patch("services.get_provider_client")
+    @patch("llm_providers.ProviderClients.get_provider_client")
     async def test_3_metadata_page_fallback(self, mock_provider, mock_embed, mock_collection):
         """[3] Metadata Page Integrity & Fallback Test"""
         mock_embed.return_value = [[0.1]*768] if "documents" in str(mock_embed) else [0.1]*768
@@ -341,9 +348,9 @@ print("SET_COOKIE:", set_cookie)
         self.assertIn("- **doc.pdf** (Page 1)", answer)
         self.assertNotIn("(Page ?)", answer)
 
-    @patch("services.collection")
+    @patch.object(database.standalone_store(), "collection")
     @patch("embeddings.JinaEmbeddingProvider.embed_query", new_callable=AsyncMock)
-    @patch("services.get_provider_client")
+    @patch("llm_providers.ProviderClients.get_provider_client")
     async def test_4_precision_citation_filtering(self, mock_provider, mock_embed, mock_collection):
         """[4] Post-LLM Precision Citation Filtering Test"""
         mock_embed.return_value = [[0.1]*768] if "documents" in str(mock_embed) else [0.1]*768
@@ -372,15 +379,15 @@ print("SET_COOKIE:", set_cookie)
         sources_block = answer.split("### 📚 Sources:")[1] if "### 📚 Sources:" in answer else ""
         self.assertNotIn("file2.pdf", sources_block)
 
-    @patch("main.knowledge_bases_collection.find_one", new_callable=AsyncMock)
-    @patch("main.chats_collection.insert_one", new_callable=AsyncMock)
-    @patch("main.generate_chat_response", new_callable=AsyncMock)
+    @patch.object(runtime.mongo.knowledge_bases_collection, "find_one", new_callable=AsyncMock)
+    @patch.object(runtime.mongo.chats_collection, "insert_one", new_callable=AsyncMock)
+    @patch.object(runtime.retrieval, "generate_chat_response", new_callable=AsyncMock)
     def test_5_graceful_error_boundary(self, mock_generate_chat, mock_insert, mock_kb_find):
         """[5] Graceful Error Boundary & Exception Handling Test"""
         mock_kb_find.return_value = _mock_kb_doc()
         mock_generate_chat.side_effect = Exception("Upstream OpenAI Timeout")
 
-        from main import get_current_user
+        from app.core.dependencies import get_current_user
         app.dependency_overrides[get_current_user] = lambda: {"user_id": TEST_USER_ID, "email": "user@test.com"}
 
         with temporary_cookies(client, {'csrf_token': _csrf_for()}):
@@ -391,11 +398,11 @@ print("SET_COOKIE:", set_cookie)
         self.assertEqual(response.json()["detail"], "Failed to generate response. Please try again.")
 
 
-    @patch("main.knowledge_bases_collection.find_one", new_callable=AsyncMock)
-    @patch("main.chats_collection.insert_one", new_callable=AsyncMock)
-    @patch("main.chats_collection.update_one", new_callable=AsyncMock)
-    @patch("main.generate_auto_title", new_callable=AsyncMock)
-    @patch("main.generate_chat_response", new_callable=AsyncMock)
+    @patch.object(runtime.mongo.knowledge_bases_collection, "find_one", new_callable=AsyncMock)
+    @patch.object(runtime.mongo.chats_collection, "insert_one", new_callable=AsyncMock)
+    @patch.object(runtime.mongo.chats_collection, "update_one", new_callable=AsyncMock)
+    @patch.object(runtime.retrieval, "generate_auto_title", new_callable=AsyncMock)
+    @patch.object(runtime.retrieval, "generate_chat_response", new_callable=AsyncMock)
     def test_6_chat_endpoint_forwards_provider_model(self, mock_generate_chat, mock_auto_title, mock_update, mock_insert, mock_kb_find):
         """Verify /chat endpoint correctly forwards provider/model to generate_chat_response"""
         mock_kb_find.return_value = _mock_kb_doc()
@@ -403,7 +410,7 @@ print("SET_COOKIE:", set_cookie)
         mock_auto_title.return_value = "Mock title"
         mock_update.return_value = None
         mock_insert.return_value = None
-        from main import get_current_user
+        from app.core.dependencies import get_current_user
         app.dependency_overrides[get_current_user] = lambda: {"user_id": TEST_USER_ID, "email": "user@test.com"}
         csrf_token = _csrf_for()
         with temporary_cookies(client, {"csrf_token": csrf_token}):
@@ -474,8 +481,8 @@ print("SET_COOKIE:", set_cookie)
             response = client.post('/api/logout', headers={'X-CSRF-Token': 'def'})
         self.assertEqual(response.status_code, 403)
 
-    @patch("main.knowledge_bases_collection.find_one", new_callable=AsyncMock)
-    @patch("main.chats_collection.insert_one", new_callable=AsyncMock)
+    @patch.object(runtime.mongo.knowledge_bases_collection, "find_one", new_callable=AsyncMock)
+    @patch.object(runtime.mongo.chats_collection, "insert_one", new_callable=AsyncMock)
     def test_11_csrf_valid_token_and_auth(self, mock_insert, mock_kb_find):
         """8, 14, 15. Valid CSRF token + Auth"""
         mock_kb_find.return_value = _mock_kb_doc()
@@ -483,7 +490,7 @@ print("SET_COOKIE:", set_cookie)
         cookies = {'csrf_token': _tok}
         headers = {'X-CSRF-Token': _tok, 'Origin': 'http://localhost:5173'}
         # mock auth
-        from main import get_current_user
+        from app.core.dependencies import get_current_user
         app.dependency_overrides[get_current_user] = lambda: {"user_id": TEST_USER_ID, "email": "user@test.com"}
         with temporary_cookies(client, cookies):
             response = client.post('/api/chats/new', headers=headers)
@@ -513,35 +520,33 @@ print("SET_COOKIE:", set_cookie)
         response = client.options('/api/logout', headers={'Origin': 'http://localhost:5173', 'Access-Control-Request-Method': 'POST'})
         self.assertEqual(response.status_code, 200)
 
-    @patch('main.knowledge_bases_collection.find_one', new_callable=AsyncMock)
-    @patch('main.process_and_store_document', new_callable=AsyncMock)
+    @patch.object(runtime.mongo.knowledge_bases_collection, "find_one", new_callable=AsyncMock)
+    @patch.object(runtime.ingestion, "process_and_store_document", new_callable=AsyncMock)
     def test_16_upload_oversized_pdf(self, mock_process, mock_kb_find):
         """Oversized PDF"""
         mock_kb_find.return_value = _mock_kb_doc()
-        from main import get_current_user
+        from app.core.dependencies import get_current_user
         app.dependency_overrides[get_current_user] = lambda: {"user_id": TEST_USER_ID, "email": "user@test.com"}
 
-        # Create a file just over 25MB but mock the read
-        # Wait, if we send real 25MB it's slow. We can patch MAX_PDF_SIZE_BYTES
-        import main
-        orig_max = main.MAX_PDF_SIZE_BYTES
-        main.MAX_PDF_SIZE_BYTES = 100 # 100 bytes limit
-
-        with temporary_cookies(client, {'csrf_token': _csrf_for()}):
-            response = client.post('/upload', files={'file': ('test.pdf', b'A'*150, 'application/pdf')}, headers={'X-CSRF-Token': client.cookies.get('csrf_token', ''), 'Origin': 'http://localhost:5173'})
-
-        main.MAX_PDF_SIZE_BYTES = orig_max
+        # A 1 MiB limit keeps the oversized upload fixture small.
+        payload = b"A" * (1024 * 1024 + 1)
+        with patch.object(runtime.settings, "max_pdf_size_mb", 1), temporary_cookies(client, {"csrf_token": _csrf_for()}):
+            response = client.post(
+                "/upload",
+                files={"file": ("test.pdf", payload, "application/pdf")},
+                headers={"X-CSRF-Token": client.cookies["csrf_token"], "Origin": "http://localhost:5173"},
+            )
         app.dependency_overrides = {}
 
         self.assertEqual(response.status_code, 413)
         self.assertIn("too large", response.json()["detail"])
         mock_process.assert_not_called()
 
-    @patch('main.knowledge_bases_collection.find_one', new_callable=AsyncMock)
+    @patch.object(runtime.mongo.knowledge_bases_collection, "find_one", new_callable=AsyncMock)
     def test_17_upload_fake_pdf(self, mock_kb_find):
         """Fake .pdf file extension check"""
         mock_kb_find.return_value = _mock_kb_doc()
-        from main import get_current_user
+        from app.core.dependencies import get_current_user
         app.dependency_overrides[get_current_user] = lambda: {"user_id": TEST_USER_ID, "email": "user@test.com"}
 
         with temporary_cookies(client, {'csrf_token': _csrf_for()}):
@@ -551,12 +556,12 @@ print("SET_COOKIE:", set_cookie)
         self.assertEqual(response.status_code, 400)
         self.assertIn("Only PDF files", response.json()["detail"])
 
-    @patch('main.knowledge_bases_collection.find_one', new_callable=AsyncMock)
-    @patch('services.PdfReader')
+    @patch.object(runtime.mongo.knowledge_bases_collection, "find_one", new_callable=AsyncMock)
+    @patch('app.domains.ingestion.PdfReader')
     def test_18_upload_corrupted_pdf(self, mock_pdfreader, mock_kb_find):
         """Corrupted PDF"""
         mock_kb_find.return_value = _mock_kb_doc()
-        from main import get_current_user
+        from app.core.dependencies import get_current_user
         app.dependency_overrides[get_current_user] = lambda: {"user_id": TEST_USER_ID, "email": "user@test.com"}
         mock_pdfreader.side_effect = Exception("corrupt")
 
@@ -567,12 +572,12 @@ print("SET_COOKIE:", set_cookie)
         self.assertEqual(response.status_code, 400)
         self.assertIn("Invalid or corrupted", response.json()["detail"])
 
-    @patch('main.knowledge_bases_collection.find_one', new_callable=AsyncMock)
-    @patch('services.PdfReader')
+    @patch.object(runtime.mongo.knowledge_bases_collection, "find_one", new_callable=AsyncMock)
+    @patch('app.domains.ingestion.PdfReader')
     def test_19_upload_too_many_pages(self, mock_pdfreader, mock_kb_find):
         """PDF exceeding page limit"""
         mock_kb_find.return_value = _mock_kb_doc()
-        from main import get_current_user
+        from app.core.dependencies import get_current_user
         app.dependency_overrides[get_current_user] = lambda: {"user_id": TEST_USER_ID, "email": "user@test.com"}
 
         mock_reader_instance = MagicMock()
@@ -586,12 +591,12 @@ print("SET_COOKIE:", set_cookie)
         self.assertEqual(response.status_code, 413)
         self.assertIn("too many pages", response.json()["detail"])
 
-    @patch('main.knowledge_bases_collection.find_one', new_callable=AsyncMock)
-    @patch('services.PdfReader')
+    @patch.object(runtime.mongo.knowledge_bases_collection, "find_one", new_callable=AsyncMock)
+    @patch('app.domains.ingestion.PdfReader')
     def test_20_upload_empty_pdf(self, mock_pdfreader, mock_kb_find):
         """Empty PDF / No extractable text"""
         mock_kb_find.return_value = _mock_kb_doc()
-        from main import get_current_user
+        from app.core.dependencies import get_current_user
         app.dependency_overrides[get_current_user] = lambda: {"user_id": TEST_USER_ID, "email": "user@test.com"}
 
         mock_reader_instance = MagicMock()
@@ -607,12 +612,12 @@ print("SET_COOKIE:", set_cookie)
         self.assertEqual(response.status_code, 400)
         self.assertIn("no extractable text", response.json()["detail"])
 
-    @patch('main.knowledge_bases_collection.find_one', new_callable=AsyncMock)
-    @patch('services.PdfReader')
+    @patch.object(runtime.mongo.knowledge_bases_collection, "find_one", new_callable=AsyncMock)
+    @patch('app.domains.ingestion.PdfReader')
     def test_21_upload_chunk_explosion(self, mock_pdfreader, mock_kb_find):
         """Document exceeding chunk limit"""
         mock_kb_find.return_value = _mock_kb_doc()
-        from main import get_current_user
+        from app.core.dependencies import get_current_user
         app.dependency_overrides[get_current_user] = lambda: {"user_id": TEST_USER_ID, "email": "user@test.com"}
 
         mock_reader_instance = MagicMock()
@@ -629,13 +634,13 @@ print("SET_COOKIE:", set_cookie)
         self.assertEqual(response.status_code, 413)
         self.assertIn("too many text chunks", response.json()["detail"])
 
-    @patch('main.knowledge_bases_collection.find_one', new_callable=AsyncMock)
-    @patch('services.PdfReader')
+    @patch.object(runtime.mongo.knowledge_bases_collection, "find_one", new_callable=AsyncMock)
+    @patch('app.domains.ingestion.PdfReader')
     @patch('embeddings.JinaEmbeddingProvider.embed_documents', new_callable=AsyncMock)
     def test_22_upload_embedding_failure(self, mock_embed, mock_pdfreader, mock_kb_find):
         """Embedding failure"""
         mock_kb_find.return_value = _mock_kb_doc()
-        from main import get_current_user
+        from app.core.dependencies import get_current_user
         app.dependency_overrides[get_current_user] = lambda: {"user_id": TEST_USER_ID, "email": "user@test.com"}
 
         mock_reader_instance = MagicMock()
@@ -654,14 +659,14 @@ print("SET_COOKIE:", set_cookie)
         self.assertIn("Failed to generate embeddings", response.json()["detail"])
         self.assertNotIn("Timeout", response.json()["detail"])
 
-    @patch('main.knowledge_bases_collection.find_one', new_callable=AsyncMock)
-    @patch('services.PdfReader')
+    @patch.object(runtime.mongo.knowledge_bases_collection, "find_one", new_callable=AsyncMock)
+    @patch('app.domains.ingestion.PdfReader')
     @patch('embeddings.JinaEmbeddingProvider.embed_documents', new_callable=AsyncMock)
-    @patch('services.collection.insert_many', new_callable=AsyncMock)
+    @patch.object(runtime.mongo.collection, "insert_many", new_callable=AsyncMock)
     def test_23_upload_mongodb_failure(self, mock_insert, mock_embed, mock_pdfreader, mock_kb_find):
         """MongoDB insertion failure"""
         mock_kb_find.return_value = _mock_kb_doc()
-        from main import get_current_user
+        from app.core.dependencies import get_current_user
         app.dependency_overrides[get_current_user] = lambda: {"user_id": TEST_USER_ID, "email": "user@test.com"}
 
         mock_reader_instance = MagicMock()
@@ -686,10 +691,9 @@ print("SET_COOKIE:", set_cookie)
     def test_24_rate_limit_login(self):
         """Login requests over limit return 429"""
         from unittest.mock import AsyncMock
-        with patch('main.users_collection.find_one', new_callable=AsyncMock) as mock_find:
+        with patch.object(runtime.mongo.users_collection, "find_one", new_callable=AsyncMock) as mock_find:
             mock_find.return_value = None  # user not found, will return 401
-            import main
-            main.limiter._storage.reset()
+            app.state.limiter._storage.reset()
             _rl_csrf = _csrf_for()
             cookies = {'csrf_token': _rl_csrf}
             headers = {'X-CSRF-Token': _rl_csrf, 'Origin': 'http://localhost:5173', 'X-Forwarded-For': '192.168.1.1'}
@@ -708,25 +712,24 @@ print("SET_COOKIE:", set_cookie)
             self.assertTrue(res.headers["retry-after"].isdigit())
             self.assertGreaterEqual(int(res.headers["retry-after"]), 1)
 
-    @patch('main.knowledge_bases_collection.find_one', new_callable=AsyncMock)
-    @patch('main.generate_chat_response')
-    @patch('main.chats_collection.find_one', new_callable=AsyncMock)
-    @patch('main.chats_collection.update_one', new_callable=AsyncMock)
+    @patch.object(runtime.mongo.knowledge_bases_collection, "find_one", new_callable=AsyncMock)
+    @patch.object(runtime.retrieval, "generate_chat_response")
+    @patch.object(runtime.mongo.chats_collection, "find_one", new_callable=AsyncMock)
+    @patch.object(runtime.mongo.chats_collection, "update_one", new_callable=AsyncMock)
     def test_25_rate_limit_chat_user_isolated(self, mock_update, mock_find, mock_gen, mock_kb_find):
         """User A exhausting quota does not affect User B and bypasses expensive work"""
         mock_gen.return_value = "mocked_response"
         mock_find.return_value = {"title": "Test"}
         mock_kb_find.side_effect = lambda q: _mock_kb_doc(user_id=q["user_id"], kb_id=f"kb-{q['user_id']}")
-        import main
-        main.limiter._storage.reset()
-        from main import get_current_user
+        app.state.limiter._storage.reset()
+        from app.core.dependencies import get_current_user
 
         # User A hits 20 chats
         _csrf_a = _csrf_for(subject="uid-userA", session_id="sid-a")
         cookies_a = {'csrf_token': _csrf_a, 'access_token': 'mock_token'}
         headers_a = {'X-CSRF-Token': _csrf_a, 'Origin': 'http://localhost:5173'}
         app.dependency_overrides[get_current_user] = lambda: {"user_id": "uid-userA", "email": "userA@test.com"}
-        with patch('main.decode_access_token', return_value={"sub": "uid-userA", "sid": "sid-a"}):
+        with patch.object(runtime.security, "decode_access_token", return_value={"sub": "uid-userA", "sid": "sid-a"}):
             with temporary_cookies(client, cookies_a):
                 for _ in range(20):
                     res = client.post('/chat', json={"message": "hi", "chat_id": "1"}, headers=headers_a)
@@ -747,28 +750,27 @@ print("SET_COOKIE:", set_cookie)
         cookies_b = {'csrf_token': _csrf_b, 'access_token': 'mock_token'}
         headers_b = {'X-CSRF-Token': _csrf_b, 'Origin': 'http://localhost:5173'}
         app.dependency_overrides[get_current_user] = lambda: {"user_id": "uid-userB", "email": "userB@test.com"}
-        with patch('main.decode_access_token', return_value={"sub": "uid-userB", "sid": "sid-b"}):
+        with patch.object(runtime.security, "decode_access_token", return_value={"sub": "uid-userB", "sid": "sid-b"}):
             with temporary_cookies(client, cookies_b):
                 res = client.post('/chat', json={"message": "hi", "chat_id": "1"}, headers=headers_b)
                 self.assertEqual(res.status_code, 200)
 
         app.dependency_overrides = {}
 
-    @patch('main.knowledge_bases_collection.find_one', new_callable=AsyncMock)
-    @patch('main.process_and_store_document', new_callable=AsyncMock, return_value="doc-rate-limit")
+    @patch.object(runtime.mongo.knowledge_bases_collection, "find_one", new_callable=AsyncMock)
+    @patch.object(runtime.ingestion, "process_and_store_document", new_callable=AsyncMock, return_value="doc-rate-limit")
     def test_26_rate_limit_upload(self, mock_process, mock_kb_find):
         """Upload requests over limit return 429 and bypass processing"""
         mock_kb_find.return_value = _mock_kb_doc(user_id="uid-upload", kb_id="kb-upload")
-        import main
-        main.limiter._storage.reset()
+        app.state.limiter._storage.reset()
         _csrf_u = _csrf_for(subject="uid-upload", session_id="sid-u")
         cookies = {'csrf_token': _csrf_u, 'access_token': 'mock_token'}
         headers = {'X-CSRF-Token': _csrf_u, 'Origin': 'http://localhost:5173'}
 
-        from main import get_current_user
+        from app.core.dependencies import get_current_user
         app.dependency_overrides[get_current_user] = lambda: {"user_id": "uid-upload", "email": "upload@test.com"}
 
-        with patch('main.decode_access_token', return_value={"sub": "uid-upload", "sid": "sid-u"}):
+        with patch.object(runtime.security, "decode_access_token", return_value={"sub": "uid-upload", "sid": "sid-u"}):
             with temporary_cookies(client, cookies):
                 for _ in range(10):
                     res = client.post('/upload', files={'file': ('test.pdf', b'fake', 'application/pdf')}, headers=headers)
@@ -785,11 +787,11 @@ print("SET_COOKIE:", set_cookie)
 
         app.dependency_overrides = {}
 
-    @patch('main.knowledge_bases_collection.find_one', new_callable=AsyncMock)
-    @patch('main.decode_access_token')
-    @patch('main.sessions_collection.find_one', new_callable=AsyncMock)
-    @patch('main.users_collection.find_one', new_callable=AsyncMock)
-    @patch('main.chats_collection.find_one', new_callable=AsyncMock)
+    @patch.object(runtime.mongo.knowledge_bases_collection, "find_one", new_callable=AsyncMock)
+    @patch.object(runtime.security, "decode_access_token")
+    @patch.object(runtime.mongo.sessions_collection, "find_one", new_callable=AsyncMock)
+    @patch.object(runtime.mongo.users_collection, "find_one", new_callable=AsyncMock)
+    @patch.object(runtime.mongo.chats_collection, "find_one", new_callable=AsyncMock)
     def test_27_chat_not_found_returns_404(self, mock_chats_find, mock_users_find, mock_session_find, mock_decode, mock_kb_find):
         from datetime import datetime, timedelta, timezone
         mock_decode.return_value = {"sub": TEST_USER_ID, "sid": "sid-27"}
@@ -804,18 +806,18 @@ print("SET_COOKIE:", set_cookie)
         headers = {"x-csrf-token": _csrf, "Origin": "http://localhost:5173"}
         cookies = {"access_token": "dummy_jwt", "csrf_token": _csrf}
 
-        with patch('main.decode_access_token', return_value={"sub": TEST_USER_ID, "sid": "sid-27"}):
+        with patch.object(runtime.security, "decode_access_token", return_value={"sub": TEST_USER_ID, "sid": "sid-27"}):
             with temporary_cookies(client, cookies):
                 response = client.post("/chat", json={"message": "hello", "chat_id": "nonexistent_chat"}, headers=headers)
 
         self.assertEqual(response.status_code, 404)
         self.assertIn("Chat not found", response.json()["detail"])
 
-    @patch('main.knowledge_bases_collection.find_one', new_callable=AsyncMock)
-    @patch('main.decode_access_token')
-    @patch('main.sessions_collection.find_one', new_callable=AsyncMock)
-    @patch('main.users_collection.find_one', new_callable=AsyncMock)
-    @patch('main.chats_collection.find_one', new_callable=AsyncMock)
+    @patch.object(runtime.mongo.knowledge_bases_collection, "find_one", new_callable=AsyncMock)
+    @patch.object(runtime.security, "decode_access_token")
+    @patch.object(runtime.mongo.sessions_collection, "find_one", new_callable=AsyncMock)
+    @patch.object(runtime.mongo.users_collection, "find_one", new_callable=AsyncMock)
+    @patch.object(runtime.mongo.chats_collection, "find_one", new_callable=AsyncMock)
     def test_28_chat_unexpected_exception_returns_500(self, mock_chats_find, mock_users_find, mock_session_find, mock_decode, mock_kb_find):
         from datetime import datetime, timedelta, timezone
         mock_decode.return_value = {"sub": TEST_USER_ID, "sid": "sid-28"}
@@ -830,7 +832,7 @@ print("SET_COOKIE:", set_cookie)
         headers = {"x-csrf-token": _csrf, "Origin": "http://localhost:5173"}
         cookies = {"access_token": "dummy_jwt", "csrf_token": _csrf}
 
-        with patch('main.decode_access_token', return_value={"sub": TEST_USER_ID, "sid": "sid-28"}):
+        with patch.object(runtime.security, "decode_access_token", return_value={"sub": TEST_USER_ID, "sid": "sid-28"}):
             with temporary_cookies(client, cookies):
                 response = client.post("/chat", json={"message": "hello", "chat_id": "existing_chat"}, headers=headers)
 
@@ -850,20 +852,19 @@ print("SET_COOKIE:", set_cookie)
         response = client.options('/api/login', headers=headers)
         self.assertNotEqual(response.headers.get('Access-Control-Allow-Origin'), 'http://localhost:5173')
 
-    @patch('main.knowledge_bases_collection.insert_one', new_callable=unittest.mock.AsyncMock)
-    @patch('main.knowledge_bases_collection.find_one', new_callable=unittest.mock.AsyncMock)
-    @patch('main.oauth_exchanges_collection.insert_one', new_callable=unittest.mock.AsyncMock)
-    @patch('main.sessions_collection.insert_one', new_callable=unittest.mock.AsyncMock)
-    @patch('main.users_collection.find_one', new_callable=unittest.mock.AsyncMock)
-    @patch('main.users_collection.insert_one', new_callable=unittest.mock.AsyncMock)
+    @patch.object(runtime.mongo.knowledge_bases_collection, "insert_one", new_callable=unittest.mock.AsyncMock)
+    @patch.object(runtime.mongo.knowledge_bases_collection, "find_one", new_callable=unittest.mock.AsyncMock)
+    @patch.object(runtime.mongo.oauth_exchanges_collection, "insert_one", new_callable=unittest.mock.AsyncMock)
+    @patch.object(runtime.mongo.sessions_collection, "insert_one", new_callable=unittest.mock.AsyncMock)
+    @patch.object(runtime.mongo.users_collection, "find_one", new_callable=unittest.mock.AsyncMock)
+    @patch.object(runtime.mongo.users_collection, "insert_one", new_callable=unittest.mock.AsyncMock)
     def test_30_actual_auth_cookie_creation(self, mock_insert, mock_find, mock_session_insert, mock_exchange_insert, mock_kb_find, mock_kb_insert):
         # 2. TEST ACTUAL AUTH COOKIE CREATION
         mock_find.return_value = None
         mock_kb_find.return_value = None
-        import main
 
-        main.IS_PRODUCTION = False
-        main.COOKIE_SAMESITE = 'lax'
+        runtime.settings.is_production = False
+        runtime.settings.cookie_samesite = 'lax'
 
         client.cookies.clear()
         res_csrf = client.get('/api/csrf', headers={'Origin': 'http://localhost:5173'})
@@ -880,9 +881,9 @@ print("SET_COOKIE:", set_cookie)
         self.assertIn('samesite=lax', access_cookie.lower())
         self.assertNotIn('Secure', access_cookie)
 
-        main.IS_PRODUCTION = True
-        main.COOKIE_SAMESITE = 'none'
-        main.limiter._storage.reset()
+        runtime.settings.is_production = True
+        runtime.settings.cookie_samesite = 'none'
+        app.state.limiter._storage.reset()
         mock_find.return_value = None
 
         client.cookies.clear()
@@ -896,14 +897,13 @@ print("SET_COOKIE:", set_cookie)
         self.assertIn('samesite=none', access_cookie.lower())
         self.assertIn('Secure', access_cookie)
 
-        main.IS_PRODUCTION = False
-        main.COOKIE_SAMESITE = 'lax'
+        runtime.settings.is_production = False
+        runtime.settings.cookie_samesite = 'lax'
 
     def test_31_csrf_cookie_creation(self):
         # 3. TEST CSRF COOKIE CREATION
-        import main
-        main.IS_PRODUCTION = False
-        main.COOKIE_SAMESITE = 'lax'
+        runtime.settings.is_production = False
+        runtime.settings.cookie_samesite = 'lax'
 
         client.cookies.clear()
         response = client.get('/api/csrf')
@@ -924,8 +924,8 @@ print("SET_COOKIE:", set_cookie)
         self.assertNotIn('Secure', csrf_cookie_str)
         self.assertIn('samesite=lax', csrf_cookie_str.lower())
 
-        main.IS_PRODUCTION = True
-        main.COOKIE_SAMESITE = 'none'
+        runtime.settings.is_production = True
+        runtime.settings.cookie_samesite = 'none'
 
         client.cookies.clear()
         response = client.get('/api/csrf')
@@ -934,8 +934,8 @@ print("SET_COOKIE:", set_cookie)
         self.assertIn('Secure', csrf_cookie_str)
         self.assertIn('samesite=none', csrf_cookie_str.lower())
 
-        main.IS_PRODUCTION = False
-        main.COOKIE_SAMESITE = 'lax'
+        runtime.settings.is_production = False
+        runtime.settings.cookie_samesite = 'lax'
 
     def test_32_invalid_cookie_samesite(self):
         # 4. INVALID COOKIE_SAMESITE TEST
@@ -948,7 +948,8 @@ print("SET_COOKIE:", set_cookie)
         script = """
 import os
 os.environ['COOKIE_SAMESITE'] = 'banana'
-import main
+from config import Settings
+Settings.from_env()
 """
         result = subprocess.run([sys.executable, '-c', script], capture_output=True, text=True, cwd=backend_dir)
         self.assertNotEqual(result.returncode, 0)
@@ -958,8 +959,8 @@ import main
 import os
 os.environ['COOKIE_SAMESITE'] = 'none'
 os.environ['ENVIRONMENT'] = 'development'
-import main
-print(main.COOKIE_SAMESITE)
+from config import Settings
+print(Settings.from_env().cookie_samesite)
 """
         result2 = subprocess.run([sys.executable, '-c', script2], capture_output=True, text=True, cwd=backend_dir)
         self.assertEqual(result2.returncode, 0)
@@ -971,9 +972,10 @@ if 'COOKIE_SAMESITE' in os.environ: del os.environ['COOKIE_SAMESITE']
 os.environ['ENVIRONMENT'] = 'production'
 os.environ['FRONTEND_URL'] = 'https://example.com'
 os.environ['JWT_SECRET_KEY'] = 'A'*32
-import main
-print(main.COOKIE_SAMESITE)
-print(main.IS_PRODUCTION)
+from config import Settings
+settings = Settings.from_env()
+print(settings.cookie_samesite)
+print(settings.is_production)
 """
         # Ensure we don't pass the parent's COOKIE_SAMESITE explicitly
         env = os.environ.copy()
@@ -1000,15 +1002,14 @@ print(main.IS_PRODUCTION)
 
     def test_34_security_headers(self):
         # 6. SECURITY HEADERS
-        import main
-        main.IS_PRODUCTION = False
+        runtime.settings.is_production = False
         response = client.get('/api/csrf')
         self.assertEqual(response.headers.get('X-Content-Type-Options'), 'nosniff')
         self.assertEqual(response.headers.get('X-Frame-Options'), 'DENY')
         self.assertEqual(response.headers.get('Referrer-Policy'), 'strict-origin-when-cross-origin')
         self.assertNotIn('Strict-Transport-Security', response.headers)
 
-        main.IS_PRODUCTION = True
+        runtime.settings.is_production = True
         response = client.get('/api/csrf')
         self.assertEqual(response.headers.get('X-Content-Type-Options'), 'nosniff')
         self.assertEqual(response.headers.get('X-Frame-Options'), 'DENY')
@@ -1016,7 +1017,7 @@ print(main.IS_PRODUCTION)
         self.assertIn('Strict-Transport-Security', response.headers)
         self.assertEqual(response.headers.get('Strict-Transport-Security'), 'max-age=31536000; includeSubDomains')
 
-        main.IS_PRODUCTION = False
+        runtime.settings.is_production = False
 
     def test_35_csrf_flow(self):
         # 7. CSRF FLOW
@@ -1034,14 +1035,14 @@ print(main.IS_PRODUCTION)
             response2 = client.post('/api/logout', headers={'X-CSRF-Token': cookie_token, 'Origin': 'http://localhost:5173'})
         self.assertEqual(response2.status_code, 200)
 
-    @patch('main.GOOGLE_CLIENT_SECRET', 'mock_google_client_secret')
-    @patch('main.knowledge_bases_collection.insert_one', new_callable=AsyncMock)
-    @patch('main.knowledge_bases_collection.find_one', new_callable=AsyncMock)
-    @patch('main.oauth_exchanges_collection.insert_one', new_callable=AsyncMock)
+    @patch.object(runtime.settings, "google_client_secret", 'mock_google_client_secret')
+    @patch.object(runtime.mongo.knowledge_bases_collection, "insert_one", new_callable=AsyncMock)
+    @patch.object(runtime.mongo.knowledge_bases_collection, "find_one", new_callable=AsyncMock)
+    @patch.object(runtime.mongo.oauth_exchanges_collection, "insert_one", new_callable=AsyncMock)
     @patch('httpx.AsyncClient.post')
-    @patch('main.id_token.verify_oauth2_token')
-    @patch('main.users_collection.find_one')
-    @patch('main.users_collection.insert_one')
+    @patch.object(authentication.id_token, "verify_oauth2_token")
+    @patch.object(runtime.mongo.users_collection, "find_one")
+    @patch.object(runtime.mongo.users_collection, "insert_one")
     def test_36_google_auth_email_verified(self, mock_insert, mock_find, mock_verify, mock_post, mock_exchange_insert, mock_kb_find, mock_kb_insert):
         async def mock_none(*args, **kwargs): return None
         mock_find.side_effect = mock_none
@@ -1054,11 +1055,10 @@ print(main.IS_PRODUCTION)
 
         mock_post.return_value = MockResponse()
 
-        import main
         _cb_uri = "http://localhost:8000/api/auth/google/callback"
         # Unverified email
         mock_verify.return_value = {"sub": "g-sub-1", "email": "test@example.com", "name": "Test", "email_verified": False}
-        s1, tx1 = main.create_oauth_state("google", return_origin="http://localhost:5173", redirect_uri=_cb_uri)
+        s1, tx1 = runtime.identity.create_oauth_state("google", return_origin="http://localhost:5173", redirect_uri=_cb_uri)
         with temporary_cookies(client, {'google_oauth_state': s1, 'google_oauth_tx': tx1, 'google_oauth_redirect_uri': _cb_uri}):
             response = client.get(f'/api/auth/google/callback?code=mock_code&state={s1}', headers={'Origin': 'http://localhost:5173'}, follow_redirects=False)
         self.assertEqual(response.status_code, 307)
@@ -1066,7 +1066,7 @@ print(main.IS_PRODUCTION)
 
         # Missing email_verified
         mock_verify.return_value = {"sub": "g-sub-1", "email": "test@example.com", "name": "Test"}
-        s2, tx2 = main.create_oauth_state("google", return_origin="http://localhost:5173", redirect_uri=_cb_uri)
+        s2, tx2 = runtime.identity.create_oauth_state("google", return_origin="http://localhost:5173", redirect_uri=_cb_uri)
         with temporary_cookies(client, {'google_oauth_state': s2, 'google_oauth_tx': tx2, 'google_oauth_redirect_uri': _cb_uri}):
             response2 = client.get(f'/api/auth/google/callback?code=mock_code&state={s2}', headers={'Origin': 'http://localhost:5173'}, follow_redirects=False)
         self.assertEqual(response2.status_code, 307)
@@ -1074,14 +1074,14 @@ print(main.IS_PRODUCTION)
 
         # Verified email
         mock_verify.return_value = {"sub": "g-sub-1", "email": "test@example.com", "name": "Test", "email_verified": True}
-        s3, tx3 = main.create_oauth_state("google", return_origin="http://localhost:5173", redirect_uri=_cb_uri)
+        s3, tx3 = runtime.identity.create_oauth_state("google", return_origin="http://localhost:5173", redirect_uri=_cb_uri)
         with temporary_cookies(client, {'google_oauth_state': s3, 'google_oauth_tx': tx3, 'google_oauth_redirect_uri': _cb_uri}):
             response3 = client.get(f'/api/auth/google/callback?code=mock_code&state={s3}', headers={'Origin': 'http://localhost:5173'}, follow_redirects=False)
         self.assertEqual(response3.status_code, 307)
         self.assertIn("oauth_code=", response3.headers["Location"])
 
-    @patch('main.verify_password')
-    @patch('main.users_collection.find_one')
+    @patch.object(authentication, "verify_password")
+    @patch.object(runtime.mongo.users_collection, "find_one")
     def test_37_login_timing_enumeration(self, mock_find, mock_verify):
         async def mock_none(*args, **kwargs):
             return None
@@ -1102,7 +1102,6 @@ print(main.IS_PRODUCTION)
 import os
 os.environ['COOKIE_SAMESITE'] = 'lax'
 from auth import ACCESS_TOKEN_EXPIRE_MINUTES
-import main
 print(ACCESS_TOKEN_EXPIRE_MINUTES * 60)
 """
         import subprocess
@@ -1128,21 +1127,21 @@ print(ACCESS_TOKEN_EXPIRE_MINUTES * 60)
             self.assertNotIn('forwarded_allow_ips="*"', main_content)
 
         # Check dynamic_key_func fallback
-        import main
         from fastapi import Request
         from unittest.mock import MagicMock
         req = MagicMock(spec=Request)
+        req.app = app
         req.cookies.get.return_value = None
         req.client.host = "9.9.9.9"
-        key = main.dynamic_key_func(req)
+        key = dynamic_key_func(req)
         self.assertEqual(key, "ip:9.9.9.9")
 
         req.cookies.get.return_value = "invalid_jwt"
-        key_invalid = main.dynamic_key_func(req)
+        key_invalid = dynamic_key_func(req)
         self.assertEqual(key_invalid, "ip:9.9.9.9")
 
     @patch("embeddings.JinaEmbeddingProvider.embed_query", new_callable=AsyncMock)
-    @patch("services.get_provider_client")
+    @patch("llm_providers.ProviderClients.get_provider_client")
     async def test_40_patch_7b_async_embedding_used(self, mock_provider, mock_embed):
         """PATCH 7B: Verify async embedding and chat completion APIs are used"""
         from services import generate_chat_response, generate_auto_title
@@ -1154,8 +1153,8 @@ print(ACCESS_TOKEN_EXPIRE_MINUTES * 60)
         mock_client.chat.completions.create = AsyncMock(return_value=mock_provider_response)
 
         mock_provider.return_value = (mock_client, 'gemini', 'gemini-2.5-flash')
-        with patch("services.collection.distinct", new_callable=AsyncMock, return_value=["test.pdf"]), \
-             patch("services.collection.aggregate") as mock_aggregate:
+        with patch.object(database.standalone_store().collection, "distinct", new_callable=AsyncMock, return_value=["test.pdf"]), \
+             patch.object(database.standalone_store().collection, "aggregate") as mock_aggregate:
             mock_cursor = AsyncMock()
             mock_cursor.to_list = AsyncMock(return_value=[{"filename": "test.pdf", "page": 1, "text": "async data"}])
             mock_aggregate.return_value = mock_cursor
@@ -1166,7 +1165,7 @@ print(ACCESS_TOKEN_EXPIRE_MINUTES * 60)
             self.assertIn("Async response", result)
 
     @patch("embeddings.JinaEmbeddingProvider.embed_documents", new_callable=AsyncMock)
-    @patch("services.collection.insert_many", new_callable=AsyncMock)
+    @patch.object(database.standalone_store().collection, "insert_many", new_callable=AsyncMock)
     async def test_41_patch_7c_batch_embedding(self, mock_insert, mock_embed):
         """PATCH 7C: Verify batching, mismatch handling, error abort, metadata, and async validity"""
         from services import process_and_store_document
@@ -1183,7 +1182,7 @@ print(ACCESS_TOKEN_EXPIRE_MINUTES * 60)
         writer.write(pdf_bytes)
 
         # Mock extract_text_from_pdf to return many chunks to trigger batching
-        with patch("services.extract_text_from_pdf") as mock_extract:
+        with patch("app.domains.ingestion.extract_text_from_pdf") as mock_extract:
             # We return 3 pages, each will be 1 chunk if we just provide small text
             mock_extract.return_value = [
                 {"page": 1, "text": "Chunk 1 text"},
@@ -1192,8 +1191,9 @@ print(ACCESS_TOKEN_EXPIRE_MINUTES * 60)
             ]
 
             # Temporary override EMBEDDING_BATCH_SIZE to 2 to test batching across 3 chunks
-            original_batch_size = services.EMBEDDING_BATCH_SIZE
-            services.EMBEDDING_BATCH_SIZE = 2
+            clients = embeddings.standalone_clients()
+            original_settings = clients.settings
+            clients.settings = replace(original_settings, batch_size=2)
 
             try:
                 # TEST A, B, C: Batching, Metadata, Order
@@ -1244,7 +1244,7 @@ print(ACCESS_TOKEN_EXPIRE_MINUTES * 60)
                 mock_insert.assert_not_called()
 
             finally:
-                services.EMBEDDING_BATCH_SIZE = original_batch_size
+                clients.settings = original_settings
 
 
 class EmojiTestResult(unittest.TextTestResult):
@@ -1275,18 +1275,18 @@ class TestCYPHRPatch8A(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         import embeddings
         await embeddings.close_embedding_provider()
-        self.original_provider = embeddings.EMBEDDING_PROVIDER
-        embeddings.EMBEDDING_PROVIDER = "jina"
+        self.original_provider = embeddings.standalone_clients().settings.provider
+        _set_embedding_provider("jina")
 
     async def asyncTearDown(self):
         import embeddings
         await embeddings.close_embedding_provider()
-        embeddings.EMBEDDING_PROVIDER = self.original_provider
+        _set_embedding_provider(self.original_provider)
     async def test_patch_8a_test_a_default_provider(self):
         """TEST A: Default configuration resolves to Jina provider."""
-        from embeddings import get_embedding_provider, JinaEmbeddingProvider, EMBEDDING_PROVIDER
+        from embeddings import get_embedding_provider, JinaEmbeddingProvider
         import embeddings
-        self.assertEqual(embeddings.EMBEDDING_PROVIDER, "jina")
+        self.assertEqual(embeddings.standalone_clients().settings.provider, "jina")
         provider = get_embedding_provider()
         self.assertIsInstance(provider, JinaEmbeddingProvider)
 
@@ -1294,16 +1294,16 @@ class TestCYPHRPatch8A(unittest.IsolatedAsyncioTestCase):
         """TEST H: Unknown EMBEDDING_PROVIDER raises EmbeddingConfigurationError."""
         import embeddings
         from embeddings import get_embedding_provider, EmbeddingConfigurationError
-        old_provider = embeddings.EMBEDDING_PROVIDER
-        embeddings.EMBEDDING_PROVIDER = "unknown_provider"
-        old_instance = embeddings._provider_instance
-        embeddings._provider_instance = None
+        old_provider = embeddings.standalone_clients().settings.provider
+        _set_embedding_provider("unknown_provider")
+        old_instance = embeddings.standalone_clients().provider
+        embeddings.standalone_clients().provider = None
         try:
             with self.assertRaises(EmbeddingConfigurationError):
                 get_embedding_provider()
         finally:
-            embeddings.EMBEDDING_PROVIDER = old_provider
-            embeddings._provider_instance = old_instance
+            _set_embedding_provider(old_provider)
+            embeddings.standalone_clients().provider = old_instance
 
     async def test_patch_8a_test_i_factory_caching(self):
         """TEST I: Provider factory does not unnecessarily recreate provider/client instances."""
@@ -1315,8 +1315,8 @@ class TestCYPHRPatch8A(unittest.IsolatedAsyncioTestCase):
     async def test_patch_8a_test_j_legacy_google_provider_rejected(self):
         """Legacy Google embedding configuration is explicitly rejected after Jina cutover."""
         import embeddings
-        embeddings.EMBEDDING_PROVIDER = "google"
-        embeddings._provider_instance = None
+        _set_embedding_provider("google")
+        embeddings.standalone_clients().provider = None
         with self.assertRaises(embeddings.EmbeddingConfigurationError):
             embeddings.get_embedding_provider()
     async def test_patch_8a_test_k_l_m_integration(self):
@@ -1330,13 +1330,13 @@ class TestCYPHRPatch8A(unittest.IsolatedAsyncioTestCase):
         pdf_bytes = io.BytesIO()
         writer.write(pdf_bytes)
 
-        with patch("services.extract_text_from_pdf") as mock_extract, \
+        with patch("app.domains.ingestion.extract_text_from_pdf") as mock_extract, \
              patch("embeddings.JinaEmbeddingProvider.embed_documents", new_callable=AsyncMock) as mock_embed_docs, \
              patch("embeddings.JinaEmbeddingProvider.embed_query", new_callable=AsyncMock) as mock_embed_query, \
-             patch("services.collection.insert_many", new_callable=AsyncMock) as mock_insert, \
-             patch("services.collection.distinct", new_callable=AsyncMock, return_value=["test.pdf"]), \
-             patch("services.collection.aggregate") as mock_aggregate, \
-             patch("services.get_provider_client") as mock_provider:
+             patch.object(database.standalone_store().collection, "insert_many", new_callable=AsyncMock) as mock_insert, \
+             patch.object(database.standalone_store().collection, "distinct", new_callable=AsyncMock, return_value=["test.pdf"]), \
+             patch.object(database.standalone_store().collection, "aggregate") as mock_aggregate, \
+             patch("llm_providers.ProviderClients.get_provider_client") as mock_provider:
 
             # K & M
             mock_extract.return_value = [{"page": 1, "text": "Doc content"}]
@@ -1378,17 +1378,17 @@ class TestCYPHRPatch8B2(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         import embeddings
         await embeddings.close_embedding_provider()
-        self.original_provider = embeddings.EMBEDDING_PROVIDER
+        self.original_provider = embeddings.standalone_clients().settings.provider
         self.original_key = os.environ.get("JINA_API_KEY")
 
         # Default to safe isolated state for these tests
-        embeddings.EMBEDDING_PROVIDER = "jina"
+        _set_embedding_provider("jina")
         os.environ["JINA_API_KEY"] = "dummy_jina_key"
 
     async def asyncTearDown(self):
         import embeddings
         await embeddings.close_embedding_provider()
-        embeddings.EMBEDDING_PROVIDER = self.original_provider
+        _set_embedding_provider(self.original_provider)
         if self.original_key is None:
             os.environ.pop("JINA_API_KEY", None)
         else:
@@ -1398,7 +1398,7 @@ class TestCYPHRPatch8B2(unittest.IsolatedAsyncioTestCase):
         """TEST A: Default provider remains Jina."""
         import embeddings
         await embeddings.close_embedding_provider()
-        embeddings.EMBEDDING_PROVIDER = "jina"
+        _set_embedding_provider("jina")
         provider = embeddings.get_embedding_provider()
         self.assertIsInstance(provider, embeddings.JinaEmbeddingProvider)
 
@@ -1647,7 +1647,7 @@ class TestCYPHRPatch8B2(unittest.IsolatedAsyncioTestCase):
         # services imports get_embedding_provider, it should automatically use Jina here
 
     @patch("httpx.AsyncClient.post")
-    @patch("services.collection.insert_many", new_callable=AsyncMock)
+    @patch.object(database.standalone_store().collection, "insert_many", new_callable=AsyncMock)
     async def test_patch_8b2_test_w_metadata(self, mock_insert, mock_post):
         """TEST W: New embedding metadata correctly identifies configured provider/model/dimensions where supported."""
         from services import process_and_store_document
@@ -1666,7 +1666,7 @@ class TestCYPHRPatch8B2(unittest.IsolatedAsyncioTestCase):
         }
         mock_post.return_value = mock_resp
 
-        with patch("services.extract_text_from_pdf") as mock_extract:
+        with patch("app.domains.ingestion.extract_text_from_pdf") as mock_extract:
             mock_extract.return_value = [{"page": 1, "text": "Doc content"}]
             await process_and_store_document("test.pdf", b"pdfbytes", TEST_USER_ID, TEST_KB_ID)
 
@@ -1679,7 +1679,7 @@ class TestCYPHRPatch8B2(unittest.IsolatedAsyncioTestCase):
         """2. Jina provider uses jina-embeddings-v3 by default."""
         import embeddings
         await embeddings.close_embedding_provider()
-        embeddings.EMBEDDING_PROVIDER = "jina"
+        _set_embedding_provider("jina")
         os.environ.pop("JINA_EMBEDDING_MODEL", None)
         p = embeddings.get_embedding_provider()
         self.assertEqual(p.model_id, "jina-embeddings-v3")
@@ -1689,7 +1689,7 @@ class TestCYPHRPatch8B2(unittest.IsolatedAsyncioTestCase):
         """3. The actual outgoing Jina payload contains 'model': 'jina-embeddings-v3'."""
         import embeddings
         await embeddings.close_embedding_provider()
-        embeddings.EMBEDDING_PROVIDER = "jina"
+        _set_embedding_provider("jina")
         os.environ.pop("JINA_EMBEDDING_MODEL", None)
         p = embeddings.get_embedding_provider()
 
@@ -1708,7 +1708,7 @@ class TestCYPHRPatch8B2(unittest.IsolatedAsyncioTestCase):
         """4. A custom Jina model override is respected."""
         import embeddings
         await embeddings.close_embedding_provider()
-        embeddings.EMBEDDING_PROVIDER = "jina"
+        _set_embedding_provider("jina")
         os.environ["JINA_EMBEDDING_MODEL"] = "jina-custom-model"
         p = embeddings.get_embedding_provider()
 
@@ -1728,7 +1728,7 @@ class TestCYPHRPatch8B2(unittest.IsolatedAsyncioTestCase):
         """6. Genuine missing-index test that does NOT trigger duplicate-index validation."""
         import embeddings
         await embeddings.close_embedding_provider()
-        embeddings.EMBEDDING_PROVIDER = "jina"
+        _set_embedding_provider("jina")
         p = embeddings.get_embedding_provider()
 
         mock_resp = MagicMock()
@@ -1757,16 +1757,16 @@ class TestCYPHRPatch8C(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         import embeddings
         await embeddings.close_embedding_provider()
-        self.original_provider = embeddings.EMBEDDING_PROVIDER
+        self.original_provider = embeddings.standalone_clients().settings.provider
         self.original_key = os.environ.get("JINA_API_KEY")
 
-        embeddings.EMBEDDING_PROVIDER = "jina"
+        _set_embedding_provider("jina")
         os.environ["JINA_API_KEY"] = "dummy"
 
     async def asyncTearDown(self):
         import embeddings
         await embeddings.close_embedding_provider()
-        embeddings.EMBEDDING_PROVIDER = self.original_provider
+        _set_embedding_provider(self.original_provider)
         if self.original_key is None:
             os.environ.pop("JINA_API_KEY", None)
         else:
@@ -1971,7 +1971,7 @@ class TestCYPHRPatch8C(unittest.IsolatedAsyncioTestCase):
         with patch("asyncio.sleep"):
             with self.assertRaises(embeddings.EmbeddingQuotaError):
                 await p.embed_query("1")
-        self.assertEqual(mock_post.call_count, embeddings.EMBEDDING_MAX_RETRIES)
+        self.assertEqual(mock_post.call_count, embeddings.standalone_clients().settings.max_retries)
 
     @patch("httpx.AsyncClient.post")
     async def test_patch_8c_test_l_no_retry_401(self, mock_post):
@@ -2004,7 +2004,7 @@ class TestCYPHRPatch8C(unittest.IsolatedAsyncioTestCase):
 
     @patch("embeddings.JinaQuotaGovernor.acquire", new_callable=AsyncMock)
     @patch("httpx.AsyncClient.post")
-    @patch("services.collection.insert_many", new_callable=AsyncMock)
+    @patch.object(database.standalone_store().collection, "insert_many", new_callable=AsyncMock)
     async def test_patch_8c_test_n_doc_ingestion_governor(self, mock_insert, mock_post, mock_acquire):
         """TEST N: Document ingestion uses the governor."""
         import embeddings
@@ -2015,7 +2015,7 @@ class TestCYPHRPatch8C(unittest.IsolatedAsyncioTestCase):
         mock_resp.json.return_value = {"data": [{"index":0, "embedding": [0.1]*768}]}
         mock_post.return_value = mock_resp
 
-        with patch("services.extract_text_from_pdf") as mock_extract:
+        with patch("app.domains.ingestion.extract_text_from_pdf") as mock_extract:
             mock_extract.return_value = [{"page": 1, "text": "Doc"}]
             await process_and_store_document("test.pdf", b"pdfbytes", TEST_USER_ID, TEST_KB_ID)
 
@@ -2074,14 +2074,14 @@ class TestCYPHRPatch8C(unittest.IsolatedAsyncioTestCase):
             await p.embed_documents(["a"])
 
     @patch("httpx.AsyncClient.post")
-    @patch("services.collection.insert_many", new_callable=AsyncMock)
+    @patch.object(database.standalone_store().collection, "insert_many", new_callable=AsyncMock)
     async def test_patch_8c_test_r_failed_batch_no_mongo(self, mock_insert, mock_post):
         """TEST R: A failed batch prevents MongoDB insertion."""
         from services import process_and_store_document
 
         mock_post.side_effect = Exception("Boom")
 
-        with patch("services.extract_text_from_pdf") as mock_extract:
+        with patch("app.domains.ingestion.extract_text_from_pdf") as mock_extract:
             mock_extract.return_value = [{"page": 1, "text": "Doc"}]
             with self.assertRaises(Exception):
                 await process_and_store_document("test.pdf", b"pdfbytes", TEST_USER_ID, TEST_KB_ID)
@@ -2089,7 +2089,7 @@ class TestCYPHRPatch8C(unittest.IsolatedAsyncioTestCase):
         mock_insert.assert_not_called()
 
     @patch("httpx.AsyncClient.post")
-    @patch("services.collection.insert_many", new_callable=AsyncMock)
+    @patch.object(database.standalone_store().collection, "insert_many", new_callable=AsyncMock)
     async def test_patch_8c_test_s_success_mongo(self, mock_insert, mock_post):
         """TEST S: A complete successful document eventually reaches insert_many()."""
         from services import process_and_store_document
@@ -2099,7 +2099,7 @@ class TestCYPHRPatch8C(unittest.IsolatedAsyncioTestCase):
         mock_resp.json.return_value = {"data": [{"index":0, "embedding": [0.1]*768}]}
         mock_post.return_value = mock_resp
 
-        with patch("services.extract_text_from_pdf") as mock_extract:
+        with patch("app.domains.ingestion.extract_text_from_pdf") as mock_extract:
             mock_extract.return_value = [{"page": 1, "text": "Doc"}]
             await process_and_store_document("test.pdf", b"pdfbytes", TEST_USER_ID, TEST_KB_ID)
 
@@ -2172,16 +2172,16 @@ class TestCYPHRPatch8CCorrection(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         import embeddings
         await embeddings.close_embedding_provider()
-        self.original_provider = embeddings.EMBEDDING_PROVIDER
+        self.original_provider = embeddings.standalone_clients().settings.provider
         self.original_key = os.environ.get("JINA_API_KEY")
 
-        embeddings.EMBEDDING_PROVIDER = "jina"
+        _set_embedding_provider("jina")
         os.environ["JINA_API_KEY"] = "dummy"
 
     async def asyncTearDown(self):
         import embeddings
         await embeddings.close_embedding_provider()
-        embeddings.EMBEDDING_PROVIDER = self.original_provider
+        _set_embedding_provider(self.original_provider)
         if self.original_key is None:
             os.environ.pop("JINA_API_KEY", None)
         else:
@@ -2302,7 +2302,7 @@ class TestCYPHRPatch8CCorrection(unittest.IsolatedAsyncioTestCase):
         async def sleep_impl(*args):
             # Assert semaphore is NOT held when sleep is called!
             import embeddings
-            self.assertEqual(p.concurrency_semaphore._value, embeddings.JINA_MAX_CONCURRENCY)
+            self.assertEqual(p.concurrency_semaphore._value, p.settings.max_concurrency)
 
         mock_sleep.side_effect = sleep_impl
 
@@ -2321,7 +2321,7 @@ class TestCYPHRPatch8CCorrection(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(client.is_closed)
         await embeddings.close_embedding_provider()
         self.assertTrue(client.is_closed)
-        self.assertIsNone(embeddings._provider_instance)
+        self.assertIsNone(embeddings.standalone_clients().provider)
         self.assertIsNone(p._client) # Verify client is dropped
 
         # Re-accessing should create a fresh client
@@ -2359,8 +2359,8 @@ class TestCYPHRPatch8CCorrection(unittest.IsolatedAsyncioTestCase):
         # It defaults to 100 or something in services.py? Actually, EMBEDDING_BATCH_SIZE might be in embeddings.py.
         # Wait, if EMBEDDING_BATCH_SIZE is not exported, let's look for it in embeddings.py.
         # Actually I can just mock embeddings.EMBEDDING_BATCH_SIZE!
-        original_batch_size = embeddings.EMBEDDING_BATCH_SIZE
-        embeddings.EMBEDDING_BATCH_SIZE = 50
+        original_settings = p.settings
+        p.settings = replace(original_settings, batch_size=50)
         try:
             texts = ["a"] * 105
             with patch.object(p, 'estimate_tokens', return_value=1):
@@ -2375,7 +2375,7 @@ class TestCYPHRPatch8CCorrection(unittest.IsolatedAsyncioTestCase):
                 payload = call.kwargs.get("json", {})
                 self.assertLessEqual(len(payload["input"]), 50)
         finally:
-            embeddings.EMBEDDING_BATCH_SIZE = original_batch_size
+            p.settings = original_settings
 
     @patch("httpx.AsyncClient.post")
     async def test_patch_8c_corr_test_12_both_limits_applied(self, mock_post):
@@ -2384,8 +2384,8 @@ class TestCYPHRPatch8CCorrection(unittest.IsolatedAsyncioTestCase):
         p = embeddings.get_embedding_provider()
         p.quota_governor.safe_tpm = 100
 
-        original_batch_size = embeddings.EMBEDDING_BATCH_SIZE
-        embeddings.EMBEDDING_BATCH_SIZE = 3
+        original_settings = p.settings
+        p.settings = replace(original_settings, batch_size=3)
         try:
             async def mock_post_impl(*args, **kwargs):
                 batch = kwargs.get("json", {}).get("input", [])
@@ -2414,18 +2414,18 @@ class TestCYPHRPatch8CCorrection(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(len(res), 7)
             self.assertEqual(mock_post.call_count, 3)
         finally:
-            embeddings.EMBEDDING_BATCH_SIZE = original_batch_size
+            p.settings = original_settings
 
 import importlib
 class TestRuntimeRouting(unittest.IsolatedAsyncioTestCase):
-    @patch("services.get_embedding_provider")
-    @patch("services.collection.distinct")
-    @patch("services.collection.aggregate")
+    @patch("embeddings.EmbeddingClients.get_embedding_provider")
+    @patch.object(database.standalone_store().collection, "distinct")
+    @patch.object(database.standalone_store().collection, "aggregate")
     @patch("llm_providers.AsyncOpenAI")
     async def test_runtime_routing_gemini(self, mock_openai_cls, mock_agg, mock_distinct, mock_jina):
         mock_jina.return_value.embed_query = AsyncMock(return_value=[0.1]*768)
         import llm_providers
-        llm_providers._client_cache.clear()
+        llm_providers.standalone_clients().client_cache.clear()
 
         mock_instance = MagicMock()
         mock_openai_cls.return_value = mock_instance
@@ -2439,7 +2439,7 @@ class TestRuntimeRouting(unittest.IsolatedAsyncioTestCase):
 
         with patch.dict(os.environ, {"LLM_GEMINI_ENABLED": "true", "GEMINI_API_KEY": "fake"}, clear=False):
             import llm_providers
-            llm_providers.PROVIDER_REGISTRY["gemini"].enabled = True
+            llm_providers.standalone_clients().registry["gemini"].enabled = True
             res = await generate_chat_response("query", TEST_USER_ID, TEST_KB_ID, "gemini", "gemini-2.5-flash")
 
             mock_openai_cls.assert_called_with(
@@ -2450,14 +2450,14 @@ class TestRuntimeRouting(unittest.IsolatedAsyncioTestCase):
             _, kwargs = mock_instance.chat.completions.create.call_args
             self.assertEqual(kwargs["model"], "gemini-2.5-flash")
 
-    @patch("services.get_embedding_provider")
-    @patch("services.collection.distinct")
-    @patch("services.collection.aggregate")
+    @patch("embeddings.EmbeddingClients.get_embedding_provider")
+    @patch.object(database.standalone_store().collection, "distinct")
+    @patch.object(database.standalone_store().collection, "aggregate")
     @patch("llm_providers.AsyncOpenAI")
     async def test_runtime_routing_groq_120b(self, mock_openai_cls, mock_agg, mock_distinct, mock_jina):
         mock_jina.return_value.embed_query = AsyncMock(return_value=[0.1]*768)
         import llm_providers
-        llm_providers._client_cache.clear()
+        llm_providers.standalone_clients().client_cache.clear()
 
         mock_instance = MagicMock()
         mock_openai_cls.return_value = mock_instance
@@ -2481,14 +2481,14 @@ class TestRuntimeRouting(unittest.IsolatedAsyncioTestCase):
             _, kwargs = mock_instance.chat.completions.create.call_args
             self.assertEqual(kwargs["model"], "openai/gpt-oss-120b")
 
-    @patch("services.get_embedding_provider")
-    @patch("services.collection.distinct")
-    @patch("services.collection.aggregate")
+    @patch("embeddings.EmbeddingClients.get_embedding_provider")
+    @patch.object(database.standalone_store().collection, "distinct")
+    @patch.object(database.standalone_store().collection, "aggregate")
     @patch("llm_providers.AsyncOpenAI")
     async def test_runtime_routing_groq_20b(self, mock_openai_cls, mock_agg, mock_distinct, mock_jina):
         mock_jina.return_value.embed_query = AsyncMock(return_value=[0.1]*768)
         import llm_providers
-        llm_providers._client_cache.clear()
+        llm_providers.standalone_clients().client_cache.clear()
 
         mock_instance = MagicMock()
         mock_openai_cls.return_value = mock_instance
@@ -2515,7 +2515,7 @@ class TestRuntimeRouting(unittest.IsolatedAsyncioTestCase):
     @patch("llm_providers.AsyncOpenAI")
     async def test_auto_title_routing_independent(self, mock_openai_cls):
         import llm_providers
-        llm_providers._client_cache.clear()
+        llm_providers.standalone_clients().client_cache.clear()
 
         mock_instance = MagicMock()
         mock_openai_cls.return_value = mock_instance
@@ -2540,11 +2540,10 @@ class TestRuntimeRouting(unittest.IsolatedAsyncioTestCase):
 
 class TestProviderRegistry(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
-        import main
         async def _kb_fau(f, u, **kw):
-            return await main.knowledge_bases_collection.find_one({"kb_id": f.get("kb_id"), "user_id": f.get("user_id")})
-        self._kb_fau_patch = patch.object(main.knowledge_bases_collection, "find_one_and_update", new=AsyncMock(side_effect=_kb_fau))
-        self._kb_upd_patch = patch.object(main.knowledge_bases_collection, "update_one", new=AsyncMock())
+            return await runtime.mongo.knowledge_bases_collection.find_one({"kb_id": f.get("kb_id"), "user_id": f.get("user_id")})
+        self._kb_fau_patch = patch.object(runtime.mongo.knowledge_bases_collection, "find_one_and_update", new=AsyncMock(side_effect=_kb_fau))
+        self._kb_upd_patch = patch.object(runtime.mongo.knowledge_bases_collection, "update_one", new=AsyncMock())
         self._kb_fau_patch.start()
         self._kb_upd_patch.start()
 
@@ -2552,22 +2551,18 @@ class TestProviderRegistry(unittest.IsolatedAsyncioTestCase):
         self._kb_fau_patch.stop()
         self._kb_upd_patch.stop()
     def test_dotenv_loaded_before_providers(self):
-        import ast
-        with open("main.py", "r") as f:
-            tree = ast.parse(f.read())
-        config_idx = -1
-        llm_idx = -1
-        for i, node in enumerate(tree.body):
-            if isinstance(node, ast.Import):
-                for name in node.names:
-                    if name.name == "config":
-                        config_idx = i
-            elif isinstance(node, ast.ImportFrom):
-                if node.module == "llm_providers":
-                    llm_idx = i
-        self.assertTrue(config_idx != -1, "config must be imported in main.py")
-        self.assertTrue(llm_idx != -1, "llm_providers must be imported in main.py")
-        self.assertTrue(config_idx < llm_idx, "config must be imported BEFORE llm_providers in main.py to load .env first")
+        """Provider settings include configuration populated by dotenv during app setup."""
+        def load_provider_env():
+            os.environ["LLM_DEFAULT_PROVIDER"] = "gemini"
+            os.environ["LLM_DEFAULT_MODEL"] = "gemini-2.5-flash"
+            os.environ["LLM_GEMINI_ENABLED"] = "true"
+
+        with patch.dict(os.environ), patch("config.load_environment", side_effect=load_provider_env):
+            configured_app = make_test_app()
+        clients = configured_app.state.runtime.llm
+        self.assertEqual(clients.get_default_provider_and_model(), ("gemini", "gemini-2.5-flash"))
+        self.assertTrue(clients.registry["gemini"].enabled)
+        configured_app.state.runtime.mongo.close()
 
     def test_provider_catalog_exposes_defaults(self):
         from llm_providers import get_public_provider_catalog
@@ -2581,8 +2576,8 @@ class TestProviderRegistry(unittest.IsolatedAsyncioTestCase):
     @patch.dict(os.environ, {"GROQ_API_KEY": "fake", "GEMINI_API_KEY": "fake", "JINA_API_KEY": "fake", "LLM_GEMINI_ENABLED": "true"})
     def test_gemini_selects_gemini_client(self):
         import llm_providers
-        llm_providers._client_cache.clear()
-        llm_providers.PROVIDER_REGISTRY["gemini"].enabled = True
+        llm_providers.standalone_clients().client_cache.clear()
+        llm_providers.standalone_clients().registry["gemini"].enabled = True
         client, p_id, m_id = llm_providers.get_provider_client("gemini", "gemini-2.5-flash")
         self.assertEqual(p_id, "gemini")
         self.assertEqual(m_id, "gemini-2.5-flash")
@@ -2590,20 +2585,18 @@ class TestProviderRegistry(unittest.IsolatedAsyncioTestCase):
 
     @patch.dict(os.environ, {"GROQ_API_KEY": "fake", "GEMINI_API_KEY": "fake", "JINA_API_KEY": "fake"})
     def test_groq_20b_selects_groq_client(self):
-        import importlib
-        import llm_providers
-        importlib.reload(llm_providers)
-        client, p_id, m_id = llm_providers.get_provider_client("groq", "openai/gpt-oss-20b")
+        from config import LLMSettings
+        from llm_providers import ProviderClients
+        client, p_id, m_id = ProviderClients(LLMSettings.from_env()).get_provider_client("groq", "openai/gpt-oss-20b")
         self.assertEqual(p_id, "groq")
         self.assertEqual(m_id, "openai/gpt-oss-20b")
         self.assertIn("api.groq.com", client.base_url.host)
 
     @patch.dict(os.environ, {"GROQ_API_KEY": "fake", "GEMINI_API_KEY": "fake", "JINA_API_KEY": "fake"})
     def test_omitted_provider_uses_defaults(self):
-        import importlib
-        import llm_providers
-        importlib.reload(llm_providers)
-        client, p_id, m_id = llm_providers.get_provider_client(None, None)
+        from config import LLMSettings
+        from llm_providers import ProviderClients
+        client, p_id, m_id = ProviderClients(LLMSettings.from_env()).get_provider_client(None, None)
         self.assertEqual(p_id, "groq")
         self.assertEqual(m_id, "openai/gpt-oss-20b")
         self.assertIn("api.groq.com", client.base_url.host)
@@ -2615,21 +2608,20 @@ class TestProviderRegistry(unittest.IsolatedAsyncioTestCase):
 
     @patch.dict(os.environ, {"LLM_TOKENFORGE_ENABLED": "false"})
     def test_disabled_provider_rejected_even_if_requested(self):
-        import importlib
-        import llm_providers
-        importlib.reload(llm_providers)
+        from config import LLMSettings
+        from llm_providers import ProviderClients
         with self.assertRaisesRegex(ValueError, "is currently disabled"):
-            llm_providers.get_provider_client("tokenforge", "claude-opus-5")
+            ProviderClients(LLMSettings.from_env()).get_provider_client("tokenforge", "claude-opus-5")
 
-    @patch("main.knowledge_bases_collection.find_one", new_callable=AsyncMock)
-    @patch("main.chats_collection.find_one", new_callable=AsyncMock)
-    @patch("main.chats_collection.find", new_callable=MagicMock)
-    @patch("main.chats_collection.update_one", new_callable=AsyncMock)
-    @patch("main.generate_chat_response", new_callable=AsyncMock)
-    @patch("main.generate_auto_title", new_callable=AsyncMock)
+    @patch.object(runtime.mongo.knowledge_bases_collection, "find_one", new_callable=AsyncMock)
+    @patch.object(runtime.mongo.chats_collection, "find_one", new_callable=AsyncMock)
+    @patch.object(runtime.mongo.chats_collection, "find", new_callable=MagicMock)
+    @patch.object(runtime.mongo.chats_collection, "update_one", new_callable=AsyncMock)
+    @patch.object(runtime.retrieval, "generate_chat_response", new_callable=AsyncMock)
+    @patch.object(runtime.retrieval, "generate_auto_title", new_callable=AsyncMock)
     async def test_39_auto_title_full_persistence_chain(self, mock_auto_title, mock_generate_chat, mock_update, mock_find_cursor, mock_find_one, mock_kb_find):
         """a-e. Verify the full auto-title persistence chain."""
-        from main import get_current_user
+        from app.core.dependencies import get_current_user
         app.dependency_overrides[get_current_user] = lambda: {"user_id": TEST_USER_ID, "email": "user@test.com"}
         csrf_token = _csrf_for()
 
@@ -2689,14 +2681,14 @@ class TestProviderRegistry(unittest.IsolatedAsyncioTestCase):
 
         app.dependency_overrides = {}
 
-    @patch("main.knowledge_bases_collection.find_one", new_callable=AsyncMock)
-    @patch("main.chats_collection.find_one", new_callable=AsyncMock)
-    @patch("main.chats_collection.update_one", new_callable=AsyncMock)
-    @patch("main.generate_chat_response", new_callable=AsyncMock)
-    @patch("main.generate_auto_title", new_callable=AsyncMock)
+    @patch.object(runtime.mongo.knowledge_bases_collection, "find_one", new_callable=AsyncMock)
+    @patch.object(runtime.mongo.chats_collection, "find_one", new_callable=AsyncMock)
+    @patch.object(runtime.mongo.chats_collection, "update_one", new_callable=AsyncMock)
+    @patch.object(runtime.retrieval, "generate_chat_response", new_callable=AsyncMock)
+    @patch.object(runtime.retrieval, "generate_auto_title", new_callable=AsyncMock)
     async def test_40_auto_title_subsequent_message(self, mock_auto_title, mock_generate_chat, mock_update, mock_find_one, mock_kb_find):
         """f. A subsequent message does not regenerate or overwrite the title."""
-        from main import get_current_user
+        from app.core.dependencies import get_current_user
         app.dependency_overrides[get_current_user] = lambda: {"user_id": TEST_USER_ID, "email": "user@test.com"}
         csrf_token = _csrf_for()
 
@@ -2718,14 +2710,14 @@ class TestProviderRegistry(unittest.IsolatedAsyncioTestCase):
 
         app.dependency_overrides = {}
 
-    @patch("main.knowledge_bases_collection.find_one", new_callable=AsyncMock)
-    @patch("main.chats_collection.find_one", new_callable=AsyncMock)
-    @patch("main.chats_collection.update_one", new_callable=AsyncMock)
-    @patch("main.generate_chat_response", new_callable=AsyncMock)
-    @patch("main.generate_auto_title", new_callable=AsyncMock)
+    @patch.object(runtime.mongo.knowledge_bases_collection, "find_one", new_callable=AsyncMock)
+    @patch.object(runtime.mongo.chats_collection, "find_one", new_callable=AsyncMock)
+    @patch.object(runtime.mongo.chats_collection, "update_one", new_callable=AsyncMock)
+    @patch.object(runtime.retrieval, "generate_chat_response", new_callable=AsyncMock)
+    @patch.object(runtime.retrieval, "generate_auto_title", new_callable=AsyncMock)
     async def test_41_auto_title_persistence_failure_fallback(self, mock_auto_title, mock_generate_chat, mock_update, mock_find_one, mock_kb_find):
         """g. If auto-title fails, main RAG answer still succeeds and no title overwrite occurs."""
-        from main import get_current_user
+        from app.core.dependencies import get_current_user
         app.dependency_overrides[get_current_user] = lambda: {"user_id": TEST_USER_ID, "email": "user@test.com"}
         csrf_token = _csrf_for()
 
@@ -2752,14 +2744,14 @@ class TestProviderRegistry(unittest.IsolatedAsyncioTestCase):
         app.dependency_overrides = {}
 
 
-    @patch("main.knowledge_bases_collection.find_one", new_callable=AsyncMock)
-    @patch("main.chats_collection.find_one", new_callable=AsyncMock)
-    @patch("main.chats_collection.update_one", new_callable=AsyncMock)
-    @patch("main.generate_chat_response", new_callable=AsyncMock)
-    @patch("services.get_provider_client")
+    @patch.object(runtime.mongo.knowledge_bases_collection, "find_one", new_callable=AsyncMock)
+    @patch.object(runtime.mongo.chats_collection, "find_one", new_callable=AsyncMock)
+    @patch.object(runtime.mongo.chats_collection, "update_one", new_callable=AsyncMock)
+    @patch.object(runtime.retrieval, "generate_chat_response", new_callable=AsyncMock)
+    @patch("llm_providers.ProviderClients.get_provider_client")
     async def test_42_auto_title_empty_fallback(self, mock_get_provider, mock_generate_chat, mock_update, mock_find_one, mock_kb_find):
         """Regression test: an empty title response falls back to 'New Conversation'."""
-        from main import get_current_user
+        from app.core.dependencies import get_current_user
         app.dependency_overrides[get_current_user] = lambda: {"user_id": TEST_USER_ID, "email": "user@test.com"}
         csrf_token = _csrf_for()
 
@@ -2793,14 +2785,14 @@ class TestProviderRegistry(unittest.IsolatedAsyncioTestCase):
 
         app.dependency_overrides = {}
 
-    @patch("main.knowledge_bases_collection.find_one", new_callable=AsyncMock)
-    @patch("main.chats_collection.find_one", new_callable=AsyncMock)
-    @patch("main.chats_collection.update_one", new_callable=AsyncMock)
-    @patch("main.generate_chat_response", new_callable=AsyncMock)
-    @patch("services.get_provider_client")
+    @patch.object(runtime.mongo.knowledge_bases_collection, "find_one", new_callable=AsyncMock)
+    @patch.object(runtime.mongo.chats_collection, "find_one", new_callable=AsyncMock)
+    @patch.object(runtime.mongo.chats_collection, "update_one", new_callable=AsyncMock)
+    @patch.object(runtime.retrieval, "generate_chat_response", new_callable=AsyncMock)
+    @patch("llm_providers.ProviderClients.get_provider_client")
     async def test_43_auto_title_success_path(self, mock_get_provider, mock_generate_chat, mock_update, mock_find_one, mock_kb_find):
         """Verify a concrete generated title such as 'Printing History' survives through."""
-        from main import get_current_user
+        from app.core.dependencies import get_current_user
         app.dependency_overrides[get_current_user] = lambda: {"user_id": TEST_USER_ID, "email": "user@test.com"}
         csrf_token = _csrf_for()
 
@@ -2834,111 +2826,78 @@ class TestProviderRegistry(unittest.IsolatedAsyncioTestCase):
 
 
 class TestFrontendURLConfiguration(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        import os
-        import main
-        cls._orig_get_current_user = main.get_current_user
-        cls._orig_app = main.app
-        cls._orig_env = os.environ.get("ENVIRONMENT")
-        cls._orig_frontend_url = os.environ.get("FRONTEND_URL")
-
-    @classmethod
-    def tearDownClass(cls):
-        import importlib
-        import os
-        import main
-        with patch.dict(os.environ, {
-            "ENVIRONMENT": cls._orig_env or "development",
-            "FRONTEND_URL": cls._orig_frontend_url or "http://localhost:5173"
-        }):
-            importlib.reload(main)
-        main.get_current_user = cls._orig_get_current_user
-        main.app = cls._orig_app
-
     def test_production_missing_frontend_url_fails(self):
-        import importlib
         import os
-        import main
         with patch.dict(os.environ, {"ENVIRONMENT": "production"}):
             if "FRONTEND_URL" in os.environ:
                 del os.environ["FRONTEND_URL"]
             with self.assertRaisesRegex(ValueError, "FATAL: FRONTEND_URL environment variable must be set in production"):
-                importlib.reload(main)
+                Settings.from_env()
 
     def test_development_fallback_frontend_url(self):
-        import importlib
         import os
-        import main
         with patch.dict(os.environ, {"ENVIRONMENT": "development"}):
             if "FRONTEND_URL" in os.environ:
                 del os.environ["FRONTEND_URL"]
-            importlib.reload(main)
-            self.assertEqual(main.FRONTEND_URL, "http://localhost:5173")
+            settings = Settings.from_env()
+            self.assertEqual(settings.frontend_url, "http://localhost:5173")
 
     def test_production_configured_frontend_url(self):
-        import importlib
         import os
-        import main
         with patch.dict(os.environ, {"ENVIRONMENT": "production", "FRONTEND_URL": "https://cyphr-rag.vercel.app"}):
-            importlib.reload(main)
-            self.assertEqual(main.FRONTEND_URL, "https://cyphr-rag.vercel.app")
-            self.assertEqual(main.ALLOWED_ORIGIN, "https://cyphr-rag.vercel.app")
+            settings = Settings.from_env()
+            self.assertEqual(settings.frontend_url, "https://cyphr-rag.vercel.app")
+            self.assertIn(settings.frontend_url, RequestSecurity(settings).get_allowed_origins())
 
 class TestDynamicDualAuthAndMultiDomain(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
-        import main
-        main.app.dependency_overrides = {}
+        app.dependency_overrides = {}
         client.cookies.clear()
         self._kb_fau_patch = patch.object(
-            main.knowledge_bases_collection,
+            runtime.mongo.knowledge_bases_collection,
             "find_one_and_update",
-            new=AsyncMock(side_effect=lambda f, u, **kw: main.knowledge_bases_collection.find_one({"kb_id": f.get("kb_id"), "user_id": f.get("user_id")})),
+            new=AsyncMock(side_effect=lambda f, u, **kw: runtime.mongo.knowledge_bases_collection.find_one({"kb_id": f.get("kb_id"), "user_id": f.get("user_id")})),
         )
-        self._kb_upd_patch = patch.object(main.knowledge_bases_collection, "update_one", new=AsyncMock())
+        self._kb_upd_patch = patch.object(runtime.mongo.knowledge_bases_collection, "update_one", new=AsyncMock())
         self._kb_fau_patch.start()
         self._kb_upd_patch.start()
 
     def tearDown(self):
-        import main
-        main.app.dependency_overrides = {}
+        app.dependency_overrides = {}
         client.cookies.clear()
         self._kb_fau_patch.stop()
         self._kb_upd_patch.stop()
 
     def test_dynamic_samesite_cyphr_cfd(self):
-        import main
-        main.IS_PRODUCTION = True
+        runtime.settings.is_production = True
         response = client.get('/api/csrf', headers={'Origin': 'https://cyphr.cfd'})
         set_cookies = response.headers.get_list('set-cookie')
         csrf_cookie = next((c for c in set_cookies if c.startswith('csrf_token=')), None)
         self.assertIsNotNone(csrf_cookie)
         self.assertIn('samesite=lax', csrf_cookie.lower())
-        main.IS_PRODUCTION = False
+        runtime.settings.is_production = False
 
     def test_dynamic_samesite_vercel_app(self):
-        import main
-        main.IS_PRODUCTION = True
+        runtime.settings.is_production = True
         response = client.get('/api/csrf', headers={'Origin': 'https://cyphr-rag.vercel.app'})
         set_cookies = response.headers.get_list('set-cookie')
         csrf_cookie = next((c for c in set_cookies if c.startswith('csrf_token=')), None)
         self.assertIsNotNone(csrf_cookie)
         self.assertIn('samesite=none', csrf_cookie.lower())
         self.assertIn('secure', csrf_cookie.lower())
-        main.IS_PRODUCTION = False
+        runtime.settings.is_production = False
 
     def test_dynamic_samesite_localhost(self):
-        import main
-        main.IS_PRODUCTION = False
+        runtime.settings.is_production = False
         response = client.get('/api/csrf', headers={'Origin': 'http://localhost:5173'})
         set_cookies = response.headers.get_list('set-cookie')
         csrf_cookie = next((c for c in set_cookies if c.startswith('csrf_token=')), None)
         self.assertIsNotNone(csrf_cookie)
         self.assertIn('samesite=lax', csrf_cookie.lower())
 
-    @patch('main.knowledge_bases_collection.find_one', new_callable=AsyncMock)
-    @patch('main.sessions_collection.find_one', new_callable=AsyncMock)
-    @patch('main.users_collection.find_one', new_callable=AsyncMock)
+    @patch.object(runtime.mongo.knowledge_bases_collection, "find_one", new_callable=AsyncMock)
+    @patch.object(runtime.mongo.sessions_collection, "find_one", new_callable=AsyncMock)
+    @patch.object(runtime.mongo.users_collection, "find_one", new_callable=AsyncMock)
     def test_auth_via_cookie_only(self, mock_find, mock_session_find, mock_kb_find):
         from auth import create_access_token, decode_access_token
         from datetime import datetime, timedelta, timezone
@@ -2952,9 +2911,9 @@ class TestDynamicDualAuthAndMultiDomain(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()['user']['email'], "cookie_user@test.com")
 
-    @patch('main.knowledge_bases_collection.find_one', new_callable=AsyncMock)
-    @patch('main.sessions_collection.find_one', new_callable=AsyncMock)
-    @patch('main.users_collection.find_one', new_callable=AsyncMock)
+    @patch.object(runtime.mongo.knowledge_bases_collection, "find_one", new_callable=AsyncMock)
+    @patch.object(runtime.mongo.sessions_collection, "find_one", new_callable=AsyncMock)
+    @patch.object(runtime.mongo.users_collection, "find_one", new_callable=AsyncMock)
     def test_auth_via_bearer_header_only(self, mock_find, mock_session_find, mock_kb_find):
         from auth import create_access_token, decode_access_token
         from datetime import datetime, timedelta, timezone
@@ -2968,9 +2927,9 @@ class TestDynamicDualAuthAndMultiDomain(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()['user']['email'], "bearer_user@test.com")
 
-    @patch('main.knowledge_bases_collection.find_one', new_callable=AsyncMock)
-    @patch('main.sessions_collection.find_one', new_callable=AsyncMock)
-    @patch('main.users_collection.find_one', new_callable=AsyncMock)
+    @patch.object(runtime.mongo.knowledge_bases_collection, "find_one", new_callable=AsyncMock)
+    @patch.object(runtime.mongo.sessions_collection, "find_one", new_callable=AsyncMock)
+    @patch.object(runtime.mongo.users_collection, "find_one", new_callable=AsyncMock)
     def test_auth_expired_cookie_bearer_fallback(self, mock_find, mock_session_find, mock_kb_find):
         from auth import create_access_token, decode_access_token
         from datetime import datetime, timedelta, timezone
@@ -2997,11 +2956,11 @@ class TestDynamicDualAuthAndMultiDomain(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(response.status_code, 401)
         self.assertEqual(response.json()['detail'], "Not authenticated")
 
-    @patch('main.knowledge_bases_collection.find_one', new_callable=AsyncMock)
-    @patch('main.oauth_exchanges_collection.insert_one', new_callable=AsyncMock)
-    @patch('main.sessions_collection.insert_one', new_callable=AsyncMock)
-    @patch('main.users_collection.find_one', new_callable=AsyncMock)
-    @patch('main.verify_password')
+    @patch.object(runtime.mongo.knowledge_bases_collection, "find_one", new_callable=AsyncMock)
+    @patch.object(runtime.mongo.oauth_exchanges_collection, "insert_one", new_callable=AsyncMock)
+    @patch.object(runtime.mongo.sessions_collection, "insert_one", new_callable=AsyncMock)
+    @patch.object(runtime.mongo.users_collection, "find_one", new_callable=AsyncMock)
+    @patch.object(authentication, "verify_password")
     def test_login_returns_dual_token_payload(self, mock_verify, mock_find, mock_session_insert, mock_exchange_insert, mock_kb_find):
         mock_find.return_value = {"user_id": "uid-login", "email": "login@test.com", "fullname": "Login User", "hashed_password": "hash"}
         mock_kb_find.return_value = _mock_kb_doc(user_id="uid-login", kb_id="kb-login")
@@ -3024,11 +2983,11 @@ class TestDynamicDualAuthAndMultiDomain(unittest.IsolatedAsyncioTestCase):
         set_cookies = response.headers.get_list('set-cookie')
         self.assertTrue(any(c.startswith('access_token=') for c in set_cookies))
 
-    @patch('main.knowledge_bases_collection.insert_one', new_callable=AsyncMock)
-    @patch('main.knowledge_bases_collection.find_one', new_callable=AsyncMock)
-    @patch('main.sessions_collection.insert_one', new_callable=AsyncMock)
-    @patch('main.users_collection.find_one', new_callable=AsyncMock)
-    @patch('main.users_collection.insert_one', new_callable=AsyncMock)
+    @patch.object(runtime.mongo.knowledge_bases_collection, "insert_one", new_callable=AsyncMock)
+    @patch.object(runtime.mongo.knowledge_bases_collection, "find_one", new_callable=AsyncMock)
+    @patch.object(runtime.mongo.sessions_collection, "insert_one", new_callable=AsyncMock)
+    @patch.object(runtime.mongo.users_collection, "find_one", new_callable=AsyncMock)
+    @patch.object(runtime.mongo.users_collection, "insert_one", new_callable=AsyncMock)
     def test_register_returns_dual_token_payload(self, mock_insert, mock_find, mock_session_insert, mock_kb_find, mock_kb_insert):
         mock_find.return_value = None
         mock_kb_find.return_value = None
@@ -3050,7 +3009,7 @@ class TestDynamicDualAuthAndMultiDomain(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(any(c.startswith('access_token=') for c in set_cookies))
 
     def test_dynamic_key_func_keys_user_from_bearer(self):
-        from main import dynamic_key_func
+        from app.core.rate_limits import dynamic_key_func
         from auth import create_access_token
 
         token = create_access_token({"sub": "key_user@test.com"})
@@ -3058,6 +3017,7 @@ class TestDynamicDualAuthAndMultiDomain(unittest.IsolatedAsyncioTestCase):
         mock_req.cookies = {}
         mock_req.headers = {"authorization": f"Bearer {token}"}
 
+        mock_req.app = app
         key = dynamic_key_func(mock_req)
         self.assertEqual(key, "user:key_user@test.com")
 
@@ -3078,10 +3038,10 @@ class TestDynamicDualAuthAndMultiDomain(unittest.IsolatedAsyncioTestCase):
         response = client.options('/api/login', headers=headers)
         self.assertNotEqual(response.headers.get('Access-Control-Allow-Origin'), 'https://evil-attacker.com')
 
-    @patch('main.knowledge_bases_collection.find_one', new_callable=AsyncMock)
-    @patch('main.sessions_collection.find_one', new_callable=AsyncMock)
-    @patch('main.users_collection.find_one', new_callable=AsyncMock)
-    @patch('main.chats_collection.insert_one', new_callable=AsyncMock)
+    @patch.object(runtime.mongo.knowledge_bases_collection, "find_one", new_callable=AsyncMock)
+    @patch.object(runtime.mongo.sessions_collection, "find_one", new_callable=AsyncMock)
+    @patch.object(runtime.mongo.users_collection, "find_one", new_callable=AsyncMock)
+    @patch.object(runtime.mongo.chats_collection, "insert_one", new_callable=AsyncMock)
     def test_csrf_bearer_only_allowed_with_valid_origin(self, mock_insert, mock_find, mock_session_find, mock_kb_find):
         from auth import create_access_token, decode_access_token
         from datetime import datetime, timedelta, timezone
@@ -3097,7 +3057,7 @@ class TestDynamicDualAuthAndMultiDomain(unittest.IsolatedAsyncioTestCase):
         )
         self.assertEqual(response.status_code, 200)
 
-    @patch('main.users_collection.find_one', new_callable=AsyncMock)
+    @patch.object(runtime.mongo.users_collection, "find_one", new_callable=AsyncMock)
     def test_csrf_bearer_only_blocked_with_invalid_origin(self, mock_find):
         from auth import create_access_token
         mock_find.return_value = {"email": "dual@test.com", "fullname": "Dual User"}
@@ -3121,7 +3081,7 @@ class TestDynamicDualAuthAndMultiDomain(unittest.IsolatedAsyncioTestCase):
         response2 = client.options('/api/chats', headers=headers2)
         self.assertNotEqual(response2.headers.get('Access-Control-Allow-Origin'), 'https://random-tenant.vercel.app')
 
-    @patch('main.users_collection.find_one', new_callable=AsyncMock)
+    @patch.object(runtime.mongo.users_collection, "find_one", new_callable=AsyncMock)
     def test_hacker_arbitrary_vercel_subdomain_csrf_blocked(self, mock_find):
         from auth import create_access_token
         mock_find.return_value = {"email": "dual@test.com", "fullname": "Dual User"}
@@ -3137,8 +3097,7 @@ class TestDynamicDualAuthAndMultiDomain(unittest.IsolatedAsyncioTestCase):
         self.assertIn("CSRF validation failed", response.json().get("detail", ""))
 
     def test_hacker_spoofed_cyphr_domain_samesite_detection(self):
-        import main
-        main.IS_PRODUCTION = True
+        runtime.settings.is_production = True
         try:
             # Subdomain spoof: attacker owns cyphr.cfd.attacker.com
             response = client.get('/api/csrf', headers={'Origin': 'https://cyphr.cfd.attacker.com'})
@@ -3155,19 +3114,18 @@ class TestDynamicDualAuthAndMultiDomain(unittest.IsolatedAsyncioTestCase):
             self.assertIsNotNone(csrf_cookie2)
             self.assertIn('samesite=none', csrf_cookie2.lower())
         finally:
-            main.IS_PRODUCTION = False
+            runtime.settings.is_production = False
 
     def test_production_origins_rejects_plain_http(self):
-        import main
-        main.IS_PRODUCTION = True
+        runtime.settings.is_production = True
         try:
-            origins = main.get_allowed_origins()
+            origins = runtime.security.get_allowed_origins()
             self.assertIn("https://cyphr.cfd", origins)
             self.assertIn("https://www.cyphr.cfd", origins)
             self.assertNotIn("http://cyphr.cfd", origins)
             self.assertNotIn("http://www.cyphr.cfd", origins)
         finally:
-            main.IS_PRODUCTION = False
+            runtime.settings.is_production = False
 
     def test_github_oauth_invalid_state_evicts_cookie(self):
         # Invalid state should reject and delete github_oauth_state cookie
@@ -3196,12 +3154,12 @@ class TestDynamicDualAuthAndMultiDomain(unittest.IsolatedAsyncioTestCase):
         self.assertIsNotNone(state_cookie)
         self.assertTrue('max-age=0' in state_cookie.lower() or 'expires=' in state_cookie.lower())
 
-    @patch('main.knowledge_bases_collection.find_one', new_callable=AsyncMock)
-    @patch('main.oauth_exchanges_collection.insert_one', new_callable=AsyncMock)
+    @patch.object(runtime.mongo.knowledge_bases_collection, "find_one", new_callable=AsyncMock)
+    @patch.object(runtime.mongo.oauth_exchanges_collection, "insert_one", new_callable=AsyncMock)
     @patch('httpx.AsyncClient.post')
     @patch('httpx.AsyncClient.get')
-    @patch('main.users_collection.find_one', new_callable=AsyncMock)
-    @patch('main.users_collection.insert_one', new_callable=AsyncMock)
+    @patch.object(runtime.mongo.users_collection, "find_one", new_callable=AsyncMock)
+    @patch.object(runtime.mongo.users_collection, "insert_one", new_callable=AsyncMock)
     def test_github_oauth_success_uses_hash_fragment_and_evicts_cookie(
         self, mock_insert, mock_find, mock_http_get, mock_http_post, mock_exchange_insert, mock_kb_find
     ):
@@ -3230,9 +3188,8 @@ class TestDynamicDualAuthAndMultiDomain(unittest.IsolatedAsyncioTestCase):
         mock_emails_resp.json.return_value = [{"email": "gh_user@test.com", "primary": True, "verified": True}]
         mock_http_get.side_effect = [mock_user_resp, mock_emails_resp]
 
-        import main
         _gh_cb = "http://localhost:8000/api/auth/github/callback"
-        gh_state, gh_tx = main.create_oauth_state("github", return_origin="http://localhost:5173", redirect_uri=_gh_cb)
+        gh_state, gh_tx = runtime.identity.create_oauth_state("github", return_origin="http://localhost:5173", redirect_uri=_gh_cb)
         with temporary_cookies(client, {'github_oauth_state': gh_state, 'github_oauth_tx': gh_tx, 'github_oauth_redirect_uri': _gh_cb}):
             response = client.get(
                 f'/api/auth/github/callback?code=good_code&state={gh_state}',
@@ -3290,11 +3247,10 @@ class TestDynamicDualAuthAndMultiDomain(unittest.IsolatedAsyncioTestCase):
         self.assertIsNotNone(return_cookie)
         self.assertIn('https://cyphr-rag.vercel.app', return_cookie)
 
-    @patch('main.GOOGLE_CLIENT_SECRET', None)
+    @patch.object(runtime.settings, "google_client_secret", None)
     def test_google_callback_missing_secret_returns_error(self):
-        import main
         _g_cb = "http://localhost:8000/api/auth/google/callback"
-        g_state, g_tx = main.create_oauth_state("google", return_origin="http://localhost:5173", redirect_uri=_g_cb)
+        g_state, g_tx = runtime.identity.create_oauth_state("google", return_origin="http://localhost:5173", redirect_uri=_g_cb)
         with temporary_cookies(client, {'google_oauth_state': g_state, 'google_oauth_tx': g_tx, 'google_oauth_redirect_uri': _g_cb}):
             response = client.get(
                 f'/api/auth/google/callback?code=mock_code&state={g_state}',
@@ -3303,13 +3259,13 @@ class TestDynamicDualAuthAndMultiDomain(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(response.status_code, 307)
         self.assertIn('error=Authentication+failed+-+server+misconfigured', response.headers.get('location', ''))
 
-    @patch('main.GOOGLE_CLIENT_SECRET', 'test_secret')
-    @patch('main.knowledge_bases_collection.find_one', new_callable=AsyncMock)
-    @patch('main.oauth_exchanges_collection.insert_one', new_callable=AsyncMock)
+    @patch.object(runtime.settings, "google_client_secret", 'test_secret')
+    @patch.object(runtime.mongo.knowledge_bases_collection, "find_one", new_callable=AsyncMock)
+    @patch.object(runtime.mongo.oauth_exchanges_collection, "insert_one", new_callable=AsyncMock)
     @patch('httpx.AsyncClient.post')
-    @patch('main.id_token.verify_oauth2_token')
-    @patch('main.users_collection.find_one', new_callable=AsyncMock)
-    @patch('main.users_collection.insert_one', new_callable=AsyncMock)
+    @patch.object(authentication.id_token, "verify_oauth2_token")
+    @patch.object(runtime.mongo.users_collection, "find_one", new_callable=AsyncMock)
+    @patch.object(runtime.mongo.users_collection, "insert_one", new_callable=AsyncMock)
     def test_google_oauth_success_multi_domain_hash_token(
         self, mock_insert, mock_find, mock_verify, mock_http_post, mock_exchange_insert, mock_kb_find
     ):
@@ -3320,9 +3276,8 @@ class TestDynamicDualAuthAndMultiDomain(unittest.IsolatedAsyncioTestCase):
         mock_http_post.return_value = mock_token_resp
         mock_verify.return_value = {"sub": "g-sub-1", "email": "google_user@test.com", "name": "Google User", "email_verified": True}
 
-        import main
         _g_cb = "http://localhost:8000/api/auth/google/callback"
-        g_state, g_tx = main.create_oauth_state("google", return_origin="https://cyphr-rag.vercel.app", redirect_uri=_g_cb)
+        g_state, g_tx = runtime.identity.create_oauth_state("google", return_origin="https://cyphr-rag.vercel.app", redirect_uri=_g_cb)
         cookies = {
             'google_oauth_state': g_state,
             'google_oauth_tx': g_tx,
@@ -3355,9 +3310,9 @@ class TestDynamicDualAuthAndMultiDomain(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn('attacker-site.com', return_cookie)
         self.assertIn('localhost:5173', return_cookie)
 
-    @patch("services.collection")
+    @patch.object(database.standalone_store(), "collection")
     @patch("embeddings.JinaEmbeddingProvider.embed_query", new_callable=AsyncMock)
-    @patch("services.get_provider_client")
+    @patch("llm_providers.ProviderClients.get_provider_client")
     async def test_rag_prompt_context_boundary_fencing(self, mock_provider, mock_embed, mock_coll):
         from services import generate_chat_response
         mock_embed.return_value = [0.1] * 768
@@ -3390,32 +3345,31 @@ class TestDynamicDualAuthAndMultiDomain(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Confidential financial data.", system_msg)
 
     def test_one_year_domain_fallback_vercel_mirror_resilience(self):
-        import main
         from auth import create_access_token
 
         # When cyphr.cfd expires after 1 year, the primary mirror is https://cyphr-rag.vercel.app
         mirror_origin = "https://cyphr-rag.vercel.app"
-        self.assertTrue(main.is_origin_allowed(mirror_origin))
+        self.assertTrue(runtime.security.is_origin_allowed(mirror_origin))
 
         # Dynamic SameSite returns 'none' for the cross-site Vercel mirror in production
         mock_req = MagicMock()
         mock_req.headers = {"origin": mirror_origin}
-        orig_prod = main.IS_PRODUCTION
-        main.IS_PRODUCTION = True
+        orig_prod = runtime.settings.is_production
+        runtime.settings.is_production = True
         try:
-            samesite = main.get_cookie_samesite(mock_req)
+            samesite = runtime.security.get_cookie_samesite(mock_req)
             self.assertEqual(samesite, "none")
         finally:
-            main.IS_PRODUCTION = orig_prod
+            runtime.settings.is_production = orig_prod
 
         # Dual auth fallback via Bearer header works independently of cross-site cookies
         from auth import decode_access_token
         from datetime import datetime, timedelta, timezone
         token = create_access_token({"sub": "uid-fallback-mirror", "email": "fallback_tenant@cyphr.io"})
         with (
-            patch('main.users_collection.find_one', new_callable=AsyncMock) as mock_find,
-            patch('main.sessions_collection.find_one', new_callable=AsyncMock) as mock_session_find,
-            patch('main.knowledge_bases_collection.find_one', new_callable=AsyncMock) as mock_kb_find,
+            patch.object(runtime.mongo.users_collection, "find_one", new_callable=AsyncMock) as mock_find,
+            patch.object(runtime.mongo.sessions_collection, "find_one", new_callable=AsyncMock) as mock_session_find,
+            patch.object(runtime.mongo.knowledge_bases_collection, "find_one", new_callable=AsyncMock) as mock_kb_find,
         ):
             mock_find.return_value = {
                 "user_id": "uid-fallback-mirror",
@@ -3439,13 +3393,13 @@ class TestDynamicDualAuthAndMultiDomain(unittest.IsolatedAsyncioTestCase):
     # ENTERPRISE RAG ARCHITECTURE & CONVERSATIONAL MEMORY VERIFICATION
     # =========================================================================
 
-    @patch("main.knowledge_bases_collection.find_one", new_callable=AsyncMock)
-    @patch("main.chats_collection.find_one", new_callable=AsyncMock)
-    @patch("main.chats_collection.update_one", new_callable=AsyncMock)
-    @patch("main.generate_chat_response", new_callable=AsyncMock)
+    @patch.object(runtime.mongo.knowledge_bases_collection, "find_one", new_callable=AsyncMock)
+    @patch.object(runtime.mongo.chats_collection, "find_one", new_callable=AsyncMock)
+    @patch.object(runtime.mongo.chats_collection, "update_one", new_callable=AsyncMock)
+    @patch.object(runtime.retrieval, "generate_chat_response", new_callable=AsyncMock)
     def test_enterprise_rag_chat_endpoint_forwards_history(self, mock_generate, mock_update, mock_find, mock_kb_find):
         """Verify /chat endpoint forwards existing conversational history to generate_chat_response."""
-        from main import get_current_user
+        from app.core.dependencies import get_current_user
         mock_kb_find.return_value = _mock_kb_doc()
         app.dependency_overrides[get_current_user] = lambda: {
             "user_id": TEST_USER_ID,
@@ -3482,9 +3436,9 @@ class TestDynamicDualAuthAndMultiDomain(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(kwargs["chat_history"]), 2)
         self.assertEqual(kwargs["chat_history"][0]["content"], "List my projects, all of them")
 
-    @patch("services.collection")
+    @patch.object(database.standalone_store(), "collection")
     @patch("embeddings.JinaEmbeddingProvider.embed_query", new_callable=AsyncMock)
-    @patch("services.get_provider_client")
+    @patch("llm_providers.ProviderClients.get_provider_client")
     async def test_enterprise_rag_conversational_memory_passed_to_llm(self, mock_provider, mock_embed, mock_coll):
         """Verify prior turns in chat_history are passed into LLM messages payload, eliminating Turn 4 amnesia."""
         from services import generate_chat_response
@@ -3547,7 +3501,7 @@ class TestDynamicDualAuthAndMultiDomain(unittest.IsolatedAsyncioTestCase):
             {"role": "user", "content": "What is in my resume?"},
             {"role": "assistant", "content": "Your resume details software engineering experience."}
         ]
-        with patch("services.get_provider_client", return_value=(mock_client, "groq", "openai/gpt-oss-20b")):
+        with patch("llm_providers.ProviderClients.get_provider_client", return_value=(mock_client, "groq", "openai/gpt-oss-20b")):
             condensed = await condense_query_with_history("Only 2 projects ??", history)
             self.assertEqual(condensed, "List all software engineering projects in resume")
             mock_client.chat.completions.create.assert_called_once()
@@ -3557,7 +3511,7 @@ class TestDynamicDualAuthAndMultiDomain(unittest.IsolatedAsyncioTestCase):
 
         # Graceful fallback on exception / rate limit
         mock_client.chat.completions.create.side_effect = Exception("Groq 429 Rate Limit Exceeded")
-        with patch("services.get_provider_client", return_value=(mock_client, "groq", "openai/gpt-oss-20b")):
+        with patch("llm_providers.ProviderClients.get_provider_client", return_value=(mock_client, "groq", "openai/gpt-oss-20b")):
             fallback_res = await condense_query_with_history("Only 2 projects ??", history)
             self.assertEqual(fallback_res, "Only 2 projects ??")
 
@@ -3590,9 +3544,9 @@ class TestDynamicDualAuthAndMultiDomain(unittest.IsolatedAsyncioTestCase):
         matched_krypton = match_target_document("What about KRYPTON?", filenames, chat_history=history)
         self.assertEqual(matched_krypton, "Vittal_JG_Resume.pdf")
 
-    @patch("services.extract_text_from_pdf")
-    @patch("services.collection.insert_many", new_callable=AsyncMock)
-    @patch("services.get_embedding_provider")
+    @patch("app.domains.ingestion.extract_text_from_pdf")
+    @patch.object(database.standalone_store().collection, "insert_many", new_callable=AsyncMock)
+    @patch("embeddings.EmbeddingClients.get_embedding_provider")
     async def test_enterprise_rag_contextual_section_propagation(self, mock_get_provider, mock_insert, mock_extract):
         """Verify section headers propagate across page boundaries so Page 2 inherits Section: PROJECTS."""
         from services import process_and_store_document, detect_section_header
@@ -3629,9 +3583,9 @@ class TestDynamicDualAuthAndMultiDomain(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(all(d.get("section") == "PROJECTS" for d in page_2_docs))
         self.assertIn("[Section: PROJECTS]", page_2_docs[0]["text"])
 
-    @patch("services.collection")
+    @patch.object(database.standalone_store(), "collection")
     @patch("embeddings.JinaEmbeddingProvider.embed_query", new_callable=AsyncMock)
-    @patch("services.get_provider_client")
+    @patch("llm_providers.ProviderClients.get_provider_client")
     async def test_enterprise_rag_adaptive_top_k_retrieval(self, mock_provider, mock_embed, mock_coll):
         """Verify aggregation queries expand retrieval depth to limit 12 while standard queries use 6."""
         from services import generate_chat_response
@@ -3688,9 +3642,9 @@ class TestDynamicDualAuthAndMultiDomain(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(mock_post.call_count, 1)
             await provider.close()
 
-    @patch("services.collection")
+    @patch.object(database.standalone_store(), "collection")
     @patch("embeddings.JinaEmbeddingProvider.embed_query", new_callable=AsyncMock)
-    @patch("services.get_provider_client")
+    @patch("llm_providers.ProviderClients.get_provider_client")
     async def test_enterprise_rag_5_turn_conversational_recall(self, mock_provider, mock_embed, mock_coll):
         """Verify that across 5 conversational turns, Turn 1 remains present in the LLM context."""
         from services import generate_chat_response
@@ -3736,9 +3690,9 @@ class TestDynamicDualAuthAndMultiDomain(unittest.IsolatedAsyncioTestCase):
         self.assertIn("List my projects, all of them", user_queries)
         self.assertIn("What was my first question in this conversation?", user_queries)
 
-    @patch("services.collection")
+    @patch.object(database.standalone_store(), "collection")
     @patch("embeddings.JinaEmbeddingProvider.embed_query", new_callable=AsyncMock)
-    @patch("services.get_provider_client")
+    @patch("llm_providers.ProviderClients.get_provider_client")
     async def test_enterprise_rag_precision_multi_page_and_meta_citations(self, mock_provider, mock_embed, mock_coll):
         """Verify multi-page citations are captured for multi-page answers and suppressed for conversational meta-queries."""
         from services import generate_chat_response
@@ -3779,7 +3733,7 @@ class TestDynamicDualAuthAndMultiDomain(unittest.IsolatedAsyncioTestCase):
     # Privacy Browser / Third-Party Cookie Blocked (Helium & Mobile Chrome) Tests
     # =========================================================================
 
-    @patch('main.users_collection.find_one')
+    @patch.object(runtime.mongo.users_collection, "find_one")
     def test_csrf_cookie_blocked_valid_signed_header_allowed_on_login(self, mock_find):
         """Verify that when privacy browsers block 3rd-party cookies, a valid signed CSRF header allows login."""
         async def mock_none(*args, **kwargs): return None
@@ -3802,11 +3756,11 @@ class TestDynamicDualAuthAndMultiDomain(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(response.status_code, 401)
         self.assertIn("Invalid email or password", response.json().get("detail", ""))
 
-    @patch('main.knowledge_bases_collection.insert_one', new_callable=AsyncMock)
-    @patch('main.knowledge_bases_collection.find_one', new_callable=AsyncMock)
-    @patch('main.sessions_collection.insert_one', new_callable=AsyncMock)
-    @patch('main.users_collection.find_one')
-    @patch('main.users_collection.insert_one')
+    @patch.object(runtime.mongo.knowledge_bases_collection, "insert_one", new_callable=AsyncMock)
+    @patch.object(runtime.mongo.knowledge_bases_collection, "find_one", new_callable=AsyncMock)
+    @patch.object(runtime.mongo.sessions_collection, "insert_one", new_callable=AsyncMock)
+    @patch.object(runtime.mongo.users_collection, "find_one")
+    @patch.object(runtime.mongo.users_collection, "insert_one")
     def test_csrf_cookie_blocked_valid_signed_header_allowed_on_register(self, mock_insert, mock_find, mock_session_insert, mock_kb_find, mock_kb_insert):
         """Verify that when privacy browsers block 3rd-party cookies, registration succeeds with signed CSRF header."""
         async def mock_none(*args, **kwargs): return None
@@ -3863,7 +3817,7 @@ class TestDynamicDualAuthAndMultiDomain(unittest.IsolatedAsyncioTestCase):
 
     def test_csrf_cookie_blocked_expired_signed_header_rejected(self):
         """Verify that an expired signed CSRF token (> 24h) without a cookie is rejected with 403."""
-        from main import SECRET_KEY
+        SECRET_KEY = runtime.settings.tokens.secret_key
         import hmac
         import hashlib
         import time
@@ -3911,7 +3865,7 @@ class TestDynamicDualAuthAndMultiDomain(unittest.IsolatedAsyncioTestCase):
     def test_set_secure_cookie_python_312_compatibility_no_value_error(self):
         """Verify set_secure_cookie never raises ValueError under Python 3.12 (CI/Docker) and outputs Partitioned."""
         from starlette.responses import Response
-        from main import set_secure_cookie
+        from app.core.security import set_secure_cookie
 
         r = Response()
         with patch('sys.version_info', (3, 12, 0)):
@@ -3927,7 +3881,7 @@ class TestDynamicDualAuthAndMultiDomain(unittest.IsolatedAsyncioTestCase):
     def test_set_secure_cookie_lax_no_partitioned(self):
         """Verify set_secure_cookie does not append Partitioned when SameSite=lax."""
         from starlette.responses import Response
-        from main import set_secure_cookie
+        from app.core.security import set_secure_cookie
 
         r = Response()
         set_secure_cookie(r, key="access_token", value="test_jwt", samesite="lax", secure=True)
@@ -3939,7 +3893,7 @@ class TestDynamicDualAuthAndMultiDomain(unittest.IsolatedAsyncioTestCase):
     def test_delete_secure_cookie_zeroes_age(self):
         """Verify delete_secure_cookie properly expires cookies with matched SameSite and Secure flags."""
         from starlette.responses import Response
-        from main import delete_secure_cookie
+        from app.core.security import delete_secure_cookie
 
         r = Response()
         delete_secure_cookie(r, key="access_token", samesite="none", secure=True)

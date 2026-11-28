@@ -9,7 +9,8 @@ import logging
 from collections import defaultdict
 from typing import Any
 
-from database import chats_collection, collection as documents_collection, ensure_m01_indexes, users_collection
+import database
+from database import ensure_m01_indexes
 
 logger = logging.getLogger(__name__)
 
@@ -36,9 +37,9 @@ async def run_m01_identity_migration(
     - Preserves ownership in documents and chats when canonicalizing email casing.
     - Creates unique indexes when dry_run=False and no collisions exist.
     """
-    u_col = users_col if users_col is not None else users_collection
-    d_col = docs_col if docs_col is not None else documents_collection
-    c_col = chats_col if chats_col is not None else chats_collection
+    u_col = users_col if users_col is not None else database.users_collection
+    d_col = docs_col if docs_col is not None else database.collection
+    c_col = chats_col if chats_col is not None else database.chats_collection
 
     users = await u_col.find({}).to_list(length=None)
 
