@@ -118,6 +118,12 @@ jobs:
       - name: Run provider privacy regression tests
         run: python -m pytest tests/test_m02b_provider_privacy.py tests/test_m02b_provider_logging.py -q
 
+      - name: Gate offline RAG evaluation against the frozen M-07 baseline
+        run: |
+          python -m pytest tests/test_m07_evaluation.py -q
+          python -m tests.evals.run_eval run --mode offline --json "$RUNNER_TEMP/cyphr-m07-eval.json"
+          python -m tests.evals.run_eval compare ../docs/remediation/M-07/baseline-offline.json "$RUNNER_TEMP/cyphr-m07-eval.json"
+
   # ===========================================================================
   # 3. DOCKER: Container Buildability Check
   # ===========================================================================
