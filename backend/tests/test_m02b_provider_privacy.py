@@ -84,14 +84,43 @@ def providers(monkeypatch):
 @pytest.fixture
 def chat_api(providers, monkeypatch):
     from fastapi.testclient import TestClient
+    import database
     import main
     import services
 
-    monkeypatch.setitem(main.app.dependency_overrides, main.get_current_user, lambda: {"email": "synthetic@example.test"})
+    monkeypatch.setattr(database, "M01_INDEX_STATUS", "ready")
+    monkeypatch.setattr(database, "M03_INDEX_STATUS", "ready")
+    monkeypatch.setitem(
+        main.app.dependency_overrides,
+        main.get_current_user,
+        lambda: {"user_id": "synthetic-user-id", "email": "synthetic@example.test"},
+    )
+    monkeypatch.setattr(main, "knowledge_bases_collection", MagicMock(
+        find_one=AsyncMock(return_value={
+            "kb_id": "synthetic-kb-id",
+            "user_id": "synthetic-user-id",
+            "name": "Default",
+            "is_default": True,
+        }),
+        find_one_and_update=AsyncMock(return_value={
+            "kb_id": "synthetic-kb-id",
+            "user_id": "synthetic-user-id",
+            "name": "Default",
+            "is_default": True,
+        }),
+        update_one=AsyncMock(),
+        insert_one=AsyncMock(),
+    ))
     monkeypatch.setattr(main, "chats_collection", MagicMock(
-        find_one=AsyncMock(return_value={"title": "New Conversation", "messages": [
-            {"role": "user", "content": HISTORY}, {"role": "assistant", "content": "Synthetic previous answer"}
-        ]}),
+        find_one=AsyncMock(return_value={
+            "chat_id": "synthetic-chat",
+            "user_id": "synthetic-user-id",
+            "kb_id": "synthetic-kb-id",
+            "title": "New Conversation",
+            "messages": [
+                {"role": "user", "content": HISTORY}, {"role": "assistant", "content": "Synthetic previous answer"}
+            ],
+        }),
         insert_one=AsyncMock(), update_one=AsyncMock(),
     ))
     monkeypatch.setattr(services, "collection", MagicMock(

@@ -1,6 +1,7 @@
 """Full M-02V cross-site HTTPS E2E matrix across sandboxed Chromium and Firefox."""
 
 import hashlib
+import hmac
 import http.server
 import json
 import os
@@ -538,7 +539,10 @@ def run_m02v_matrix():
             assert pg.evaluate("() => localStorage.getItem('cyphr_access_token')") is None
             pg.get_by_role("button", name="New chat").click()
             pg.wait_for_timeout(400)
-            assert mongo["chats"].count_documents({"user_email": "alice-m02v@example.com"}) == 1
+            alice_user_doc = mongo["users"].find_one({"email": "alice-m02v@example.com"})
+            assert alice_user_doc is not None and alice_user_doc.get("user_id")
+            alice_uid = alice_user_doc["user_id"]
+            assert mongo["chats"].count_documents({"user_id": alice_uid}) == 1
 
             cdp = ctx1.new_cdp_session(pg)
             all_cookies = cdp.send("Network.getAllCookies")["cookies"]
@@ -547,9 +551,13 @@ def run_m02v_matrix():
             assert part_access and part_access[0].get("partitionKey", {}).get("topLevelSite") == "https://cyphr-site-a.test"
             assert part_csrf and part_csrf[0].get("partitionKey", {}).get("topLevelSite") == "https://cyphr-site-a.test"
             pre_logout_cookie_val = part_access[0]["value"]
-            alice_session_doc = mongo["sessions"].find_one({"user_email": "alice-m02v@example.com", "revoked_at": None})
+            alice_session_doc = mongo["sessions"].find_one({"user_id": alice_uid, "revoked_at": None})
             assert alice_session_doc is not None
-            alice_binding = hashlib.sha256(f"alice-m02v@example.com:{alice_session_doc['sid']}".encode()).hexdigest()[:32]
+            alice_binding = hmac.new(
+                b"synthetic-m02v-https-jwt-secret-key-32bytes",
+                f"{alice_uid}:{alice_session_doc['sid']}".encode(),
+                hashlib.sha256,
+            ).hexdigest()
 
             # 1b. Multi-Tab Account Switch Isolation (Alice -> Bob): Tab 2 resets via BroadcastChannel AND backend blocks stale X-Session-Binding
             pg2 = ctx1.new_page()
@@ -571,7 +579,10 @@ def run_m02v_matrix():
             _wait_signed_in(pg, "Bob M02V")
             pg.get_by_role("button", name="New chat").click()
             pg.wait_for_timeout(400)
-            assert mongo["chats"].count_documents({"user_email": "bob-m02v@example.com"}) == 1
+            bob_user_doc = mongo["users"].find_one({"email": "bob-m02v@example.com"})
+            assert bob_user_doc is not None and bob_user_doc.get("user_id")
+            bob_uid = bob_user_doc["user_id"]
+            assert mongo["chats"].count_documents({"user_id": bob_uid}) == 1
 
             # Also test Alice still open in Tab 2 -> Bob switches account without Tab 2 reloading first:
             pg2.reload()
@@ -600,10 +611,9 @@ def run_m02v_matrix():
                         headers={"Origin": frontend_origin, "X-CSRF-Token": bob_csrf, "X-Session-Binding": alice_binding},
                     )
                     assert mismatch.status_code == 401 and mismatch.json()["detail"] == "Session identity mismatch"
-                assert mongo["chats"].count_documents({"user_email": "bob-m02v@example.com"}) == 1
-                assert mongo["chats"].count_documents({"user_email": "alice-m02v@example.com"}) == 1
-                assert mongo["sessions"].find_one({"sid": login_b.json()["csrf_token"].split(".")[2]}) is None or True
-                bob_sess = mongo["sessions"].find_one({"user_email": "bob-m02v@example.com", "revoked_at": None})
+                assert mongo["chats"].count_documents({"user_id": bob_uid}) == 1
+                assert mongo["chats"].count_documents({"user_id": alice_uid}) == 1
+                bob_sess = mongo["sessions"].find_one({"user_id": bob_uid, "revoked_at": None})
                 assert bob_sess is not None
 
             # 1c. Concurrent Login & Delayed Cookie-Mutating Response across Tabs (Alice delayed 1200ms vs Bob fast)
@@ -826,7 +836,7 @@ def run_m02v_matrix():
             now = datetime.now(timezone.utc)
             mongo["oauth_exchanges"].insert_one({
                 "code_hash": hashlib.sha256(raw_code.encode()).hexdigest(),
-                "user_email": "alice-m02v@example.com",
+                "user_id": alice_uid,
                 "origin": frontend_origin,
                 "tx_nonce": "n",
                 "tx_challenge": challenge,
@@ -845,7 +855,7 @@ def run_m02v_matrix():
             exp_ver = "m02v-https-expired-ver-123456"
             mongo["oauth_exchanges"].insert_one({
                 "code_hash": hashlib.sha256(exp_code.encode()).hexdigest(),
-                "user_email": "alice-m02v@example.com",
+                "user_id": alice_uid,
                 "origin": frontend_origin,
                 "tx_nonce": "n",
                 "tx_challenge": hashlib.sha256(exp_ver.encode()).hexdigest(),

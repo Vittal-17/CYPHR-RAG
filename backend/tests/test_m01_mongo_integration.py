@@ -72,18 +72,23 @@ def _restore_app_and_db_state():
         database.client,
         database.db,
         database.users_collection,
+        database.knowledge_bases_collection,
         database.collection,
         database.chats_collection,
         database.sessions_collection,
         database.oauth_exchanges_collection,
+        database.migration_state_collection,
         database.M01_INDEX_STATUS,
+        database.M03_INDEX_STATUS,
     )
     orig_main = (
         main.users_collection,
+        main.knowledge_bases_collection,
         main.collection,
         main.chats_collection,
         main.sessions_collection,
         main.oauth_exchanges_collection,
+        main.migration_state_collection,
         main.limiter.enabled,
         main.app.state.limiter.enabled,
     )
@@ -99,18 +104,23 @@ def _restore_app_and_db_state():
         database.client,
         database.db,
         database.users_collection,
+        database.knowledge_bases_collection,
         database.collection,
         database.chats_collection,
         database.sessions_collection,
         database.oauth_exchanges_collection,
+        database.migration_state_collection,
         database.M01_INDEX_STATUS,
+        database.M03_INDEX_STATUS,
     ) = orig_db
     (
         main.users_collection,
+        main.knowledge_bases_collection,
         main.collection,
         main.chats_collection,
         main.sessions_collection,
         main.oauth_exchanges_collection,
+        main.migration_state_collection,
         main.limiter.enabled,
         main.app.state.limiter.enabled,
     ) = orig_main
@@ -126,17 +136,22 @@ async def _reset_db():
     database.client = client
     database.db = db
     database.users_collection = db["users"]
+    database.knowledge_bases_collection = db["knowledge_bases"]
     database.collection = db["documents"]
     database.chats_collection = db["chats"]
     database.sessions_collection = db["sessions"]
     database.oauth_exchanges_collection = db["oauth_exchanges"]
+    database.migration_state_collection = db["migration_state"]
     database.M01_INDEX_STATUS = "uninitialized"
+    database.M03_INDEX_STATUS = "uninitialized"
 
     main.users_collection = database.users_collection
+    main.knowledge_bases_collection = database.knowledge_bases_collection
     main.collection = database.collection
     main.chats_collection = database.chats_collection
     main.sessions_collection = database.sessions_collection
     main.oauth_exchanges_collection = database.oauth_exchanges_collection
+    main.migration_state_collection = database.migration_state_collection
     if hasattr(main.limiter, "_storage") and hasattr(main.limiter._storage, "reset"):
         main.limiter._storage.reset()
     return client, db

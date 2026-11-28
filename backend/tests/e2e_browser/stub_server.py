@@ -64,16 +64,21 @@ database.client = client
 database.db = db
 database.collection = db[database.COLLECTION_NAME]
 database.users_collection = db["users"]
+database.knowledge_bases_collection = db["knowledge_bases"]
 database.chats_collection = db["chats"]
 database.sessions_collection = db["sessions"]
 database.oauth_exchanges_collection = db["oauth_exchanges"]
+database.migration_state_collection = db["migration_state"]
 database.M01_INDEX_STATUS = "ready"
+database.M03_INDEX_STATUS = "ready"
 
 main.users_collection = database.users_collection
+main.knowledge_bases_collection = database.knowledge_bases_collection
 main.chats_collection = database.chats_collection
 main.collection = database.collection
 main.sessions_collection = database.sessions_collection
 main.oauth_exchanges_collection = database.oauth_exchanges_collection
+main.migration_state_collection = database.migration_state_collection
 
 
 class _StubAsyncClient:
@@ -158,10 +163,9 @@ async def stub_idp_github(state: str):
 @main.app.on_event("startup")
 async def _init_e2e_db():
     _validate_test_db_target(MONGO_URI, DB_NAME)
-    for col_name in ("users", "chats", "sessions", "oauth_exchanges"):
+    for col_name in ("users", "knowledge_bases", "chats", database.COLLECTION_NAME, "sessions", "oauth_exchanges", "migration_state"):
         await db[col_name].delete_many({})
-    await database.ensure_m01_indexes(database.users_collection)
-    await database.ensure_m02_indexes(database.sessions_collection, database.oauth_exchanges_collection)
+    await database.ensure_indexes()
 
 
 if __name__ == "__main__":

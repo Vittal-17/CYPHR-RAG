@@ -2,7 +2,10 @@ import config
 import os
 import io
 import re
+import uuid
 import logging
+from datetime import datetime, timezone
+from typing import Awaitable, Callable
 from pypdf import PdfReader
 from database import collection
 
@@ -19,6 +22,10 @@ from llm_providers import TITLE_PROVIDER, TITLE_MODEL, create_completion, get_pr
 
 MAX_PDF_PAGES = int(os.getenv("MAX_PDF_PAGES", 200))
 MAX_CHUNKS_PER_DOCUMENT = int(os.getenv("MAX_CHUNKS_PER_DOCUMENT", 5000))
+
+
+class DocumentStorageError(RuntimeError):
+    """Raised when document chunk persistence fails with uncertain DB outcome."""
 
 COMMON_SECTION_HEADERS = {
     "PROJECTS", "TECHNICAL SKILLS", "PROFESSIONAL SUMMARY", "WORK EXPERIENCE",
@@ -96,8 +103,23 @@ def chunk_text(text: str, chunk_size: int = 1000, overlap: int = 200) -> list[st
 
     return chunks
 
-async def process_and_store_document(filename: str, pdf_bytes: bytes, user_email: str):
+async def process_and_store_document(
+    filename: str,
+    pdf_bytes: bytes,
+    user_id: str,
+    kb_id: str,
+    doc_id: str | None = None,
+    pre_insert_check: Callable[[], Awaitable[None]] | None = None,
+) -> str:
     """Extracts text, chunks it with section-awareness, generates embeddings, and stores in MongoDB."""
+    if not isinstance(user_id, str) or not user_id.strip():
+        raise ValueError("Authenticated user_id is required.")
+    if not isinstance(kb_id, str) or not kb_id.strip():
+        raise ValueError("Authenticated kb_id is required.")
+    clean_user_id = user_id.strip()
+    clean_kb_id = kb_id.strip()
+    resolved_doc_id = doc_id.strip() if isinstance(doc_id, str) and doc_id.strip() else str(uuid.uuid4())
+
     pages_data = extract_text_from_pdf(pdf_bytes)
 
     all_chunks_info = []
@@ -161,28 +183,36 @@ async def process_and_store_document(filename: str, pdf_bytes: bytes, user_email
             logger.warning("Upload aborted because document embedding failed.")
             raise RuntimeError("Failed to generate embeddings. Upload aborted.") from None
 
+        now = datetime.now(timezone.utc)
         for chunk_info, emb in zip(batch, batch_embeddings):
             doc_item = {
+                "chunk_id": str(uuid.uuid4()),
+                "doc_id": resolved_doc_id,
+                "user_id": clean_user_id,
+                "kb_id": clean_kb_id,
                 "filename": filename,
                 "page": chunk_info["page"],
                 "chunk_index": chunk_info["chunk_index"],
                 "text": chunk_info["text"],
                 "embedding": emb,
-                "user_email": user_email,
                 "embedding_provider": getattr(provider, "provider_id", "jina"),
                 "embedding_model": getattr(provider, "model_id", "jina-embeddings-v3"),
-                "embedding_dimensions": getattr(provider, "dimensions", 768)
+                "embedding_dimensions": getattr(provider, "dimensions", 768),
+                "created_at": now,
             }
             if chunk_info.get("section"):
                 doc_item["section"] = chunk_info["section"]
             docs_to_insert.append(doc_item)
 
     if docs_to_insert:
+        if pre_insert_check is not None:
+            await pre_insert_check()
         try:
             await collection.insert_many(docs_to_insert)
         except Exception:
             logger.error("Document storage failed. Upload aborted.")
-            raise RuntimeError("Database insertion failed. Upload aborted.") from None
+            raise DocumentStorageError("Database insertion failed. Upload aborted.") from None
+    return resolved_doc_id
 
 def match_target_document(query: str, all_filenames: list[str], chat_history: list[dict] | None = None) -> str | None:
     """Matches query to a specific document via exact filename, extension-free stem, document aliases, or conversational affinity."""
@@ -291,26 +321,48 @@ async def condense_query_with_history(query: str, chat_history: list[dict] | Non
 
 async def generate_chat_response(
     query: str,
-    user_email: str,
+    user_id: str,
+    kb_id: str,
     provider_id: str | None = None,
     model_id: str | None = None,
     chat_history: list[dict] | None = None,
+    target_doc_id: str | None = None,
 ) -> str:
-    """Searches MongoDB for relevant chunks, isolates tenant data, and formats a sourced response."""
+    """Searches MongoDB for relevant chunks, isolates tenant and KB data, and formats a sourced response."""
+    if not isinstance(user_id, str) or not user_id.strip():
+        raise ValueError("Authenticated user_id is required.")
+    if not isinstance(kb_id, str) or not kb_id.strip():
+        raise ValueError("Authenticated kb_id is required.")
+    clean_user_id = user_id.strip()
+    clean_kb_id = kb_id.strip()
+
     client, _, resolved_model = get_provider_client(provider_id, model_id)
     provider = get_embedding_provider()
 
-    # 1. Query database for all unique filenames belonging to the user efficiently
-    all_filenames = await collection.distinct("filename", {"user_email": user_email})
+    # 1. Query database for all unique filenames belonging to the authenticated user & KB
+    all_filenames = await collection.distinct("filename", {"user_id": clean_user_id, "kb_id": clean_kb_id})
 
     # 2. Match Target Document with affinity and alias support
     target_filename = match_target_document(query, all_filenames, chat_history)
 
-    # 3. Dynamic Vector Search Filtering (Strict multi-tenant isolation)
+    # 3. Dynamic Vector Search Filtering (Strict multi-tenant + KB + embedding provenance isolation)
     vector_filter = {
-        "user_email": {"$eq": user_email}
+        "user_id": {"$eq": clean_user_id},
+        "kb_id": {"$eq": clean_kb_id},
     }
-    if target_filename:
+    emb_provider = getattr(provider, "provider_id", None)
+    emb_model = getattr(provider, "model_id", None)
+    emb_dimensions = getattr(provider, "dimensions", None)
+    if isinstance(emb_provider, str) and emb_provider.strip():
+        vector_filter["embedding_provider"] = {"$eq": emb_provider.strip()}
+    if isinstance(emb_model, str) and emb_model.strip():
+        vector_filter["embedding_model"] = {"$eq": emb_model.strip()}
+    if isinstance(emb_dimensions, int) and not isinstance(emb_dimensions, bool) and emb_dimensions > 0:
+        vector_filter["embedding_dimensions"] = {"$eq": emb_dimensions}
+
+    if isinstance(target_doc_id, str) and target_doc_id.strip():
+        vector_filter["doc_id"] = {"$eq": target_doc_id.strip()}
+    elif target_filename:
         vector_filter["filename"] = {"$eq": target_filename}
 
     # 4. Condense conversational follow-up query if applicable (0 extra LLM calls on turn 1)
@@ -348,6 +400,9 @@ async def generate_chat_response(
                 "text": 1,
                 "filename": 1,
                 "page": 1,
+                "doc_id": 1,
+                "kb_id": 1,
+                "chunk_id": 1,
                 "score": {"$meta": "vectorSearchScore"}
             }
         }

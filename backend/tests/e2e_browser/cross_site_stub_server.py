@@ -86,16 +86,21 @@ database.client = client
 database.db = db
 database.collection = db[database.COLLECTION_NAME]
 database.users_collection = db["users"]
+database.knowledge_bases_collection = db["knowledge_bases"]
 database.chats_collection = db["chats"]
 database.sessions_collection = db["sessions"]
 database.oauth_exchanges_collection = db["oauth_exchanges"]
+database.migration_state_collection = db["migration_state"]
 database.M01_INDEX_STATUS = "ready"
+database.M03_INDEX_STATUS = "ready"
 
 main.users_collection = database.users_collection
+main.knowledge_bases_collection = database.knowledge_bases_collection
 main.chats_collection = database.chats_collection
 main.collection = database.collection
 main.sessions_collection = database.sessions_collection
 main.oauth_exchanges_collection = database.oauth_exchanges_collection
+main.migration_state_collection = database.migration_state_collection
 
 _real_async_client_cls = httpx.AsyncClient
 
@@ -189,10 +194,18 @@ def _prepare_e2e_db_sync() -> None:
         try:
             tmp_db = tmp_client[DB_NAME]
             if not SKIP_DB_RESET:
-                for col_name in ("users", "chats", "sessions", "oauth_exchanges"):
+                for col_name in ("users", "knowledge_bases", "chats", database.COLLECTION_NAME, "sessions", "oauth_exchanges", "migration_state"):
                     await tmp_db[col_name].delete_many({})
             await database.ensure_m01_indexes(tmp_db["users"])
-            await database.ensure_m02_indexes(tmp_db["sessions"], tmp_db["oauth_exchanges"])
+            await database.ensure_m03_indexes(
+                users_col=tmp_db["users"],
+                kbs_col=tmp_db["knowledge_bases"],
+                sessions_col=tmp_db["sessions"],
+                oauth_exchanges_col=tmp_db["oauth_exchanges"],
+                chats_col=tmp_db["chats"],
+                docs_col=tmp_db[database.COLLECTION_NAME],
+                migration_col=tmp_db["migration_state"],
+            )
         finally:
             tmp_client.close()
 

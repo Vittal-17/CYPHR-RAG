@@ -65,14 +65,21 @@ async def _with_m02_db(coro_fn, uri: str = TEST_MONGO_URI, db_name: str = TEST_D
     db = client[db_name]
     try:
         await client.admin.command("ping")
-        await db["users"].drop()
-        await db["sessions"].drop()
-        await db["oauth_exchanges"].drop()
+        for col_name in ("users", "knowledge_bases", "sessions", "oauth_exchanges", "chats", database.COLLECTION_NAME, "migration_state"):
+            await db[col_name].drop()
         await database.ensure_m01_indexes(db["users"])
-        await database.ensure_m02_indexes(db["sessions"], db["oauth_exchanges"])
+        await database.ensure_m03_indexes(
+            users_col=db["users"],
+            kbs_col=db["knowledge_bases"],
+            sessions_col=db["sessions"],
+            oauth_exchanges_col=db["oauth_exchanges"],
+            chats_col=db["chats"],
+            docs_col=db[database.COLLECTION_NAME],
+            migration_col=db["migration_state"],
+        )
         if hasattr(main.limiter, "_storage") and hasattr(main.limiter._storage, "reset"):
             main.limiter._storage.reset()
-        if hasattr(main.app.state, "limiter") and hasattr(main.app.state.limiter, "_storage") and hasattr(main.app.state.limiter._storage, "reset"):
+        if hasattr(main.app.state, "limiter") and hasattr(main.app.state, "limiter") and hasattr(main.app.state.limiter, "_storage") and hasattr(main.app.state.limiter._storage, "reset"):
             main.app.state.limiter._storage.reset()
         orig_limiter_enabled = main.limiter.enabled
         orig_state_limiter_enabled = getattr(getattr(main.app.state, "limiter", None), "enabled", True)
@@ -83,12 +90,21 @@ async def _with_m02_db(coro_fn, uri: str = TEST_MONGO_URI, db_name: str = TEST_D
         try:
             with (
                 patch.object(database, "users_collection", db["users"]),
+                patch.object(database, "knowledge_bases_collection", db["knowledge_bases"]),
                 patch.object(database, "sessions_collection", db["sessions"]),
                 patch.object(database, "oauth_exchanges_collection", db["oauth_exchanges"]),
+                patch.object(database, "chats_collection", db["chats"]),
+                patch.object(database, "collection", db[database.COLLECTION_NAME]),
+                patch.object(database, "migration_state_collection", db["migration_state"]),
                 patch.object(main, "users_collection", db["users"]),
+                patch.object(main, "knowledge_bases_collection", db["knowledge_bases"]),
                 patch.object(main, "sessions_collection", db["sessions"]),
                 patch.object(main, "oauth_exchanges_collection", db["oauth_exchanges"]),
+                patch.object(main, "chats_collection", db["chats"]),
+                patch.object(main, "collection", db[database.COLLECTION_NAME]),
+                patch.object(main, "migration_state_collection", db["migration_state"]),
                 patch.object(database, "M01_INDEX_STATUS", "ready"),
+                patch.object(database, "M03_INDEX_STATUS", "ready"),
             ):
                 await coro_fn(db)
         finally:
@@ -96,9 +112,8 @@ async def _with_m02_db(coro_fn, uri: str = TEST_MONGO_URI, db_name: str = TEST_D
             if hasattr(main.app.state, "limiter"):
                 main.app.state.limiter.enabled = orig_state_limiter_enabled
     finally:
-        await db["users"].drop()
-        await db["sessions"].drop()
-        await db["oauth_exchanges"].drop()
+        for col_name in ("users", "knowledge_bases", "sessions", "oauth_exchanges", "chats", database.COLLECTION_NAME, "migration_state"):
+            await db[col_name].drop()
         client.close()
 
 
@@ -108,7 +123,7 @@ def test_m02_indexes_created_in_real_mongo():
         e_idx = await db["oauth_exchanges"].index_information()
         assert "uniq_sessions_sid" in s_idx
         assert s_idx["uniq_sessions_sid"]["unique"] is True
-        assert "idx_sessions_user_email" in s_idx
+        assert "idx_sessions_user_id" in s_idx
         assert "ttl_sessions_expires_at" in s_idx
         assert s_idx["ttl_sessions_expires_at"]["expireAfterSeconds"] == 0
 
@@ -135,6 +150,7 @@ def test_m02_login_logout_replay_and_legacy_jwt_rejection():
             )
             assert reg_res.status_code == 200
             reg_data = reg_res.json()
+            alice_uid = reg_data["user"]["user_id"]
             bearer_token = reg_data["access_token"]
             cookie_token = client.cookies.get("access_token")
             new_csrf = reg_data["csrf_token"]
@@ -152,7 +168,7 @@ def test_m02_login_logout_replay_and_legacy_jwt_rejection():
             now_ts = int(datetime.now(timezone.utc).timestamp())
             expired_bearer_same_sid = pyjwt.encode(
                 {
-                    "sub": "alice@example.com",
+                    "sub": alice_uid,
                     "sid": cookie_payload["sid"],
                     "iat": now_ts - 960,
                     "exp": now_ts - 60,
@@ -172,7 +188,7 @@ def test_m02_login_logout_replay_and_legacy_jwt_rejection():
             assert still_valid_cookie_res.status_code == 200
 
             # Conflicting same-user sid (cookie sid != Bearer sid) is rejected (401)
-            other_sid_jwt = auth.create_access_token({"sub": "alice@example.com"})
+            other_sid_jwt = auth.create_access_token({"sub": alice_uid})
             conflict_res = await client.get(
                 "/api/me",
                 headers={"Authorization": f"Bearer {other_sid_jwt}", "Origin": "http://localhost:5173"},
@@ -185,7 +201,7 @@ def test_m02_login_logout_replay_and_legacy_jwt_rejection():
 
             import jwt as pyjwt
             legacy_jwt = pyjwt.encode(
-                {"sub": "alice@example.com", "exp": datetime.now(timezone.utc) + timedelta(minutes=30)},
+                {"sub": alice_uid, "exp": datetime.now(timezone.utc) + timedelta(minutes=30)},
                 auth.SECRET_KEY,
                 algorithm=auth.ALGORITHM,
             )
@@ -196,7 +212,7 @@ def test_m02_login_logout_replay_and_legacy_jwt_rejection():
                 )
                 assert legacy_res.status_code == 401
 
-                orphan_jwt = auth.create_access_token({"sub": "alice@example.com"})
+                orphan_jwt = auth.create_access_token({"sub": alice_uid})
                 orphan_res = await anon_client.get(
                     "/api/me",
                     headers={"Authorization": f"Bearer {orphan_jwt}", "Origin": "http://localhost:5173"},
@@ -226,18 +242,19 @@ def test_m02_expired_session_rejected():
     async def _run(db):
         await db["users"].insert_one(
             {
+                "user_id": "bob-expired-uid",
                 "fullname": "Bob Expired",
                 "email": "bob@example.com",
                 "hashed_password": auth.hash_password("StrongPassword123!"),
                 "auth_provider": "password",
             }
         )
-        token = auth.create_access_token({"sub": "bob@example.com"})
+        token = auth.create_access_token({"sub": "bob-expired-uid"})
         payload = auth.decode_access_token(token)
         await db["sessions"].insert_one(
             {
                 "sid": payload["sid"],
-                "user_email": "bob@example.com",
+                "user_id": "bob-expired-uid",
                 "created_at": datetime.now(timezone.utc) - timedelta(hours=2),
                 "expires_at": datetime.now(timezone.utc) - timedelta(minutes=1),
                 "revoked_at": None,
@@ -258,6 +275,7 @@ def test_m02_oauth_exchange_single_use_and_binding():
     async def _run(db):
         await db["users"].insert_one(
             {
+                "user_id": "oauth-uid-1",
                 "fullname": "OAuth User",
                 "email": "oauth@example.com",
                 "auth_provider": "google",
@@ -273,7 +291,7 @@ def test_m02_oauth_exchange_single_use_and_binding():
         await db["oauth_exchanges"].insert_one(
             {
                 "code_hash": code_hash,
-                "user_email": "oauth@example.com",
+                "user_id": "oauth-uid-1",
                 "origin": "http://localhost:5173",
                 "tx_nonce": "tx-nonce-abc",
                 "tx_challenge": tx_challenge,
@@ -672,6 +690,7 @@ def test_m02_no_store_headers_on_all_auth_responses():
     async def _run(db):
         await db["users"].insert_one(
             {
+                "user_id": "oauth-nostore-uid",
                 "fullname": "OAuth NoStore",
                 "email": "oauth-nostore@example.com",
                 "auth_provider": "github",
@@ -780,7 +799,7 @@ def test_m02_no_store_headers_on_all_auth_responses():
                 await db["oauth_exchanges"].insert_one(
                     {
                         "code_hash": hashlib.sha256(raw_code.encode("utf-8")).hexdigest(),
-                        "user_email": "oauth-nostore@example.com",
+                        "user_id": "oauth-nostore-uid",
                         "origin": "http://localhost:5173",
                         "tx_nonce": "n",
                         "tx_challenge": tx_ch,
@@ -888,7 +907,8 @@ def test_m02_session_binding_header_blocks_cross_identity_reads_and_mutations():
                 assert reg_b.status_code == 200
                 bob_binding = reg_b.json()["session_binding"]
                 bob_csrf = reg_b.json()["csrf_token"]
-                baseline_chats = await db["chats"].count_documents({"user_email": "bob-bind@example.com"})
+                bob_uid = reg_b.json()["user"]["user_id"]
+                baseline_chats = await db["chats"].count_documents({"user_id": bob_uid})
 
                 # Stale Tab (Alice's X-Session-Binding) with Bob's active cookie jar must be blocked (401)
                 for method, path in (
@@ -907,13 +927,13 @@ def test_m02_session_binding_header_blocks_cross_identity_reads_and_mutations():
                     assert resp.json()["detail"] == "Session identity mismatch"
 
                 # Bob's chats were never mutated by Alice's stale tab, and Bob's own session_binding still works
-                assert await db["chats"].count_documents({"user_email": "bob-bind@example.com"}) == baseline_chats
+                assert await db["chats"].count_documents({"user_id": bob_uid}) == baseline_chats
                 ok_chat = await client.post(
                     "/api/chats/new",
                     headers={"Origin": "http://localhost:5173", "X-CSRF-Token": bob_csrf, "X-Session-Binding": bob_binding},
                 )
                 assert ok_chat.status_code == 200
-                assert await db["chats"].count_documents({"user_email": "bob-bind@example.com"}) == baseline_chats + 1
+                assert await db["chats"].count_documents({"user_id": bob_uid}) == baseline_chats + 1
 
     asyncio.run(_with_m02_db(_run))
 

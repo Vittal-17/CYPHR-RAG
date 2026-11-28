@@ -37,6 +37,7 @@ if str(BACKEND_DIR) not in sys.path:
 import auth  # noqa: E402
 import database  # noqa: E402
 database.M01_INDEX_STATUS = "ready"
+database.M03_INDEX_STATUS = "ready"
 import main  # noqa: E402
 from migrations.m01_identity_migration import run_m01_identity_migration  # noqa: E402
 
@@ -365,19 +366,21 @@ def test_sec005_sec006_input_bounds_bcrypt_and_error_headers():
     assert r1.status_code == 422
 
     # Empty title rejected (422)
-    token = auth.create_access_token({"sub": "alice@example.com"})
+    token = auth.create_access_token({"sub": "alice-uid-1"})
     from datetime import datetime, timedelta, timezone
     with (
         patch("main.users_collection.find_one", new_callable=AsyncMock) as mock_find_user,
         patch("main.sessions_collection.find_one", new_callable=AsyncMock) as mock_find_session,
+        patch("main.knowledge_bases_collection.find_one", new_callable=AsyncMock) as mock_find_kb,
     ):
-        mock_find_user.return_value = {"email": "alice@example.com", "fullname": "Alice"}
+        mock_find_user.return_value = {"user_id": "alice-uid-1", "email": "alice@example.com", "fullname": "Alice"}
         mock_find_session.return_value = {
             "sid": auth.decode_access_token(token)["sid"],
-            "user_email": "alice@example.com",
+            "user_id": "alice-uid-1",
             "revoked_at": None,
             "expires_at": datetime.now(timezone.utc) + timedelta(minutes=30),
         }
+        mock_find_kb.return_value = {"kb_id": "kb-alice-1", "user_id": "alice-uid-1", "name": "Default", "is_default": True}
         client.cookies.clear()
         r2 = client.patch(
             "/api/chats/c1/title",
@@ -418,11 +421,11 @@ def test_sec005_sec006_input_bounds_bcrypt_and_error_headers():
         assert r4.status_code == 401
 
     # Unhandled 500 preserves CORS and security headers
-    token = auth.create_access_token({"sub": "alice@example.com"})
+    token = auth.create_access_token({"sub": "alice-uid-1"})
     with (
         patch("main.sessions_collection.find_one", new_callable=AsyncMock, return_value={
             "sid": auth.decode_access_token(token)["sid"],
-            "user_email": "alice@example.com",
+            "user_id": "alice-uid-1",
             "revoked_at": None,
             "expires_at": datetime.now(timezone.utc) + timedelta(minutes=30),
         }),
@@ -525,11 +528,20 @@ def test_csrf_renewal_across_login_logout_missing_get_origin_and_dual_auth():
 
     pw_hash = auth.hash_password("ValidPass123!")
     sessions_col = InMemoryCollection()
+    kbs_col = InMemoryCollection([
+        {"_id": "kb1", "kb_id": "kb-alice-1", "user_id": "alice-uid-1", "name": "Default", "is_default": True}
+    ])
     with (
         patch("main.users_collection.find_one", new_callable=AsyncMock) as mock_find,
         patch("main.sessions_collection", sessions_col),
+        patch("main.knowledge_bases_collection", kbs_col),
     ):
-        mock_find.return_value = {"email": "alice@example.com", "fullname": "Alice", "hashed_password": pw_hash}
+        mock_find.return_value = {
+            "user_id": "alice-uid-1",
+            "email": "alice@example.com",
+            "fullname": "Alice",
+            "hashed_password": pw_hash,
+        }
         r_login = client.post(
             "/api/login",
             json={"email": "alice@example.com", "password": "ValidPass123!", "include_bearer_fallback": True},
@@ -560,12 +572,13 @@ def test_mandatory_index_failure_blocks_startup_and_auth():
         {"_id": "u2", "email": "dup@example.com"},
     ])
     orig_status = database.M01_INDEX_STATUS
+    orig_m03_status = database.M03_INDEX_STATUS
     try:
         with pytest.raises(RuntimeError):
             asyncio.run(database.ensure_m01_indexes(dup_users))
         assert database.M01_INDEX_STATUS == "failed"
 
-        token = auth.create_access_token({"sub": "alice@example.com"})
+        token = auth.create_access_token({"sub": "alice-uid-1"})
         client.cookies.clear()
         r_me = client.get("/api/me", headers={"Authorization": f"Bearer {token}"})
         assert r_me.status_code == 503
@@ -575,6 +588,7 @@ def test_mandatory_index_failure_blocks_startup_and_auth():
         assert r_uninit.status_code == 503
     finally:
         database.M01_INDEX_STATUS = orig_status
+        database.M03_INDEX_STATUS = orig_m03_status
 
 
 def test_no_email_only_oauth_linking_provider_mismatch_and_ambiguous_mixed_auth():
@@ -756,7 +770,7 @@ def test_migration_detects_cross_legacy_and_current_oauth_provider_collision():
 
 def test_legacy_jwt_quarantine_for_ambiguous_mixed_auth():
     from datetime import datetime, timedelta, timezone
-    token = auth.create_access_token({"sub": "mixed@example.com"})
+    token = auth.create_access_token({"sub": "mixed-uid-1"})
     client.cookies.clear()
     with (
         patch("main.users_collection.find_one", new_callable=AsyncMock) as mock_find,
@@ -764,11 +778,12 @@ def test_legacy_jwt_quarantine_for_ambiguous_mixed_auth():
     ):
         mock_find_session.return_value = {
             "sid": auth.decode_access_token(token)["sid"],
-            "user_email": "mixed@example.com",
+            "user_id": "mixed-uid-1",
             "revoked_at": None,
             "expires_at": datetime.now(timezone.utc) + timedelta(minutes=30),
         }
         mock_find.return_value = {
+            "user_id": "mixed-uid-1",
             "email": "mixed@example.com",
             "fullname": "Mixed User",
             "hashed_password": auth.hash_password("Secret123!"),
@@ -784,12 +799,14 @@ def test_noncanonical_legacy_email_fails_startup_readiness():
         {"_id": "u1", "email": "Legacy@Example.com", "fullname": "Legacy"}
     ])
     orig_status = database.M01_INDEX_STATUS
+    orig_m03_status = database.M03_INDEX_STATUS
     try:
         with pytest.raises(RuntimeError, match="Non-canonical legacy email"):
             asyncio.run(database.ensure_m01_indexes(non_canon_users))
         assert database.M01_INDEX_STATUS == "failed"
     finally:
         database.M01_INDEX_STATUS = orig_status
+        database.M03_INDEX_STATUS = orig_m03_status
 
 
 def test_conflicting_legacy_and_new_oauth_provider_mappings_blocked():
