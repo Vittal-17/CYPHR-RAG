@@ -8,6 +8,7 @@ import uuid
 from datetime import datetime, timezone
 from motor.motor_asyncio import AsyncIOMotorClient
 from pymongo.errors import DuplicateKeyError
+from pymongo.read_concern import ReadConcern
 from pymongo.write_concern import WriteConcern
 
 logger = logging.getLogger(__name__)
@@ -35,7 +36,9 @@ class MongoStore:
         self.registry_cutover = False
         self.users_collection = self.db["users"]
         self.knowledge_bases_collection = self.db.get_collection("knowledge_bases", write_concern=durable)
-        self.chats_collection = self.db["chats"]
+        self.chats_collection = self.db.get_collection(
+            "chats", write_concern=durable, read_concern=ReadConcern("majority"),
+        )
         self.sessions_collection = self.db["sessions"]
         self.oauth_exchanges_collection = self.db["oauth_exchanges"]
         self.migration_state_collection = self.db.get_collection("migration_state", write_concern=durable)
@@ -47,6 +50,7 @@ class MongoStore:
     async def ensure_indexes(self):
         result = await ensure_m01_indexes(store=self)
         await ensure_document_registry_indexes(self.document_registry)
+        await ensure_chat_turn_index(self.chats_collection)
         self.registry_cutover = await self.document_registry_migrated()
         return result
 
@@ -87,6 +91,14 @@ async def ensure_document_registry_indexes(registry):
     await registry.create_index(
         [("user_id", 1), ("kb_id", 1), ("status", 1), ("filename", 1)],
         name="registry_scope_status_filename",
+    )
+
+
+async def ensure_chat_turn_index(chats):
+    await chats.create_index(
+        [("user_id", 1), ("kb_id", 1), ("turn_receipts.key", 1)],
+        unique=True, partialFilterExpression={"turn_receipts.key": {"$exists": True}},
+        name="uniq_chat_turn_key_in_kb",
     )
 
 

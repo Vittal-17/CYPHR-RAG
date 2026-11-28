@@ -170,13 +170,14 @@ const ChatBox = ({
     setIsLoading(true);
     scrollModeRef.current = reduceMotion ? 'jump' : 'smooth';
 
+    const key = globalThis.crypto?.randomUUID?.();
     try {
       const res = await axios.post('/chat', {
         message: question,
         chat_id: chatIdAtSend,
         provider: providerId || null,
         model: modelId || null,
-      });
+      }, key ? { headers: { 'Idempotency-Key': key } } : undefined);
 
       const chatId = res.data?.chat_id || chatIdAtSend;
       const title = res.data?.title;

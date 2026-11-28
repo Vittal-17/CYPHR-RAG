@@ -38,7 +38,7 @@ describe('components/ChatBox - Stable Message Identity & Lifecycles', () => {
     await user.click(send);
     expect(axios.post).toHaveBeenCalledWith('/chat', {
       message: 'Synthetic draft', chat_id: null, provider: 'groq', model: 'openai/gpt-oss-20b',
-    });
+    }, { headers: { 'Idempotency-Key': expect.stringMatching(/^[0-9a-f-]{36}$/) } });
   });
 
   it('loads chat history and assigns stable unique message IDs', async () => {

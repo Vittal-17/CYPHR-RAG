@@ -12,6 +12,7 @@ from app.domains.identity import IdentityService
 from app.domains.knowledge_bases import KnowledgeBaseService
 from app.domains.retrieval import RetrievalService
 from app.domains.ingestion import IngestionService
+from app.domains.conversations import ConversationService
 
 logger = logging.getLogger(__name__)
 
@@ -27,6 +28,7 @@ class Runtime:
         self.embeddings = EmbeddingClients(settings.embedding)
         self.ingestion = IngestionService(mongo, self.embeddings, settings.ingestion)
         self.retrieval = RetrievalService(mongo, self.embeddings, self.llm)
+        self.conversations = ConversationService(mongo, self.kbs, self.retrieval)
         self.cors_origins = self.security.get_allowed_origins()
 
     async def close(self):

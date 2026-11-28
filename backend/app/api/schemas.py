@@ -70,6 +70,7 @@ class ChatRequest(BaseModel):
     kb_id: str | None = Field(default=None, max_length=128)
     provider: str | None = Field(default=None, max_length=64)
     model: str | None = Field(default=None, max_length=128)
+    expected_version: int | None = Field(default=None, ge=0, le=2**53 - 1, strict=True)
 
     @field_validator("message")
     @classmethod

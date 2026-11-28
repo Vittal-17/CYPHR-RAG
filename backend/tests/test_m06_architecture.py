@@ -67,7 +67,21 @@ def test_route_inventory_schemas_and_middleware_match_baseline():
     actual = {(route.path, method, route.name) for route in routes for method in route.methods}
     assert actual == EXPECTED_ROUTES
     assert sum(len(route.methods) for route in routes) == len(EXPECTED_ROUTES)
-    openapi = json.dumps(app.openapi(), sort_keys=True, separators=(",", ":"))
+    contract = app.openapi()
+    chat = contract["paths"]["/chat"]["post"]
+    [key] = chat.pop("parameters")
+    assert key["in"] == "header" and key["name"] == "idempotency-key" and not key["required"]
+    request = contract["components"]["schemas"]["ChatRequest"]
+    version = request["properties"].pop("expected_version")
+    assert "expected_version" not in request["required"]
+    assert {"minimum": 0, "maximum": 2**53 - 1, "type": "integer"} in version["anyOf"]
+    for path in ("/api/chats", "/api/documents"):
+        params = contract["paths"][path]["get"]["parameters"]
+        pages = {param["name"]: param for param in params if param["name"] in {"limit", "offset"}}
+        assert pages.keys() == {"limit", "offset"}
+        assert all(param["in"] == "query" and not param["required"] for param in pages.values())
+        params[:] = [param for param in params if param["name"] not in pages]
+    openapi = json.dumps(contract, sort_keys=True, separators=(",", ":"))
     assert hashlib.sha256(openapi.encode()).hexdigest() == EXPECTED_OPENAPI_SHA256
     assert [entry.cls.__name__ for entry in app.user_middleware] == [
         "CORSMiddleware", "SecurityHeadersMiddleware", "CSRFMiddleware", "InnerErrorHandlingMiddleware",

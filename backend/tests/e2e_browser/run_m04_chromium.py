@@ -28,7 +28,7 @@ FILE_INPUT = "[role=dialog] input[type=file]"
 ROWS = "document.querySelectorAll('[role=dialog] li [title=\"sample.PDF\"]')"
 
 
-def serve(name, backend_port, frontend_port):
+def serve(name, backend_port, frontend_port, *, extra_env=None):
     if not re.fullmatch(r"cyphr_m04_browser_[a-f0-9]{20}", name):
         raise ValueError("Expected a disposable M-04 browser database name")
     token = os.environ["E2E_INSTANCE_TOKEN"]
@@ -42,6 +42,7 @@ def serve(name, backend_port, frontend_port):
         "FRONTEND_URL": f"http://localhost:{frontend_port}",
         "BACKEND_URL": f"http://localhost:{backend_port}",
     })
+    os.environ.update(extra_env or {})
     from embeddings import EmbeddingClients
     from main import create_app
 
@@ -198,7 +199,7 @@ async def exercise(ws, backend_origin, frontend_origin, db, root):
     assert not blocked, blocked
 
 
-async def run():
+async def run(*, scenario=exercise, server_module=MODULE):
     backend_port = cdp.allocate_ephemeral_port()
     frontend_port = cdp.allocate_ephemeral_port()
     backend_origin = f"http://localhost:{backend_port}"
@@ -215,7 +216,7 @@ async def run():
         try:
             config = cdp.write_ephemeral_vite_config(temporary, frontend_token)
             owned.append(subprocess.Popen(
-                [sys.executable, "-m", MODULE, "--serve", name, str(backend_port), str(frontend_port)],
+                [sys.executable, "-m", server_module, "--serve", name, str(backend_port), str(frontend_port)],
                 env={**env, "E2E_INSTANCE_TOKEN": backend_token}, start_new_session=True,
             ))
             owned.append(subprocess.Popen(
@@ -232,7 +233,7 @@ async def run():
             endpoint = await cdp._wait_cdp_owned(owned[2], temporary)
             async with websockets.connect(endpoint) as ws:
                 ws._allowed_ports = (frontend_port, backend_port)
-                await exercise(ws, backend_origin, frontend_origin, mongo[name], Path(temporary))
+                await scenario(ws, backend_origin, frontend_origin, mongo[name], Path(temporary))
         finally:
             for proc in reversed(owned):
                 cdp.terminate_process_group(proc)

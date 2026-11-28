@@ -2,8 +2,9 @@
 
 import asyncio
 import logging
+from typing import Annotated
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.routing import APIRoute
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.formparsers import MultiPartException
@@ -67,11 +68,15 @@ class UploadRoute(APIRoute):
         return bounded_upload
 
 
-async def get_documents(request: Request, kb_id: str | None = None, current_user: dict = Depends(get_current_user)):
+async def get_documents(
+    request: Request, kb_id: str | None = None, current_user: dict = Depends(get_current_user),
+    limit: Annotated[int | None, Query(ge=1, le=200)] = None,
+    offset: Annotated[int, Query(ge=0, le=2**31 - 1)] = 0,
+):
     runtime = get_runtime(request)
     user_id = current_user["user_id"]
     kb = await runtime.kbs.resolve_user_kb(user_id, kb_id)
-    return await runtime.ingestion.registry.list_ready({"user_id": user_id, "kb_id": kb["kb_id"]})
+    return await runtime.ingestion.registry.list_ready({"user_id": user_id, "kb_id": kb["kb_id"]}, limit=limit, offset=offset)
 
 
 async def delete_document(request: Request, doc_ref: str, kb_id: str | None = None, current_user: dict = Depends(get_current_user)):

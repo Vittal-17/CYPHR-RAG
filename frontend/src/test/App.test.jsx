@@ -108,7 +108,7 @@ describe('App Integration', () => {
           },
         });
       }
-      if (url === '/api/models') {
+      if (url === '/api/llm/providers') {
         return Promise.resolve({
           data: {
             providers: [
@@ -348,7 +348,7 @@ describe('App Integration', () => {
           data: { chat_id: 'chat-1', messages: [] },
         });
       }
-      if (url === '/api/models') {
+      if (url === '/api/llm/providers') {
         return Promise.resolve({
           data: {
             providers: [
@@ -410,7 +410,7 @@ describe('App Integration', () => {
       if (url === '/api/documents') {
         return Promise.resolve({ data: [] });
       }
-      if (url === '/api/models') {
+      if (url === '/api/llm/providers') {
         return Promise.resolve({
           data: {
             providers: [],

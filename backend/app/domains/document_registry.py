@@ -78,7 +78,7 @@ class DocumentRegistry:
             {"$match": {"$or": published}},
         ]
 
-    async def list_ready(self, scope):
+    async def list_ready(self, scope, *, limit=None, offset=0):
         # Unmarked pre-cutover chunks represent already published legacy documents.
         pipeline = [
             {"$match": {**scope, "registry_managed": {"$ne": True}}},
@@ -90,13 +90,29 @@ class DocumentRegistry:
             {"$set": {"status": READY}},
             {"$project": {"_id": 0, "_registry": 0}},
         ]
+        ready = {**scope, "status": READY}
+        fields = {"_id": 0, "doc_id": 1, "filename": 1, "kb_id": 1, "status": 1, "page_count": 1}
+        if limit is not None or offset:
+            size = limit or 50
+            sort = {"filename": 1, "doc_id": 1}
+            if self.mongo.registry_cutover:
+                return await self.records.find(ready, fields).sort(list(sort.items())).skip(offset).limit(size).to_list(size)
+            # READY records are returned directly. Union only legacy IDs without a registry record.
+            unregistered = {"_registry": [], "doc_id": {"$nin": [None, ""]}, "filename": {"$nin": [None, ""]}}
+            return await self.records.aggregate([
+                {"$match": ready}, {"$project": fields},
+                {"$unionWith": {"coll": self.mongo.collection.name, "pipeline": [
+                    *pipeline[:-1], {"$match": unregistered},
+                    pipeline[-1],
+                ]}},
+                {"$sort": sort}, {"$skip": offset}, {"$limit": size},
+            ]).to_list(size)
+
         documents = {} if self.mongo.registry_cutover else {
             doc["doc_id"]: doc async for doc in self.mongo.collection.aggregate(pipeline)
             if doc.get("doc_id") and doc.get("filename")
         }
-        async for record in self.records.find(
-            {**scope, "status": READY}, {"_id": 0, "doc_id": 1, "filename": 1, "kb_id": 1, "status": 1, "page_count": 1},
-        ):
+        async for record in self.records.find(ready, fields):
             documents[record["doc_id"]] = record
         return sorted(documents.values(), key=lambda doc: (doc["filename"], doc["doc_id"]))
 

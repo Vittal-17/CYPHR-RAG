@@ -2627,6 +2627,8 @@ def test_r4_1_chat_compensation_failure_retains_lease_and_recovers_zero_orphans(
             with (
                 patch.object(runtime.llm, "resolve_provider", return_value=("gemini", "gemini-2.5-flash", "https://generativelanguage.googleapis.com/v1beta/openai/")),
                 patch.object(runtime.kbs, "_assert_kb_active_for_write", side_effect=_flip_on_second),
+                patch.object(runtime.retrieval, "generate_chat_response", new_callable=AsyncMock, return_value="Mocked answer"),
+                patch.object(runtime.retrieval, "generate_auto_title", new_callable=AsyncMock, return_value="Mocked title"),
                 patch.object(runtime.mongo.chats_collection, "delete_one", new_callable=AsyncMock, side_effect=RuntimeError("Chat comp fail")),
             ):
                 chat_res = await ac.post(

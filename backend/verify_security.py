@@ -2,6 +2,7 @@ from dataclasses import replace
 import unittest
 from unittest.mock import patch, MagicMock, AsyncMock, ANY
 from fastapi.testclient import TestClient
+from pymongo.results import UpdateResult
 import sys
 import os
 
@@ -107,7 +108,8 @@ class TestCYPHRSecurityAndRAG(RegistryIsolatedTestCase):
 
     @patch.object(runtime.mongo.knowledge_bases_collection, "find_one", new_callable=AsyncMock)
     @patch.object(runtime.mongo.chats_collection, "find_one", new_callable=AsyncMock)
-    @patch.object(runtime.mongo.chats_collection, "update_one", new_callable=AsyncMock)
+    @patch.object(runtime.mongo.chats_collection, "update_one", new_callable=AsyncMock,
+                  return_value=UpdateResult({"n": 1, "nModified": 1}, acknowledged=True))
     @patch.object(runtime.retrieval, "generate_chat_response", new_callable=AsyncMock)
     @patch.object(runtime.retrieval, "generate_auto_title", new_callable=AsyncMock)
     def test_sidebar_flow_updates_title(self, mock_auto_title, mock_generate_chat, mock_update, mock_find, mock_kb_find):
@@ -134,10 +136,15 @@ class TestCYPHRSecurityAndRAG(RegistryIsolatedTestCase):
         mock_auto_title.assert_called_once_with("Test message")
 
         # Verify the DB was updated with the new title scoped by user_id and kb_id
-        mock_update.assert_any_call(
-            {"chat_id": "fake-123", "user_id": TEST_USER_ID, "kb_id": TEST_KB_ID},
-            {"$set": {"title": "Generated Awesome Title"}},
-        )
+        mock_update.assert_called_once()
+        match, update = mock_update.call_args.args
+        self.assertEqual(match, {
+            "chat_id": "fake-123", "user_id": TEST_USER_ID, "kb_id": TEST_KB_ID,
+            "deleted_at": {"$exists": False}, "$or": [{"version": 0}, {"version": {"$exists": False}}],
+        })
+        self.assertEqual(update["$set"], {"title": "Generated Awesome Title"})
+        self.assertEqual(update["$inc"], {"version": 1})
+        self.assertEqual([turn["role"] for turn in update["$push"]["messages"]["$each"]], ["user", "assistant"])
 
         # Verify the response payload has the title
         self.assertEqual(response.json().get("title"), "Generated Awesome Title")
@@ -167,7 +174,8 @@ class TestCYPHRSecurityAndRAG(RegistryIsolatedTestCase):
 
     @patch.object(runtime.mongo.knowledge_bases_collection, "find_one", new_callable=AsyncMock)
     @patch.object(runtime.mongo.chats_collection, "insert_one", new_callable=AsyncMock)
-    @patch.object(runtime.mongo.chats_collection, "update_one", new_callable=AsyncMock)
+    @patch.object(runtime.mongo.chats_collection, "update_one", new_callable=AsyncMock,
+                  return_value=UpdateResult({"n": 1, "nModified": 1}, acknowledged=True))
     @patch.object(runtime.retrieval, "generate_chat_response", new_callable=AsyncMock)
     @patch.object(runtime.retrieval, "generate_auto_title", new_callable=AsyncMock)
     def test_auto_title_independent_of_answer_model(self, mock_auto_title, mock_generate_chat, mock_update, mock_insert, mock_kb_find):
@@ -219,6 +227,7 @@ os.environ['ENVIRONMENT'] = 'production'
 os.environ['FRONTEND_URL'] = 'https://example.com'
 os.environ['JWT_SECRET_KEY'] = 'A'*32
 from fastapi.testclient import TestClient
+from pymongo.results import UpdateResult
 from tests.app_support import make_test_app
 
 client = TestClient(make_test_app())
@@ -418,11 +427,13 @@ print("SET_COOKIE:", set_cookie)
         app.dependency_overrides = {}
         self.assertEqual(response.status_code, 500)
         self.assertEqual(response.json()["detail"], "Failed to generate response. Please try again.")
+        mock_insert.assert_not_awaited()
 
 
     @patch.object(runtime.mongo.knowledge_bases_collection, "find_one", new_callable=AsyncMock)
     @patch.object(runtime.mongo.chats_collection, "insert_one", new_callable=AsyncMock)
-    @patch.object(runtime.mongo.chats_collection, "update_one", new_callable=AsyncMock)
+    @patch.object(runtime.mongo.chats_collection, "update_one", new_callable=AsyncMock,
+                  return_value=UpdateResult({"n": 1, "nModified": 1}, acknowledged=True))
     @patch.object(runtime.retrieval, "generate_auto_title", new_callable=AsyncMock)
     @patch.object(runtime.retrieval, "generate_chat_response", new_callable=AsyncMock)
     def test_6_chat_endpoint_forwards_provider_model(self, mock_generate_chat, mock_auto_title, mock_update, mock_insert, mock_kb_find):
@@ -712,8 +723,10 @@ print("SET_COOKIE:", set_cookie)
 
     def test_24_rate_limit_login(self):
         """Login requests over limit return 429"""
-        from unittest.mock import AsyncMock
-        with patch.object(runtime.mongo.users_collection, "find_one", new_callable=AsyncMock) as mock_find:
+        with (
+            patch.object(runtime.mongo.users_collection, "find_one", new_callable=AsyncMock) as mock_find,
+            patch.object(authentication, "verify_password", return_value=False) as verify,
+        ):
             mock_find.return_value = None  # user not found, will return 401
             app.state.limiter._storage.reset()
             _rl_csrf = _csrf_for()
@@ -733,15 +746,18 @@ print("SET_COOKIE:", set_cookie)
             self.assertIn("retry-after", res.headers)
             self.assertTrue(res.headers["retry-after"].isdigit())
             self.assertGreaterEqual(int(res.headers["retry-after"]), 1)
+            self.assertEqual(mock_find.await_count, 10)
+            self.assertEqual(verify.call_count, 10)
 
     @patch.object(runtime.mongo.knowledge_bases_collection, "find_one", new_callable=AsyncMock)
     @patch.object(runtime.retrieval, "generate_chat_response")
     @patch.object(runtime.mongo.chats_collection, "find_one", new_callable=AsyncMock)
-    @patch.object(runtime.mongo.chats_collection, "update_one", new_callable=AsyncMock)
+    @patch.object(runtime.mongo.chats_collection, "update_one", new_callable=AsyncMock,
+                  return_value=UpdateResult({"n": 1, "nModified": 1}, acknowledged=True))
     def test_25_rate_limit_chat_user_isolated(self, mock_update, mock_find, mock_gen, mock_kb_find):
         """User A exhausting quota does not affect User B and bypasses expensive work"""
         mock_gen.return_value = "mocked_response"
-        mock_find.return_value = {"title": "Test"}
+        mock_find.return_value = {"chat_id": "1", "title": "Test"}
         mock_kb_find.side_effect = lambda q: _mock_kb_doc(user_id=q["user_id"], kb_id=f"kb-{q['user_id']}")
         app.state.limiter._storage.reset()
         from app.core.dependencies import get_current_user
@@ -1147,6 +1163,11 @@ print(ACCESS_TOKEN_EXPIRE_MINUTES * 60)
         with open(os.path.join(backend_dir, "main.py"), "r") as f:
             main_content = f.read()
             self.assertNotIn('forwarded_allow_ips="*"', main_content)
+
+        dockerfile = Path(backend_dir, "Dockerfile").read_text()
+        self.assertIn('--forwarded-allow-ips', dockerfile)
+        self.assertIn('${FORWARDED_ALLOW_IPS:-127.0.0.1}', dockerfile)
+        self.assertNotIn('*', next(line for line in dockerfile.splitlines() if '--forwarded-allow-ips' in line))
 
         # Check dynamic_key_func fallback
         from fastapi import Request
@@ -1607,9 +1628,14 @@ class TestCYPHRPatch8B2(RegistryIsolatedTestCase):
         mock_resp = MagicMock()
         mock_resp.status_code = 502
         mock_post.return_value = mock_resp
-        with self.assertRaises(embeddings.EmbeddingError) as ctx:
+        with (
+            patch("embeddings.random.uniform", return_value=0),
+            patch("embeddings.asyncio.sleep", new_callable=AsyncMock) as backoff,
+            self.assertRaises(embeddings.EmbeddingError),
+        ):
             await provider.embed_query("text")
-        self.assertEqual(mock_post.call_count, 3) # retries
+        self.assertEqual(mock_post.call_count, 3)
+        self.assertEqual([attempt.args for attempt in backoff.await_args_list], [(1,), (2,)])
 
     @patch("httpx.AsyncClient.post")
     async def test_patch_8b2_test_q_network_error(self, mock_post):
@@ -1618,9 +1644,14 @@ class TestCYPHRPatch8B2(RegistryIsolatedTestCase):
         import httpx
         provider = embeddings.get_embedding_provider()
         mock_post.side_effect = httpx.ConnectError("Network Down")
-        with self.assertRaises(embeddings.EmbeddingError) as ctx:
+        with (
+            patch("embeddings.random.uniform", return_value=0),
+            patch("embeddings.asyncio.sleep", new_callable=AsyncMock) as backoff,
+            self.assertRaises(embeddings.EmbeddingError),
+        ):
             await provider.embed_query("text")
-        self.assertEqual(mock_post.call_count, 3) # retries
+        self.assertEqual(mock_post.call_count, 3)
+        self.assertEqual([attempt.args for attempt in backoff.await_args_list], [(1,), (2,)])
 
     @patch("httpx.AsyncClient.post")
     async def test_patch_8b2_test_r_retry_logic(self, mock_post):
@@ -2190,6 +2221,21 @@ class TestCYPHRPatch8C(RegistryIsolatedTestCase):
         self.assertTrue(sleep_count > 0)
 
 
+@contextlib.contextmanager
+def simulated_governor_wait():
+    now = 1000.0
+
+    async def advance(seconds):
+        nonlocal now
+        now += seconds
+
+    with (
+        patch("embeddings.time", time=lambda: now),
+        patch("embeddings.asyncio.sleep", new=AsyncMock(side_effect=advance)) as wait,
+    ):
+        yield wait
+
+
 class TestCYPHRPatch8CCorrection(RegistryIsolatedTestCase):
     async def asyncSetUp(self):
         import embeddings
@@ -2235,9 +2281,10 @@ class TestCYPHRPatch8CCorrection(RegistryIsolatedTestCase):
         def mock_estimate_tokens(batch_texts):
             return sum(int(t) for t in batch_texts)
 
-        with patch.object(p, 'estimate_tokens', side_effect=mock_estimate_tokens):
+        with patch.object(p, 'estimate_tokens', side_effect=mock_estimate_tokens), simulated_governor_wait() as wait:
             res = await p.embed_documents([text, text, text])
 
+        wait.assert_awaited_once_with(60.0)
         self.assertEqual(len(res), 3)
         # Should take 2 API calls: [text, text] (100) and [text] (50)
         self.assertEqual(mock_post.call_count, 2)
@@ -2430,8 +2477,9 @@ class TestCYPHRPatch8CCorrection(RegistryIsolatedTestCase):
             def mock_estimate_tokens(batch_texts):
                 return sum(int(t) for t in batch_texts)
 
-            with patch.object(p, 'estimate_tokens', side_effect=mock_estimate_tokens):
+            with patch.object(p, 'estimate_tokens', side_effect=mock_estimate_tokens), simulated_governor_wait() as wait:
                 res = await p.embed_documents(texts)
+            wait.assert_awaited_once_with(60.0)
 
             self.assertEqual(len(res), 7)
             self.assertEqual(mock_post.call_count, 3)
@@ -2638,7 +2686,8 @@ class TestProviderRegistry(unittest.IsolatedAsyncioTestCase):
     @patch.object(runtime.mongo.knowledge_bases_collection, "find_one", new_callable=AsyncMock)
     @patch.object(runtime.mongo.chats_collection, "find_one", new_callable=AsyncMock)
     @patch.object(runtime.mongo.chats_collection, "find", new_callable=MagicMock)
-    @patch.object(runtime.mongo.chats_collection, "update_one", new_callable=AsyncMock)
+    @patch.object(runtime.mongo.chats_collection, "update_one", new_callable=AsyncMock,
+                  return_value=UpdateResult({"n": 1, "nModified": 1}, acknowledged=True))
     @patch.object(runtime.retrieval, "generate_chat_response", new_callable=AsyncMock)
     @patch.object(runtime.retrieval, "generate_auto_title", new_callable=AsyncMock)
     async def test_39_auto_title_full_persistence_chain(self, mock_auto_title, mock_generate_chat, mock_update, mock_find_cursor, mock_find_one, mock_kb_find):
@@ -2673,10 +2722,15 @@ class TestProviderRegistry(unittest.IsolatedAsyncioTestCase):
         mock_auto_title.assert_called_once_with("First message")
 
         # b. writes title to the correct tenant+KB-scoped MongoDB chat document
-        mock_update.assert_any_call(
-            {"chat_id": "fake-123", "user_id": TEST_USER_ID, "kb_id": TEST_KB_ID},
-            {"$set": {"title": "Generated Awesome Title"}}
-        )
+        mock_update.assert_called_once()
+        match, update = mock_update.call_args.args
+        self.assertEqual(match, {
+            "chat_id": "fake-123", "user_id": TEST_USER_ID, "kb_id": TEST_KB_ID,
+            "deleted_at": {"$exists": False}, "$or": [{"version": 0}, {"version": {"$exists": False}}],
+        })
+        self.assertEqual(update["$set"], {"title": "Generated Awesome Title"})
+        self.assertEqual(update["$inc"], {"version": 1})
+        self.assertEqual([turn["role"] for turn in update["$push"]["messages"]["$each"]], ["user", "assistant"])
 
         # c. response includes the generated title
         self.assertEqual(response.json().get("title"), "Generated Awesome Title")
@@ -2705,7 +2759,8 @@ class TestProviderRegistry(unittest.IsolatedAsyncioTestCase):
 
     @patch.object(runtime.mongo.knowledge_bases_collection, "find_one", new_callable=AsyncMock)
     @patch.object(runtime.mongo.chats_collection, "find_one", new_callable=AsyncMock)
-    @patch.object(runtime.mongo.chats_collection, "update_one", new_callable=AsyncMock)
+    @patch.object(runtime.mongo.chats_collection, "update_one", new_callable=AsyncMock,
+                  return_value=UpdateResult({"n": 1, "nModified": 1}, acknowledged=True))
     @patch.object(runtime.retrieval, "generate_chat_response", new_callable=AsyncMock)
     @patch.object(runtime.retrieval, "generate_auto_title", new_callable=AsyncMock)
     async def test_40_auto_title_subsequent_message(self, mock_auto_title, mock_generate_chat, mock_update, mock_find_one, mock_kb_find):
@@ -2734,7 +2789,8 @@ class TestProviderRegistry(unittest.IsolatedAsyncioTestCase):
 
     @patch.object(runtime.mongo.knowledge_bases_collection, "find_one", new_callable=AsyncMock)
     @patch.object(runtime.mongo.chats_collection, "find_one", new_callable=AsyncMock)
-    @patch.object(runtime.mongo.chats_collection, "update_one", new_callable=AsyncMock)
+    @patch.object(runtime.mongo.chats_collection, "update_one", new_callable=AsyncMock,
+                  return_value=UpdateResult({"n": 1, "nModified": 1}, acknowledged=True))
     @patch.object(runtime.retrieval, "generate_chat_response", new_callable=AsyncMock)
     @patch.object(runtime.retrieval, "generate_auto_title", new_callable=AsyncMock)
     async def test_41_auto_title_persistence_failure_fallback(self, mock_auto_title, mock_generate_chat, mock_update, mock_find_one, mock_kb_find):
@@ -2768,7 +2824,8 @@ class TestProviderRegistry(unittest.IsolatedAsyncioTestCase):
 
     @patch.object(runtime.mongo.knowledge_bases_collection, "find_one", new_callable=AsyncMock)
     @patch.object(runtime.mongo.chats_collection, "find_one", new_callable=AsyncMock)
-    @patch.object(runtime.mongo.chats_collection, "update_one", new_callable=AsyncMock)
+    @patch.object(runtime.mongo.chats_collection, "update_one", new_callable=AsyncMock,
+                  return_value=UpdateResult({"n": 1, "nModified": 1}, acknowledged=True))
     @patch.object(runtime.retrieval, "generate_chat_response", new_callable=AsyncMock)
     @patch("llm_providers.ProviderClients.get_provider_client")
     async def test_42_auto_title_empty_fallback(self, mock_get_provider, mock_generate_chat, mock_update, mock_find_one, mock_kb_find):
@@ -2809,7 +2866,8 @@ class TestProviderRegistry(unittest.IsolatedAsyncioTestCase):
 
     @patch.object(runtime.mongo.knowledge_bases_collection, "find_one", new_callable=AsyncMock)
     @patch.object(runtime.mongo.chats_collection, "find_one", new_callable=AsyncMock)
-    @patch.object(runtime.mongo.chats_collection, "update_one", new_callable=AsyncMock)
+    @patch.object(runtime.mongo.chats_collection, "update_one", new_callable=AsyncMock,
+                  return_value=UpdateResult({"n": 1, "nModified": 1}, acknowledged=True))
     @patch.object(runtime.retrieval, "generate_chat_response", new_callable=AsyncMock)
     @patch("llm_providers.ProviderClients.get_provider_client")
     async def test_43_auto_title_success_path(self, mock_get_provider, mock_generate_chat, mock_update, mock_find_one, mock_kb_find):
@@ -2839,10 +2897,15 @@ class TestProviderRegistry(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json().get("title"), "Printing History")
 
-        mock_update.assert_any_call(
-            {"chat_id": "fake-123", "user_id": TEST_USER_ID, "kb_id": TEST_KB_ID},
-            {"$set": {"title": "Printing History"}}
-        )
+        mock_update.assert_called_once()
+        match, update = mock_update.call_args.args
+        self.assertEqual(match, {
+            "chat_id": "fake-123", "user_id": TEST_USER_ID, "kb_id": TEST_KB_ID,
+            "deleted_at": {"$exists": False}, "$or": [{"version": 0}, {"version": {"$exists": False}}],
+        })
+        self.assertEqual(update["$set"], {"title": "Printing History"})
+        self.assertEqual(update["$inc"], {"version": 1})
+        self.assertEqual([turn["role"] for turn in update["$push"]["messages"]["$each"]], ["user", "assistant"])
 
         app.dependency_overrides = {}
 
@@ -3418,7 +3481,8 @@ class TestDynamicDualAuthAndMultiDomain(RegistryIsolatedTestCase):
 
     @patch.object(runtime.mongo.knowledge_bases_collection, "find_one", new_callable=AsyncMock)
     @patch.object(runtime.mongo.chats_collection, "find_one", new_callable=AsyncMock)
-    @patch.object(runtime.mongo.chats_collection, "update_one", new_callable=AsyncMock)
+    @patch.object(runtime.mongo.chats_collection, "update_one", new_callable=AsyncMock,
+                  return_value=UpdateResult({"n": 1, "nModified": 1}, acknowledged=True))
     @patch.object(runtime.retrieval, "generate_chat_response", new_callable=AsyncMock)
     def test_enterprise_rag_chat_endpoint_forwards_history(self, mock_generate, mock_update, mock_find, mock_kb_find):
         """Verify /chat endpoint forwards existing conversational history to generate_chat_response."""
