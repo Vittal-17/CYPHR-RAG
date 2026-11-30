@@ -1,0 +1,12 @@
+docs/remediation/M-09P/BETA-OCI-01/CADDY-INTEGRATION.md
+docs/remediation/M-09P/BETA-OCI-01/OPERATOR-CHECKLIST.md
+docs/remediation/M-09P/BETA-OCI-01/REPORT.md
+docs/remediation/M-09P/BETA-OCI-01/RUNBOOK.md
+docs/remediation/M-09P/BETA-OCI-01/STAGE-PATHS.txt
+docs/remediation/M-09P/BETA-READY-01/RUNBOOK.md
+infra/beta/oci/Dockerfile
+infra/beta/oci/Dockerfile.dockerignore
+infra/beta/oci/api.Caddyfile
+infra/beta/oci/compose.yaml
+infra/beta/oci/release.env.example
+infra/beta/oci/runtime.env.example

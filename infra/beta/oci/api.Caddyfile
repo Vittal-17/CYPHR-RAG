@@ -1,0 +1,25 @@
+api.beta.cyphr.cfd {
+	header {
+		Cache-Control "no-store"
+		defer
+	}
+
+	log {
+		output discard
+	}
+
+	@api path /health /api/* /chat /upload
+	handle @api {
+		reverse_proxy 172.30.241.3:8000 {
+			header_up X-Forwarded-Host api.beta.cyphr.cfd
+			header_up X-Forwarded-Proto https
+			header_up X-Forwarded-For {http.request.remote.host}
+			header_up -Forwarded
+			header_up -X-Real-IP
+		}
+	}
+
+	handle {
+		respond 404
+	}
+}

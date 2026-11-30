@@ -1,0 +1,17 @@
+**
+!backend/
+!backend/requirements.txt
+!backend/app/
+!backend/app/**
+!backend/auth.py
+!backend/config.py
+!backend/database.py
+!backend/embeddings.py
+!backend/llm_providers.py
+!backend/main.py
+!backend/provider_privacy.py
+!backend/services.py
+**/__pycache__/
+**/*.py[cod]
+**/.env
+**/.env.*

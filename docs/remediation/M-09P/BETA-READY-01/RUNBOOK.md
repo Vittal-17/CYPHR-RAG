@@ -1,5 +1,7 @@
 # BETA-READY-01 R1 deployment and rollback runbook
 
+**Hosting superseded by BETA-OCI-01.** Use the [OCI runbook](../BETA-OCI-01/RUNBOOK.md) for hosting and lifecycle. This historical runbook retains the Atlas roles, provisioning and operator CAS procedures referenced by the OCI runbook.
+
 Status **prepared for owner review**. The commands below describe a future approved rollout. No cloud resources, DNS, accounts, provider access or deployments were created for this readiness work. M-08 and M-09 acceptance remain open.
 
 ## 1. Release and platform configuration

@@ -1,0 +1,104 @@
+name: cyphr-beta
+
+services:
+  api:
+    image: ${BETA_API_IMAGE:?set the reviewed OCI image ID or digest}
+    container_name: cyphr-beta-api
+    platform: linux/arm64
+    pull_policy: never
+    restart: "no"
+    init: true
+    user: "10001:10001"
+    cpus: 0.5
+    mem_reservation: 256m
+    mem_limit: 768m
+    pids_limit: 128
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    stop_signal: SIGTERM
+    stop_grace_period: 120s
+    command:
+      - uvicorn
+      - main:app
+      - --host
+      - 172.30.241.3
+      - --port
+      - "8000"
+      - --workers
+      - "1"
+      - --lifespan
+      - "on"
+      - --timeout-graceful-shutdown
+      - "90"
+      - --no-access-log
+      - --proxy-headers
+      - --forwarded-allow-ips
+      - 172.30.241.2
+    env_file:
+      - path: ${BETA_PRIVATE_DIR:?set the absolute private beta directory}/runtime.env
+        format: raw
+    environment:
+      ENVIRONMENT: production
+      PYTHON_DOTENV_DISABLED: "1"
+      WEB_CONCURRENCY: "1"
+      FRONTEND_URL: https://beta.cyphr.cfd
+      BACKEND_URL: https://api.beta.cyphr.cfd
+      COOKIE_SAMESITE: lax
+      BETA_MODE: "true"
+      MONGODB_DB_NAME: cyphr_beta_pilot01
+      MONGODB_COLLECTION_NAME: documents
+      JWT_ALGORITHM: HS256
+      BETA_TEST_MANIFEST_PATH: /run/cyphr/manifest.json
+      LLM_FREELLM_ENABLED: "false"
+      LLM_GEMINI_ENABLED: "false"
+      LLM_GROQ_ENABLED: "false"
+      PROVIDER_PRIVACY_APPROVALS: ""
+      ADDITIONAL_ALLOWED_ORIGINS: ""
+      GOOGLE_CLIENT_ID: ""
+      GOOGLE_CLIENT_SECRET: ""
+      GITHUB_CLIENT_ID: ""
+      GITHUB_CLIENT_SECRET: ""
+      JINA_API_KEY: ""
+      EMBEDDING_PROVIDER: jina
+      JINA_EMBEDDING_MODEL: jina-embeddings-v3
+      EMBEDDING_DIMENSIONS: "768"
+      FREELLM_USER_TOKENS_PER_DAY: "1000000"
+      FREELLM_USER_REQUESTS_PER_DAY: "1000"
+      FREELLM_DEPLOYMENT_TOKENS_PER_DAY: "3000000"
+      FREELLM_DEPLOYMENT_REQUESTS_PER_DAY: "3000"
+    volumes:
+      - type: bind
+        source: ${BETA_PRIVATE_DIR:?set the absolute private beta directory}/manifest.json
+        target: /run/cyphr/manifest.json
+        read_only: true
+        bind:
+          create_host_path: false
+          selinux: Z
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "from http.client import HTTPConnection; c = HTTPConnection('172.30.241.3', 8000, timeout=2); c.request('GET', '/health', headers={'Host': 'api.beta.cyphr.cfd'}); r = c.getresponse(); raise SystemExit(0 if r.status == 200 and r.read(128) == b'{\"status\":\"ok\",\"service\":\"CYPHR-RAG\"}' else 1)"
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 45s
+    logging:
+      driver: local
+      options:
+        max-size: 5m
+        max-file: "3"
+    networks:
+      cyphr_beta_ingress:
+        ipv4_address: 172.30.241.3
+      egress:
+        gw_priority: 1
+
+networks:
+  cyphr_beta_ingress:
+    name: cyphr_beta_ingress
+    external: true
+  egress:
+    driver: bridge
