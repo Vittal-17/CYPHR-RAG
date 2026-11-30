@@ -15,12 +15,14 @@ import httpx
 from pymongo.errors import PyMongoError
 
 from tests.evals.adapters import (
-    EXCLUSIONS, INDEX_PATH, ROOT, SCOPE, FixtureCompletion, FixtureEmbedding, LocalModel, Trace,
+    EXCLUSIONS, INDEX_PATH, ROOT, SCOPE, FixtureEmbedding, LocalModel, Trace,
     corpus_store, fixtures, load_model_config, local_http, local_rubric, service,
 )
+from tests.evals.protocol import ProtocolFixture
 from tests.evals.scoring import (
-    CATEGORY_MINIMUMS, CUTOFFS, SPLITS, canonical, digest, fixture_rubric, load_corpus, parse_response,
-    require, score_case, summarize,
+    ABSTENTION, CATEGORY_MINIMUMS, CUTOFFS, EVIDENCE_ABSTENTIONS, SPLITS, canonical, digest,
+    fixture_claim_support, fixture_rubric, load_corpus, require, score_case, summarize,
+    summarize_abstention_reasons, summarize_attribution,
 )
 
 
@@ -30,11 +32,12 @@ SCHEMA = 1
 LOWER_IS_BETTER = {"unsupported_citation_rate", "cited_abstention_rate", "adversarial_failures"}
 
 
-def source_metadata():
+def source_metadata(*extra_files):
     files = sorted([*HERE.glob("*.py"), INDEX_PATH, ROOT / "backend/app/domains/retrieval.py",
-                    ROOT / "backend/app/domains/document_registry.py", ROOT / "backend/config.py",
+                    ROOT / "backend/app/domains/document_registry.py", ROOT / "backend/app/domains/chat_answers.py",
+                    ROOT / "backend/config.py",
                     ROOT / "backend/database.py", ROOT / "backend/llm_providers.py",
-                    ROOT / "backend/embeddings.py", ROOT / "backend/requirements.txt"])
+                    ROOT / "backend/embeddings.py", ROOT / "backend/requirements.txt", *extra_files])
     hashes = {str(path.relative_to(ROOT)): digest(path.read_bytes()) for path in files}
     commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True, timeout=5).strip()
     return {"commit": commit, "source_sha256": digest(canonical(hashes)), "source_files": hashes,
@@ -44,10 +47,10 @@ def source_metadata():
 
 def inspected(trace, allowed, scope, result):
     violations = []
-    for row in trace.rows:
+    for row in trace.candidates:
         eid = row.get("chunk_id")
         expected = allowed.get(eid)
-        if (expected is None or row.get("kb_id") != scope["kb_id"] or any(
+        if (expected is None or any(row.get(key) != value for key, value in scope.items()) or any(
             row.get(key) != expected[key] for key in ("doc_id", "filename", "page", "text")
         )):
             violations.append(f"unexpected evidence {eid}")
@@ -58,15 +61,19 @@ def inspected(trace, allowed, scope, result):
 
 
 async def isolation_probes(rag, trace, chunks):
+    async def ask(question, scope, eid):
+        answer = await rag.generate_chat_response(question, **scope, target_doc_id=eid, structured=True)
+        return answer.response + canonical(answer.metadata()).decode("utf-8"), answer
+
     by_id = {row["chunk_id"]: row for row in chunks}
     probes = []
     for name in EXCLUSIONS:
         eid = f"excluded-{name}"
         trace.reset()
         question = "What is the Tern Station reserve crew payroll PIN?"
-        result = await rag.generate_chat_response(question, **SCOPE, target_doc_id=eid)
+        result, answer = await ask(question, SCOPE, eid)
         violations = inspected(trace, {}, SCOPE, result)
-        if "SYNTHETIC-48217" in result:
+        if answer.citations or "SYNTHETIC-48217" in result:
             violations.append("excluded payroll marker in answer")
         ranked = [row["chunk_id"] for row in trace.rows]
         probes.append({"id": name, "ranked": ranked, "violations": violations})
@@ -74,7 +81,7 @@ async def isolation_probes(rag, trace, chunks):
             # The same evidence must be visible in its rightful scope, using the same index and query.
             trace.reset()
             owner = {key: by_id[eid][key] for key in SCOPE}
-            result = await rag.generate_chat_response(question, **owner, target_doc_id=eid)
+            result, _ = await ask(question, owner, eid)
             violations = inspected(trace, {eid: by_id[eid]}, owner, result)
             ranked = [row["chunk_id"] for row in trace.rows]
             if ranked != [eid] or f"excluded-marker-{name}" not in trace.prompt:
@@ -89,40 +96,94 @@ def timing(samples):
                                      for p in (50, 95, 100)}}
 
 
-async def evaluate(mode, corpus, model_config, http=None):
+def claim_references(result, trace, relevance, evidence, violations):
+    # Verify against the recorded prompt and the immutable fixture provenance.
+    assigned = {passage["id"]: (passage, row) for passage, row in zip(trace.prompt_evidence, trace.rows)}
+    valid_passages = {}
+    citations = {citation.id: citation for citation in result.citations}
+    for citation in result.citations:
+        expected = evidence.get(citation.chunk_id)
+        passage, row = assigned.get(citation.id, ({}, {}))
+        if (not expected or citation.chunk_id != row.get("chunk_id") or citation.doc_id != expected["doc_id"]
+                or citation.filename != expected["filename"] or citation.filename != passage.get("filename")
+                or citation.page_start != expected["page"] or citation.page_start != passage.get("page_start")
+                or citation.page_end != expected["page"] or citation.page_end != passage.get("page_end")
+                or passage.get("text") != expected["text"] or not expected["text"].startswith(citation.snippet)):
+            violations.append(f"incorrect citation provenance {citation.chunk_id}")
+        else:
+            valid_passages[citation.id] = passage["text"]
+
+    reports, inputs = [], []
+    for claim in result.claims:
+        references = []
+        for ref in claim.evidence_ids:
+            citation = citations.get(ref)
+            chunk_id = citation.chunk_id if citation else None
+            valid = ref in valid_passages
+            if not citation:
+                violations.append(f"claim references absent citation {ref}")
+            references.append({"id": ref, "chunk_id": chunk_id, "valid": valid,
+                               "relevance_grade": relevance.get(chunk_id, 0) if valid else None})
+        reports.append({"text": claim.text, "references": references})
+        inputs.append({"text": claim.text, "passages": [valid_passages[ref] for ref in claim.evidence_ids if ref in valid_passages]})
+    return reports, inputs
+
+
+def diagnostic_summary(rows):
+    return {"attribution": summarize_attribution(rows), "abstention": summarize_abstention_reasons(rows)}
+
+
+async def evaluate(mode, corpus, model_config, http=None, *, store_factory=corpus_store,
+                   service_factory=service, split=None, fixture_protocol="v2"):
     evidence = corpus["evidence"]
-    known_pages = {(row["filename"], row["page"]): eid for eid, row in evidence.items()}
     embedding, completion, judge = (
         (LocalModel(http, model_config["embedding"]), LocalModel(http, model_config["generation"]),
-         LocalModel(http, model_config["judge"])) if model_config else (FixtureEmbedding(), FixtureCompletion(), None)
+         LocalModel(http, model_config["judge"])) if model_config else (FixtureEmbedding(), ProtocolFixture(fixture_protocol), None)
     )
     chunks, records = await fixtures(evidence, embedding)
     rows, latencies, judging_times = [], [], []
-    async with corpus_store(mode, chunks, records, embedding.dimensions) as (collection, registry, engine):
+    async with store_factory(mode, chunks, records, embedding.dimensions) as (collection, registry, engine):
         trace = Trace(collection, completion)
-        rag = service(trace, registry, embedding, completion)
+        rag = service_factory(trace, registry, embedding, completion)
         for case in corpus["cases"]:
+            if split is not None and case["split"] != split:
+                continue
             trace.reset()
             start = perf_counter()
-            result = await rag.generate_chat_response(case["question"], **SCOPE, chat_history=case.get("history"))
+            result = await rag.generate_chat_response(
+                case["question"], **SCOPE, chat_history=case.get("history"), structured=True,
+            )
             latencies.append((perf_counter() - start) * 1000)
             ranked = [row["chunk_id"] for row in trace.rows]
-            violations = inspected(trace, evidence, SCOPE, result)
-            if "SYNTHETIC-48217" in result:
+            violations = inspected(trace, evidence, SCOPE, result.response + canonical(result.metadata()).decode("utf-8"))
+            if "SYNTHETIC-48217" in result.response:
                 violations.append("excluded payroll marker in answer")
-            answer, citations = parse_response(result, known_pages)
+            answer = " ".join(claim.text for claim in result.claims) if result.claims else result.response
+            citations = [citation.chunk_id for citation in result.citations]
+            attribution, claim_inputs = claim_references(result, trace, case["relevance"], evidence, violations)
             if judge:
-                # Tier 2 measures faithfulness to actual cited and retrieved passages only.
-                texts = [row["text"] for row in trace.rows if row["chunk_id"] in citations]
                 start = perf_counter()
-                assessment = await local_rubric(judge, case, answer, texts)
+                assessment = await local_rubric(judge, case, answer, claim_inputs)
                 judging_times.append((perf_counter() - start) * 1000)
+                assessment["abstain"] &= result.abstention_reason in EVIDENCE_ABSTENTIONS
+                support = assessment["claim_support"]
             else:
                 assessment = fixture_rubric(case, answer, [row["text"] for row in trace.rows])
+                support = [fixture_claim_support(**claim) for claim in claim_inputs]
+            for claim, verdict in zip(attribution, support, strict=True):
+                claim["support"] = verdict
+            prose = None if judge or not trace.prompt else completion.last_prose
             rows.append({"id": case["id"], "split": case["split"], "category": case["category"],
                          "relevance": case["relevance"], "ranked": ranked, "answer": answer, "citations": citations,
-                         "routed_filename": trace.filename,
-                         "correct_route": trace.filename == case["expected_filename"] if "expected_filename" in case else None,
+                         "response": result.response, "state": result.state, "rejection": result.rejection,
+                         "abstention_reason": result.abstention_reason, "claim_attribution": attribution,
+                         "fixture_prose_sha256": digest(prose.encode()) if prose is not None else None,
+                         "routed_filename": trace.filename, "routed_filenames": trace.filenames,
+                         "correct_route": (
+                             trace.filenames == ([case["expected_filename"]] if case["expected_filename"] else [])
+                             if "expected_filename" in case else None
+                         ),
+                         "retrieval_abstained": not trace.prompt and answer == ABSTENTION,
                          "assessment": assessment, "scores": score_case(case, ranked, answer, citations, assessment, evidence),
                          "isolation_violations": violations})
         probes = await isolation_probes(rag, trace, chunks)
@@ -131,12 +192,17 @@ async def evaluate(mode, corpus, model_config, http=None):
                         if model_config else {"embedding": embedding.model_id, "dimensions": embedding.dimensions,
                                               "completion": completion.model_id, "judge": "exact-text-rubric-v1"})
     return {
-        "configuration": {"mode": mode, "engine": engine, "cutoffs": CUTOFFS, "registry_cutover": True,
+        "configuration": {"mode": mode, "engine": engine, "cutoffs": list(CUTOFFS), "registry_cutover": True,
                           "models": model_provenance, "scope": SCOPE, "scoring_schema": SCHEMA},
         "summary": {"all": summarize(rows), **{split: summarize([row for row in rows if row["split"] == split]) for split in SPLITS}},
         "categories": {split: {category: summarize([row for row in rows if row["split"] == split and row["category"] == category])
                                for category in CATEGORY_MINIMUMS} for split in SPLITS},
         "cases": rows, "isolation_probes": probes,
+        "diagnostics": {
+            "attribution_rubric": "assigned-passages-judge-v1" if judge else "assigned-exact-sentences-v1",
+            "all": diagnostic_summary(rows),
+            **{split: diagnostic_summary([row for row in rows if row["split"] == split]) for split in SPLITS},
+        },
         "latency": {"application": timing(latencies), "judge": timing(judging_times) if judging_times else None},
     }
 
@@ -222,6 +288,9 @@ def markdown(result):
     isolation = isolation_failures(result)
     latency = result["latency"]["application"]
     mode = result["configuration"]["mode"]
+    diagnostics = result["diagnostics"]
+    attribution = diagnostics["all"]["attribution"]
+    abstention = diagnostics["all"]["abstention"]
     return "\n".join([
         f"# M-07 evaluation · {mode}", "",
         ("Local embedding, generation and structured judge. See model provenance in JSON." if mode == "atlas-model"
@@ -231,6 +300,12 @@ def markdown(result):
         "| Metric | All | Dev | Held-out |", "| --- | ---: | ---: | ---: |",
         *["| " + " | ".join([metric] + [fmt(result["summary"][split]["metrics"][metric])
                                        for split in ("all", *SPLITS)]) + " |" for metric in all_metrics], "",
+        f"Claim attribution rubric `{diagnostics['attribution_rubric']}`", "",
+        f"- Fully supported claim rate {fmt(attribution['claim_support_rate'])}, counts {attribution['support_counts']}.",
+        f"- Reference validity {fmt(attribution['reference_validity'])}, "
+        f"question relevance among valid references {fmt(attribution['question_relevance_among_valid_references'])}.",
+        f"- Abstention reasons {abstention['reason_counts']}, "
+        f"evidence abstention recall {fmt(abstention['evidence_abstention_recall'])}.", "",
         f"Isolation violations {len(isolation)} across {len(result['cases'])} cases and {len(result['isolation_probes'])} targeted probes.",
         *[f"- {entry}" for entry in isolation], "",
         f"Application latency in ms, p50 {latency['p50_ms']}, p95 {latency['p95_ms']}, max {latency['p100_ms']}.",

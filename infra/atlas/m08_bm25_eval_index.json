@@ -1,0 +1,21 @@
+{
+  "name": "m08_eval_bm25",
+  "type": "search",
+  "collectionName": "documents",
+  "definition": {
+    "mappings": {
+      "dynamic": false,
+      "fields": {
+        "user_id": {"type": "token", "normalizer": "none"},
+        "kb_id": {"type": "token", "normalizer": "none"},
+        "doc_id": {"type": "token", "normalizer": "none"},
+        "filename": {"type": "token", "normalizer": "none"},
+        "embedding_provider": {"type": "token", "normalizer": "none"},
+        "embedding_model": {"type": "token", "normalizer": "none"},
+        "embedding_dimensions": {"type": "number"},
+        "chunk_id": {"type": "token", "normalizer": "none"},
+        "text": {"type": "string", "analyzer": "lucene.standard"}
+      }
+    }
+  }
+}

@@ -23,6 +23,7 @@ from app.core.dependencies import get_current_user
 from app.core.lifecycle import Runtime
 from app.domains import ingestion
 from app.domains.document_registry import DELETED, DELETING, FAILED, INGESTING, READY
+from app.domains.retrieval import ABSTENTION
 from config import MongoSettings, Settings, get_motor_client_options
 from database import MongoStore, ensure_document_registry_indexes
 from main import create_app
@@ -36,7 +37,7 @@ MONGO_URI = "mongodb://127.0.0.1:27028"
 ATLAS_URI = "mongodb://127.0.0.1:27029/?directConnection=true"
 
 
-def pdf_bytes(text="A local sample document", *, pages=1, encrypted=False):
+def pdf_bytes(text="A local sample document", *, pages=1, encrypted=False, page_texts=None):
     writer = PdfWriter()
     font = DictionaryObject({
         NameObject("/Type"): NameObject("/Font"),
@@ -44,11 +45,12 @@ def pdf_bytes(text="A local sample document", *, pages=1, encrypted=False):
         NameObject("/BaseFont"): NameObject("/Helvetica"),
     })
     resources = DictionaryObject({NameObject("/Font"): DictionaryObject({NameObject("/F1"): font})})
-    for _ in range(pages):
+    for content in page_texts if page_texts is not None else [text] * pages:
         page = writer.add_blank_page(width=160, height=120)
         page[NameObject("/Resources")] = resources
         stream = DecodedStreamObject()
-        stream.set_data(f"BT /F1 12 Tf 10 90 Td ({text}) Tj ET".encode())
+        escaped = content.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
+        stream.set_data(f"BT /F1 12 Tf 10 90 Td ({escaped}) Tj ET".encode())
         page.replace_contents(stream)
     if encrypted:
         writer.encrypt("synthetic")
@@ -250,7 +252,7 @@ def test_partial_write_and_offline_recovery_use_attempt_and_lease(settings):
                     await insert_many(chunks[:1])
                     raise AutoReconnect("synthetic uncertain write")
 
-                payload = pdf_bytes(pages=2)
+                payload = pdf_bytes("A complete page.", pages=2)
                 with patch.object(store.collection, "insert_many", side_effect=partially_insert):
                     assert (await post_pdf(client, payload)).status_code == 500
                 record = await store.document_registry.find_one({**SCOPE, "status": INGESTING})
@@ -323,7 +325,7 @@ def test_embedding_deadline_and_chunk_bound(settings):
             limits = replace(settings, ingestion=replace(settings.ingestion, max_chunks_per_document=1))
             async with api_client(limits, store, fake_provider()) as (client, runtime):
                 provider = runtime.embeddings.get_embedding_provider()
-                too_many = await post_pdf(client, pdf_bytes(pages=2))
+                too_many = await post_pdf(client, pdf_bytes("A complete page.", pages=2))
                 assert too_many.status_code == 413
                 assert "too many text chunks" in too_many.json()["detail"]
                 provider.embed_documents.assert_not_awaited()
@@ -392,7 +394,7 @@ def test_batches_are_bounded_and_failure_after_staging_sweeps_chunks(settings):
                     return await insert_many(chunks)
 
                 with patch.object(store.collection, "insert_many", new=insert_batch):
-                    response = await post_pdf(client, pdf_bytes(pages=501))
+                    response = await post_pdf(client, pdf_bytes("A complete page.", pages=501))
                     assert response.status_code == 200, response.text
                     assert batch_sizes == [500, 1]
                     assert [len(call.args[0]) for call in provider.embed_documents.await_args_list] == [500, 1]
@@ -400,7 +402,7 @@ def test_batches_are_bounded_and_failure_after_staging_sweeps_chunks(settings):
                 provider.embed_documents.side_effect = [[VECTOR] * 500, RuntimeError("synthetic later failure")]
                 batch_sizes.clear()
                 with patch.object(store.collection, "insert_many", new=insert_batch):
-                    failed = await post_pdf(client, pdf_bytes("Different document", pages=501))
+                    failed = await post_pdf(client, pdf_bytes("Different document.", pages=501))
                     assert failed.status_code == 500, failed.text
                     assert batch_sizes == [500]
                 failed_record = await store.document_registry.find_one({**SCOPE, "status": FAILED})
@@ -460,15 +462,17 @@ def test_real_atlas_filters_registry_state_scope_and_attempt(settings):
                   patch.object(runtime.llm, "get_provider_client", return_value=(llm, "gemini", "synthetic"))):
                 for _ in range(20):
                     await runtime.retrieval.generate_chat_response("List complete details", **SCOPE)
-                    prompt = llm.chat.completions.create.call_args.kwargs["messages"][0]["content"]
+                    call = llm.chat.completions.create.call_args
+                    prompt = call.kwargs["messages"][1]["content"] if call else ""
                     if "sample-ready-marker" in prompt and "sample-legacy-marker" in prompt:
                         break
                     await asyncio.sleep(0.25)
                 assert "sample-ready-marker" in prompt and "sample-legacy-marker" in prompt
                 for hidden in ("ingesting", "failed", "deleting", "deleted", "foreign", "stale", "orphan", "unregistered-legacy"):
                     assert f"sample-{hidden}-marker" not in prompt
-                await runtime.retrieval.generate_chat_response("Find result", target_doc_id="m04-ingesting", **SCOPE)
-                targeted = llm.chat.completions.create.call_args.kwargs["messages"][0]["content"]
-                assert "sample-ingesting-marker" not in targeted and "sample-ready-marker" not in targeted
+                llm.chat.completions.create.reset_mock()
+                targeted = await runtime.retrieval.generate_chat_response("Find result", target_doc_id="m04-ingesting", **SCOPE)
+                assert targeted == ABSTENTION
+                llm.chat.completions.create.assert_not_awaited()
 
     asyncio.run(scenario())

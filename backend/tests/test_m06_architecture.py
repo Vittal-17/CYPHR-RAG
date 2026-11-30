@@ -50,6 +50,10 @@ EXPECTED_ROUTES = {
     ("/health", "GET", "health_check"),
     ("/upload", "POST", "upload_document"),
 }
+BETA_ROUTES = {
+    ("/api/auth/policy", "GET", "auth_policy"),
+    ("/api/llm/freellm/usage", "GET", "get_freellm_usage"),
+}
 EXPECTED_OPENAPI_SHA256 = "9d7d0bd0bbb63fdaf80fff6664cbf1efcc30287cc165ab30d346fcc62e68bdd8"
 
 
@@ -65,9 +69,13 @@ def test_route_inventory_schemas_and_middleware_match_baseline():
     app = create_app()
     routes = list(api_routes(app.routes))
     actual = {(route.path, method, route.name) for route in routes for method in route.methods}
-    assert actual == EXPECTED_ROUTES
-    assert sum(len(route.methods) for route in routes) == len(EXPECTED_ROUTES)
+    assert actual == EXPECTED_ROUTES | BETA_ROUTES
+    assert sum(len(route.methods) for route in routes) == len(EXPECTED_ROUTES | BETA_ROUTES)
     contract = app.openapi()
+    for path, method, name in BETA_ROUTES:
+        operation = contract["paths"].pop(path)
+        assert set(operation) == {method.lower()}
+        assert operation[method.lower()]["operationId"].startswith(name + "_")
     chat = contract["paths"]["/chat"]["post"]
     [key] = chat.pop("parameters")
     assert key["in"] == "header" and key["name"] == "idempotency-key" and not key["required"]

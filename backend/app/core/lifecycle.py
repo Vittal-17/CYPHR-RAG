@@ -8,6 +8,7 @@ from database import MongoStore
 from embeddings import EmbeddingClients
 from llm_providers import ProviderClients
 from app.core.security import RequestSecurity
+from app.domains.freellm_beta import FreeLLMBeta
 from app.domains.identity import IdentityService
 from app.domains.knowledge_bases import KnowledgeBaseService
 from app.domains.retrieval import RetrievalService
@@ -25,9 +26,14 @@ class Runtime:
         self.identity = IdentityService(mongo, self.security)
         self.kbs = KnowledgeBaseService(mongo)
         self.llm = ProviderClients(settings.llm)
+        self.beta = FreeLLMBeta(mongo, self.llm, settings.beta,
+                              require_worker=settings.is_production and settings.beta.enabled)
         self.embeddings = EmbeddingClients(settings.embedding)
         self.ingestion = IngestionService(mongo, self.embeddings, settings.ingestion)
-        self.retrieval = RetrievalService(mongo, self.embeddings, self.llm)
+        self.retrieval = RetrievalService(
+            mongo, self.embeddings, self.llm, min_score=settings.retrieval_min_score,
+            beta=self.beta if settings.beta.enabled else None,
+        )
         self.conversations = ConversationService(mongo, self.kbs, self.retrieval)
         self.cors_origins = self.security.get_allowed_origins()
 
@@ -38,7 +44,11 @@ class Runtime:
             try:
                 await self.llm.close_provider_clients()
             finally:
-                self.mongo.close()
+                try:
+                    if self.beta.quota is not None:
+                        await self.beta.quota.close()
+                finally:
+                    self.mongo.close()
 
 
 @asynccontextmanager
@@ -62,6 +72,9 @@ async def lifespan(app):
         if not settings.is_production and settings.google_client_id and not settings.google_client_secret:
             logger.warning("WARNING: GOOGLE_CLIENT_SECRET is not set. Google OAuth code exchange will fail until added to .env.")
         await runtime.mongo.check_connection()
+        if settings.is_production and settings.beta.enabled:
+            await runtime.beta.verify_provisioned_accounts()
+            await runtime.beta.quota.claim_worker()
         await runtime.mongo.ensure_indexes()
         yield
     finally:

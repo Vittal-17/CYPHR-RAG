@@ -99,6 +99,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up Python 3.12
         uses: actions/setup-python@v5
@@ -121,8 +123,7 @@ jobs:
       - name: Gate offline RAG evaluation against the frozen M-07 baseline
         run: |
           python -m pytest tests/test_m07_evaluation.py -q
-          python -m tests.evals.run_eval run --mode offline --json "$RUNNER_TEMP/cyphr-m07-eval.json"
-          python -m tests.evals.run_eval compare ../docs/remediation/M-07/baseline-offline.json "$RUNNER_TEMP/cyphr-m07-eval.json"
+          python -m tests.evals.m09 --mode offline --out "$RUNNER_TEMP"
 
   # ===========================================================================
   # 3. DOCKER: Container Buildability Check

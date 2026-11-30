@@ -9,6 +9,9 @@ from datetime import datetime, timezone
 from fastapi import HTTPException
 from pymongo.errors import DuplicateKeyError
 
+from app.domains.chat_answers import ChatAnswer
+from llm_providers import FREELLM_MODEL, FREELLM_PROVIDER
+
 
 logger = logging.getLogger(__name__)
 DEFAULT_TITLE = "New Conversation"
@@ -89,7 +92,7 @@ class ConversationService:
         receipt = next(receipt for receipt in saved["turn_receipts"] if receipt["key"] == key)
         if receipt["fingerprint"] != fingerprint:
             raise HTTPException(409, "Idempotency key was used for a different chat request.")
-        answer = saved["messages"][receipt["assistant_index"]]["content"]
+        answer = saved["messages"][receipt["assistant_index"]]
         return self._response(scope, saved["chat_id"], receipt["title"], receipt["version"], answer)
 
     async def generate(self, scope, *, chat_id, message, provider, model, expected_version, idempotency_key, check_providers):
@@ -105,12 +108,12 @@ class ConversationService:
             raise HTTPException(409, "Conversation changed. Reload and retry with the current version.")
         check_providers()
         history = existing.get("messages", [])
-        kwargs = {"provider_id": provider, "model_id": model}
+        kwargs = {"provider_id": provider, "model_id": model, "structured": True}
         if history:
             kwargs["chat_history"] = history
         answer = await self.retrieval.generate_chat_response(message, scope["user_id"], scope["kb_id"], **kwargs)
         title = existing.get("title", DEFAULT_TITLE)
-        if title == DEFAULT_TITLE:
+        if title == DEFAULT_TITLE and provider != FREELLM_PROVIDER:
             title = await self.retrieval.generate_auto_title(message) or DEFAULT_TITLE
 
         identifier = existing["chat_id"]
@@ -119,8 +122,14 @@ class ConversationService:
         turns = [
             {"role": role, "content": content, "timestamp": timestamp, "sequence": len(history) + offset,
              "id": str(uuid.uuid5(uuid.NAMESPACE_URL, f"cyphr:chat:{identifier}:{next_version}:{role}"))}
-            for offset, (role, content) in enumerate((("user", message), ("assistant", answer)))
+            for offset, (role, content) in enumerate((
+                ("user", message), ("assistant", answer.response if isinstance(answer, ChatAnswer) else answer),
+            ))
         ]
+        if isinstance(answer, ChatAnswer):
+            turns[-1].update(answer.metadata())
+        if provider == FREELLM_PROVIDER:
+            turns[-1].update(provider=provider, model=FREELLM_MODEL)
         receipt = {"key": key, "fingerprint": fingerprint, "assistant_index": len(history) + 1,
                    "version": next_version, "title": title}
         try:
@@ -151,7 +160,7 @@ class ConversationService:
             if replay is not None:
                 return replay
             raise
-        return self._response(scope, identifier, title, next_version, answer)
+        return self._response(scope, identifier, title, next_version, turns[-1])
 
     @staticmethod
     def _new_chat(scope):
@@ -160,7 +169,8 @@ class ConversationService:
 
     @staticmethod
     def _response(scope, chat_id, title, version, answer):
-        return {"response": answer, "chat_id": chat_id, "kb_id": scope["kb_id"], "title": title, "version": version}
+        return {"response": answer["content"], "chat_id": chat_id, "kb_id": scope["kb_id"], "title": title,
+                "version": version, **{key: answer[key] for key in ("state", "citations") if key in answer}}
 
     async def _persist(self, scope, write, *, new_id=None):
         user_id, kb_id = scope["user_id"], scope["kb_id"]

@@ -12,7 +12,7 @@ import { errorDetail } from '../lib/errors';
 const FILTER_THRESHOLD = 6;
 const CONFIRM_MS = 5000;
 
-const KnowledgeBaseModal = ({ isOpen, onClose, documents, onUploaded, onRemoved }) => {
+const KnowledgeBaseModal = ({ isOpen, onClose, documents, onUploaded, onRemoved, readOnly = false }) => {
   const [query, setQuery] = useState('');
   const [pendingDelete, setPendingDelete] = useState(null);
   const [deleting, setDeleting] = useState(null);
@@ -79,19 +79,19 @@ const KnowledgeBaseModal = ({ isOpen, onClose, documents, onUploaded, onRemoved 
       eyebrow="Knowledge base"
       title="Your documents"
       description={
-        list.length > 0
+        readOnly ? 'This beta uses operator-approved, read-only documents.' : list.length > 0
           ? `${pluralize(list.length, 'document')} indexed — every answer cites the pages it used`
           : 'Nothing is indexed yet. Add a PDF and CYPHR can start answering from it.'
       }
       icon={<Library className="h-4 w-4" aria-hidden="true" />}
-      footer={
+      footer={!readOnly && (
         <p className="text-cap leading-relaxed text-ink-dim">
           Documents are private to your account. Removing one deletes its indexed passages, so answers
           can no longer cite it.
         </p>
-      }
+      )}
     >
-      <FileUpload onUploaded={onUploaded} />
+      {!readOnly && <FileUpload onUploaded={onUploaded} />}
 
       <div className="mt-comfortable flex items-center justify-between gap-3">
         <h3 className="eyebrow">Indexed documents</h3>
@@ -128,7 +128,8 @@ const KnowledgeBaseModal = ({ isOpen, onClose, documents, onUploaded, onRemoved 
           </span>
           <p className="mt-2.5 text-sub font-medium text-ink">No documents yet</p>
           <p className="mx-auto mt-1 max-w-xs text-cap leading-relaxed text-ink-dim">
-            Add a PDF above. CYPHR reads it once, then searches it every time you ask a question.
+            {readOnly ? 'Your approved test documents will appear here.'
+              : 'Add a PDF above. CYPHR reads it once, then searches it every time you ask a question.'}
           </p>
         </div>
       )}
@@ -164,7 +165,7 @@ const KnowledgeBaseModal = ({ isOpen, onClose, documents, onUploaded, onRemoved 
                     {ext && <span className="shrink-0 text-ink-faint">{ext}</span>}
                   </p>
 
-                  {armed ? (
+                  {!readOnly && (armed ? (
                     <span className="flex shrink-0 items-center gap-1">
                       <button
                         type="button"
@@ -188,7 +189,7 @@ const KnowledgeBaseModal = ({ isOpen, onClose, documents, onUploaded, onRemoved 
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
-                  )}
+                  ))}
                 </div>
               </li>
             );

@@ -11,6 +11,7 @@ from app.core.context import get_runtime
 from app.core.dependencies import get_current_user
 from database import VALID_ID_PATTERN
 from embeddings import EmbeddingConfigurationError, EmbeddingError
+from llm_providers import FREELLM_PROVIDER
 from provider_privacy import ProviderPolicyError, ProviderRequestError, ProviderSelectionError
 
 
@@ -85,15 +86,23 @@ async def chat(
 ):
     runtime = get_runtime(request)
 
+    provider = body_req.provider
+    if runtime.settings.beta.enabled and provider is None and body_req.model is None:
+        provider = FREELLM_PROVIDER
+
     def check_providers():
         # Reject blocked choices before any provider sees the prompt, including utility calls.
-        runtime.llm.resolve_provider(body_req.provider, body_req.model)
+        if runtime.settings.beta.enabled:
+            runtime.llm.resolve_provider(provider, body_req.model, beta=True)
+            runtime.beta.authorize(scope, body_req.message)
+        else:
+            runtime.llm.resolve_provider(provider, body_req.model)
         runtime.embeddings.resolve_embedding()
 
     try:
         scope = await chat_scope(runtime, current_user["user_id"], body_req.kb_id)
         return await runtime.conversations.generate(
-            scope, chat_id=body_req.chat_id or None, message=body_req.message, provider=body_req.provider,
+            scope, chat_id=body_req.chat_id or None, message=body_req.message, provider=provider,
             model=body_req.model, expected_version=body_req.expected_version, idempotency_key=idempotency_key,
             check_providers=check_providers,
         )

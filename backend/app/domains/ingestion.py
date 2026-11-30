@@ -6,6 +6,7 @@ import io
 import logging
 import re
 import uuid
+from bisect import bisect_right
 from typing import Awaitable, Callable
 
 from fastapi import HTTPException
@@ -31,7 +32,7 @@ COMMON_SECTION_HEADERS = {
     "EMPLOYMENT HISTORY", "ACADEMIC BACKGROUND", "CORE COMPETENCIES"
 }
 
-def detect_section_header(line: str) -> str | None:
+def detect_section_header(line: str, *, separated: bool = False) -> str | None:
     """Identifies structural section headers in documents and resumes."""
     stripped = line.strip().rstrip(":")
     if not stripped or len(stripped) > 50:
@@ -39,8 +40,18 @@ def detect_section_header(line: str) -> str | None:
     upper = stripped.upper()
     if upper in COMMON_SECTION_HEADERS:
         return upper
-    if re.match(r'^[A-Z0-9\s&/\-_—]{3,40}$', stripped) and any(c.isalpha() for c in stripped):
-        if not stripped.startswith("PAGE ") and stripped not in {"PDF", "RESUME", "CURRICULUM VITAE"}:
+    # Require structural evidence for unfamiliar headings. Uppercase alone
+    # also describes codes, table cells and abbreviations.
+    if separated:
+        title = re.sub(r"^\d+(?:\.\d+)*(?:[.)])?\s+", "", stripped)
+        words = title.split()
+        if (
+            (title != stripped or line.rstrip().endswith(":"))
+            and 2 <= len(words) <= 7
+            and all(word.isalpha() for word in words)
+            and any(len(word) >= 4 for word in words)
+            and (title.istitle() or title.isupper())
+        ):
             return upper
     return None
 
@@ -99,10 +110,10 @@ def _read_pdf(pdf_bytes: bytes, max_pages: int) -> tuple[list[dict], int]:
 
 def chunk_text(text: str, chunk_size: int = 1000, overlap: int = 200) -> list[str]:
     """Splits text into chunks of `chunk_size` characters with an `overlap`, respecting paragraph/sentence boundaries."""
-    return list(_iter_chunks(text, chunk_size, overlap))
+    return [text[start:end] for start, end in _chunk_spans(text, chunk_size, overlap)]
 
 
-def _iter_chunks(text, chunk_size=1000, overlap=200):
+def _chunk_spans(text, chunk_size=1000, overlap=200):
     if chunk_size <= 0 or not 0 <= overlap < chunk_size:
         raise ValueError("Invalid chunk size or overlap.")
     start = 0
@@ -111,50 +122,72 @@ def _iter_chunks(text, chunk_size=1000, overlap=200):
     while start < text_len:
         end = start + chunk_size
         if end >= text_len:
-            yield text[start:]
+            yield start, text_len
             break
 
         # Search for a natural split boundary within the last 150 characters of window
-        search_window = text[max(start, end - 150):end]
-        split_pos = -1
+        boundary_start = max(start + overlap + 1, end - 150)
+        search_window = text[boundary_start:end]
         for delim in ["\n\n", "\n", ". ", " "]:
             idx = search_window.rfind(delim)
             if idx != -1:
-                split_pos = max(start, end - 150) + idx + (len(delim) if delim in ("\n\n", "\n", ". ") else 0)
+                end = boundary_start + idx + len(delim)
                 break
-
-        if split_pos > start:
-            yield text[start:split_pos]
-            start = max(start + 1, split_pos - overlap)
-        else:
-            yield text[start:end]
-            start += chunk_size - overlap
+        yield start, end
+        start = end - overlap
 
 def _prepare_pdf(pdf_bytes, settings):
     pages_data, page_count = _read_pdf(pdf_bytes, settings.max_pdf_pages)
     chunks = []
     active_section = None
+    lines = []
+    page_offsets = []
+    source_pages = []
+    length = 0
 
-    def append_block(lines, page):
-        for chunk in _iter_chunks("\n".join(lines).strip()):
+    def flush():
+        nonlocal length
+        text = "\n".join(lines)
+        prefix = f"[Section: {active_section}]\n" if active_section else ""
+        for start, end in _chunk_spans(text, chunk_size=1000 - len(prefix)):
+            segment = text[start:end]
+            chunk = segment.strip()
+            if not chunk:
+                continue
             if len(chunks) >= settings.max_chunks_per_document:
                 raise PdfLimitError(f"PDF produces too many text chunks. Maximum is {settings.max_chunks_per_document}.")
-            enriched = f"[Section: {active_section}]\n{chunk}" if active_section else chunk
-            entry = {"page": page, "chunk_index": len(chunks), "text": enriched}
+            first = start + len(segment) - len(segment.lstrip())
+            last = start + len(segment.rstrip()) - 1
+            first_page = source_pages[max(0, bisect_right(page_offsets, first) - 1)]
+            last_page = source_pages[max(0, bisect_right(page_offsets, last) - 1)]
+            entry = {
+                "page": first_page, "page_start": first_page, "page_end": last_page,
+                "chunk_index": len(chunks), "text": prefix + chunk,
+            }
             if active_section:
                 entry["section"] = active_section
             chunks.append(entry)
+        lines.clear()
+        page_offsets.clear()
+        source_pages.clear()
+        length = 0
 
     for page in pages_data:
-        block = []
-        for line in page["text"].splitlines():
-            header = detect_section_header(line)
+        number = page["page"]
+        page_lines = page["text"].strip().splitlines()
+        if lines and (number != source_pages[-1] + 1 or lines[-1].rstrip().endswith((".", "!", "?", "。", "！", "？"))):
+            flush()
+        for index, line in enumerate(page_lines):
+            header = detect_section_header(line, separated=index == 0 or not page_lines[index - 1].strip())
             if header:
-                append_block(block, page["page"])
-                block = []
+                flush()
                 active_section = header
-            block.append(line)
-        append_block(block, page["page"])
+            if not source_pages or source_pages[-1] != number:
+                page_offsets.append(length)
+                source_pages.append(number)
+            lines.append(line)
+            length += len(line) + 1
+    flush()
     return chunks, page_count
 
 

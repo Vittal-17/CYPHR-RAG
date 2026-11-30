@@ -36,7 +36,7 @@ _protect_dependency_diagnostics()
 @dataclass(frozen=True)
 class ProviderDestination:
     kind: str
-    api_key_env: str
+    api_key_env: str | None
     endpoint: str
 
 
@@ -49,6 +49,7 @@ DESTINATIONS = MappingProxyType({
     "groq": ProviderDestination(
         "llm", "GROQ_API_KEY", "https://api.groq.com/openai/v1/chat/completions"
     ),
+    "freellm": ProviderDestination("llm", None, "https://api.apisfreellm.com/v1/chat/completions"),
     "jina": ProviderDestination("embedding", "JINA_API_KEY", "https://api.jina.ai/v1/embeddings"),
 })
 QUARANTINED_PROVIDERS = frozenset({"tokenforge", "conduit", "justworker", "tabitoken"})
@@ -80,13 +81,36 @@ def require_provider(kind: str, provider_id: str) -> tuple[ProviderDestination, 
     if provider_id not in approvals:
         raise ProviderPolicyError("This provider requires privacy approval. Contact your administrator or select an available model.")
 
-    api_key = provider_credential(destination.api_key_env)
+    api_key = "free" if provider_id == "freellm" else provider_credential(destination.api_key_env)
     if not api_key or any(not 33 <= ord(char) <= 126 for char in api_key):
         raise ProviderPolicyError("Provider credentials are missing or invalid. Contact your administrator.")
     return destination, api_key
 
 
-def provider_http_client(kind: str, provider_id: str, *, timeout: float | httpx.Timeout) -> httpx.AsyncClient:
+class _AdmittedTransport(httpx.AsyncBaseTransport):
+    """Check a ticket after HTTPX request hooks, at transport handoff."""
+
+    def __init__(self, before_send, on_response):
+        self.transport = httpx.AsyncHTTPTransport(trust_env=False)
+        self.before_send = before_send
+        self.on_response = on_response
+
+    async def handle_async_request(self, request):
+        self.before_send()
+        response = await self.transport.handle_async_request(request)
+        if self.on_response is not None:
+            self.on_response(response)
+        return response
+
+    async def aclose(self):
+        await self.transport.aclose()
+
+
+def provider_http_client(
+    kind: str, provider_id: str, *, timeout: float | httpx.Timeout, before_send=None, on_response=None,
+) -> httpx.AsyncClient:
+    if provider_id == "freellm" and before_send is None:
+        raise ProviderPolicyError("FreeLLM requires beta quota admission.")
     # Check the final SDK request on every attempt, including requests for streamed responses.
     # Project only the headers our integrations need. The SDK can inherit OpenAI headers
     # from the environment, and HTTPX can carry response cookies on later requests.
@@ -115,5 +139,6 @@ def provider_http_client(kind: str, provider_id: str, *, timeout: float | httpx.
         timeout=timeout,
         trust_env=False,
         follow_redirects=False,
+        transport=_AdmittedTransport(before_send, on_response) if before_send is not None else None,
         event_hooks={"request": [authorize], "response": [reject_redirect]},
     )

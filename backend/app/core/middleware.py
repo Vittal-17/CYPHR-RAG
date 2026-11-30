@@ -2,6 +2,7 @@
 
 import hmac
 import logging
+from config import BETA_API_HOST
 from app.core.context import get_runtime
 from app.core.security import _extract_request_origin, set_secure_cookie
 from fastapi import Request
@@ -49,6 +50,9 @@ class CSRFMiddleware(BaseHTTPMiddleware):
             return await call_next(request)
 
         security = get_runtime(request).security
+        if (security.settings.is_production and security.settings.beta.enabled
+                and request.method == "GET" and request.url.path == "/health"):
+            return await call_next(request)
         creds = security.resolve_request_credentials(request)
         if creds["status"] == "conflict":
             logger.warning("Auth/CSRF validation failed: conflicting credentials")
@@ -167,7 +171,13 @@ class CORSMiddleware:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
-        origins = tuple(scope["app"].state.runtime.cors_origins)
+        runtime = scope["app"].state.runtime
+        if runtime.settings.is_production and runtime.settings.beta.enabled:
+            hosts = Request(scope).headers.getlist("host")
+            if hosts != [BETA_API_HOST] and not (scope["method"] == "GET" and scope["path"] == "/health"):
+                await JSONResponse({"detail": "Invalid beta host."}, status_code=400)(scope, receive, send)
+                return
+        origins = tuple(runtime.cors_origins)
         if self._cors is None or self._origins != origins:
             self._cors = StarletteCORSMiddleware(
                 self.app,
@@ -175,7 +185,7 @@ class CORSMiddleware:
                 allow_credentials=True,
                 allow_methods=["*"],
                 allow_headers=["*"],
-                expose_headers=["Retry-After"],
+                expose_headers=["Retry-After", "X-FreeLLM-Limit-Reason"],
             )
             self._origins = origins
         await self._cors(scope, receive, send)

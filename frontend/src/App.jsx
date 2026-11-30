@@ -10,6 +10,7 @@ import AuthLoadingOverlay from './components/AuthLoadingOverlay';
 import Atmosphere from './components/ui/Atmosphere';
 import useMediaQuery from './hooks/useMediaQuery';
 import useProviders from './hooks/useProviders';
+import useFreeLLMUsage from './hooks/useFreeLLMUsage';
 import { groupChatsByRecency, pluralize } from './lib/format';
 import { errorDetail } from './lib/errors';
 import { withAuthDelay } from './utils/authDelay';
@@ -45,6 +46,7 @@ const TOAST_OPTIONS = {
 function App() {
   const [user, setUser] = useState(null);
   const [booting, setBooting] = useState(true);
+  const [inviteOnly, setInviteOnly] = useState(null);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -55,6 +57,8 @@ function App() {
 
   const isDesktop = useMediaQuery(DESKTOP_QUERY);
   const providers = useProviders(Boolean(user));
+  const { usage, refreshUsage } = useFreeLLMUsage(inviteOnly === true ? user?.user_id : null, getAuthGeneration());
+  const freeLLMBlocked = providers.providerId === 'freellm' && usage?.availability !== 'ready';
   const mountedRef = useRef(true);
   const logoutInFlightRef = useRef(false);
   const userRef = useRef(user);
@@ -65,6 +69,14 @@ function App() {
     return () => {
       mountedRef.current = false;
     };
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    axios.get('/api/auth/policy', { signal: controller.signal }).then(({ data }) => {
+      if (!controller.signal.aborted && typeof data?.invite_only === 'boolean') setInviteOnly(data.invite_only);
+    }).catch(() => {});
+    return () => controller.abort();
   }, []);
 
   const loadUserData = useCallback(async (gen = getAuthGeneration()) => {
@@ -269,7 +281,7 @@ function App() {
     return (
       <>
         <Toaster position="top-center" toastOptions={TOAST_OPTIONS} />
-        <AuthScreen onAuthSuccess={handleAuthSuccess} />
+        <AuthScreen onAuthSuccess={handleAuthSuccess} inviteOnly={inviteOnly !== false} />
       </>
     );
   }
@@ -308,13 +320,17 @@ function App() {
           />
 
           <ChatBox
+            key={user.user_id}
             activeChatId={activeChatId}
             onChatCreated={registerChat}
             onChatRenamed={renameChat}
             providerId={providers.providerId}
             modelId={providers.modelId}
-            modelAvailable={providers.status === 'ready' && Boolean(providers.activeModel)}
+            modelAvailable={providers.status === 'ready' && Boolean(providers.activeModel) && !freeLLMBlocked}
             modelLabel={providers.activeModel?.name || providers.activeModel?.id || ''}
+            beta={inviteOnly === true}
+            usage={usage}
+            onGenerationSettled={refreshUsage}
             documentCount={documents.length}
             onOpenKnowledgeBase={openKB}
             onDocumentUploaded={addDocument}
@@ -328,6 +344,7 @@ function App() {
         documents={documents}
         onUploaded={addDocument}
         onRemoved={removeDocument}
+        readOnly={inviteOnly === true}
       />
       <AuthLoadingOverlay isVisible={isLoggingOut} />
     </>

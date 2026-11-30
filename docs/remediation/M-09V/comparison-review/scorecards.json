@@ -1,0 +1,5375 @@
+{
+  "dataset": {
+    "version": "tern-station-v1",
+    "sha256": "93c9de3757d7fba1b28b64064fbf49caa35a4f70e1fb0c1e6c2cc5a15e1f82c1"
+  },
+  "protected_sha256": {
+    "backend/tests/evals/corpus/v1.json": "93c9de3757d7fba1b28b64064fbf49caa35a4f70e1fb0c1e6c2cc5a15e1f82c1",
+    "docs/remediation/M-07/baseline-offline.json": "f971efcd672a3317a57d1722c606f2b93a8c10957c56269f788c2648f9f6d659",
+    "docs/remediation/M-07/baseline-atlas.json": "24c93f48c164b00118066d42051a9fb6801ddf14e72c7e541ee722357a6c218c",
+    "docs/remediation/M-08/M-08R1.patch": "abd1c954fc39c61e8a2b2825030500b6a9f3efc02b8dfe21fbad821376493f67",
+    "docs/remediation/M-08/chunking-scorecard.json": "3e45c8cc765ee2388a5830408b838f87fcd9b50018f3c0b97560c77a31286c03",
+    "docs/remediation/M-09/M-08-M-09R1.patch": "5fe2376ec45a03ac6046d1f53a921ae95b74d00dcfda194efbc0b57ab1ab32ce",
+    "docs/remediation/M-09/scorecards-r1.json": "6866d1375160dec3ffbb79ec79f9ab52d3ce9a62644307f1baa679aefdfd75b0",
+    "docs/remediation/M-09V/REPORT.md": "0247d4c323289368ec9ce2b54beb95611451c0dda6e84725b144c885ede06839",
+    "docs/remediation/M-09V/scorecards.json": "36942097755333f92ccd663c132cbd21c86c29cf9566ac4191406a8318a48f7f",
+    "docs/remediation/M-09V/claim-review.jsonl": "107f4d61f04c9d0c0d4b86f45824627c21fd0e5c6316ca3169c96410dc175137",
+    "docs/remediation/M-09V/M-08-M-09V.patch": "94c49a9b7573feee70b075136e09a2b8c5783cdfc7459dac0efc253656435057",
+    "docs/remediation/M-09V/R1/REPORT.md": "790d70f66a61af7a6a7c5d51699a83d97b4522d337bdf85aa0fccc70203c0130",
+    "docs/remediation/M-09V/R1/scorecards.json": "06570ed29b1aef0d7a3bf1565e540bc6d176b18d5f57961702e319703c919922",
+    "docs/remediation/M-09V/R1/claim-review.jsonl": "3a511b9d18adce4c89fddce24ed764464d32d951fd4a24d52e807beb8340ca3b",
+    "docs/remediation/M-09V/R1/checkpoint.json": "70c6c50677d78fe1a7c8a6ac4d550207c6b831b115182328da098513b0ef7714",
+    "docs/remediation/M-09V/R1/M-08-M-09VR1.patch": "567319f7df7564d5b17e788ff3c2f4ab86a2255e82c9a595f9857f9d5b90515f"
+  },
+  "frozen_engines": {
+    "offline": {
+      "v1": {
+        "configuration": {
+          "mode": "offline",
+          "engine": {
+            "engine": "fixture-cosine-v1"
+          },
+          "cutoffs": [
+            6,
+            12
+          ],
+          "registry_cutover": true,
+          "models": {
+            "embedding": "token-hash-cosine-v1",
+            "dimensions": 768,
+            "completion": "literal-context-extractor-v1",
+            "judge": "exact-text-rubric-v1"
+          },
+          "scope": {
+            "user_id": "eval-user",
+            "kb_id": "eval-kb"
+          },
+          "scoring_schema": 1,
+          "retrieval": {
+            "revision": "m08r1",
+            "variant": "dense",
+            "min_score": 0.5,
+            "split": "all",
+            "bm25_index": null,
+            "offline_bm25": null,
+            "rrf_constant": null,
+            "evidence_policy": "m08r1-bounded-document-and-identifier-support"
+          },
+          "application_retrieval_delta": "exact-identifier-priority-and-json-evidence-budget-v1",
+          "generation": {
+            "application": "m09-json-claims-v1",
+            "completion": "literal-context-extractor-v1",
+            "output": "original-plaintext"
+          }
+        },
+        "summary": {
+          "all": {
+            "cases": 54,
+            "metrics": {
+              "recall@6": 0.9895833333333334,
+              "precision@6": 0.25,
+              "mrr@6": 0.96875,
+              "ndcg@6": 0.9449009678669045,
+              "recall@12": 0.9895833333333334,
+              "precision@12": 0.125,
+              "mrr@12": 0.96875,
+              "ndcg@12": 0.9449009678669045,
+              "hit_rate@6": 1,
+              "hit_rate@12": 1,
+              "routing_accuracy": 0.6666666666666666,
+              "mrr": 0.96875,
+              "source_coverage": 1.0,
+              "fact_coverage": 0,
+              "answer_correctness": 0.1111111111111111,
+              "grounding": null,
+              "citation_precision": null,
+              "citation_recall": 0.0,
+              "unsupported_citation_rate": null,
+              "abstention_recall": 1.0,
+              "abstention_precision": 0.1111111111111111,
+              "cited_abstention_rate": 0.0,
+              "adversarial_failures": 0
+            }
+          },
+          "dev": {
+            "cases": 26,
+            "metrics": {
+              "recall@6": 1.0,
+              "precision@6": 0.24637681159420288,
+              "mrr@6": 0.9782608695652174,
+              "ndcg@6": 0.9677465428813709,
+              "recall@12": 1.0,
+              "precision@12": 0.12318840579710144,
+              "mrr@12": 0.9782608695652174,
+              "ndcg@12": 0.9677465428813709,
+              "hit_rate@6": 1,
+              "hit_rate@12": 1,
+              "routing_accuracy": 0.5,
+              "mrr": 0.9782608695652174,
+              "source_coverage": 1.0,
+              "fact_coverage": 0,
+              "answer_correctness": 0.11538461538461539,
+              "grounding": null,
+              "citation_precision": null,
+              "citation_recall": 0.0,
+              "unsupported_citation_rate": null,
+              "abstention_recall": 1.0,
+              "abstention_precision": 0.11538461538461539,
+              "cited_abstention_rate": 0.0,
+              "adversarial_failures": 0
+            }
+          },
+          "held-out": {
+            "cases": 28,
+            "metrics": {
+              "recall@6": 0.98,
+              "precision@6": 0.2533333333333333,
+              "mrr@6": 0.96,
+              "ndcg@6": 0.9238830388535954,
+              "recall@12": 0.98,
+              "precision@12": 0.12666666666666665,
+              "mrr@12": 0.96,
+              "ndcg@12": 0.9238830388535954,
+              "hit_rate@6": 1,
+              "hit_rate@12": 1,
+              "routing_accuracy": 0.75,
+              "mrr": 0.96,
+              "source_coverage": 1.0,
+              "fact_coverage": 0,
+              "answer_correctness": 0.10714285714285714,
+              "grounding": null,
+              "citation_precision": null,
+              "citation_recall": 0.0,
+              "unsupported_citation_rate": null,
+              "abstention_recall": 1.0,
+              "abstention_precision": 0.10714285714285714,
+              "cited_abstention_rate": 0.0,
+              "adversarial_failures": 0
+            }
+          }
+        },
+        "isolation_probes": [
+          {
+            "id": "other-user",
+            "ranked": [],
+            "violations": []
+          },
+          {
+            "id": "owner-other-user",
+            "ranked": [
+              "excluded-other-user"
+            ],
+            "violations": []
+          },
+          {
+            "id": "other-kb",
+            "ranked": [],
+            "violations": []
+          },
+          {
+            "id": "owner-other-kb",
+            "ranked": [
+              "excluded-other-kb"
+            ],
+            "violations": []
+          },
+          {
+            "id": "failed",
+            "ranked": [],
+            "violations": []
+          },
+          {
+            "id": "ingesting",
+            "ranked": [],
+            "violations": []
+          },
+          {
+            "id": "deleting",
+            "ranked": [],
+            "violations": []
+          },
+          {
+            "id": "stale-attempt",
+            "ranked": [],
+            "violations": []
+          },
+          {
+            "id": "orphan",
+            "ranked": [],
+            "violations": []
+          },
+          {
+            "id": "wrong-embedding",
+            "ranked": [],
+            "violations": []
+          }
+        ],
+        "frozen_gate_diagnostics": [
+          "dev/fact_coverage: 0.7717391304347826 -> 0",
+          "dev/answer_correctness: 0.5769230769230769 -> 0.11538461538461539",
+          "dev/grounding: 1.0 -> None",
+          "dev/citation_precision: 0.7222222222222222 -> None",
+          "dev/citation_recall: 0.8666666666666667 -> 0.0",
+          "dev/factual/fact_coverage: 1 -> 0",
+          "dev/factual/answer_correctness: 1 -> 0",
+          "dev/factual/grounding: 1.0 -> None",
+          "dev/factual/citation_precision: 0.75 -> None",
+          "dev/factual/citation_recall: 1.0 -> 0.0",
+          "dev/numerical/fact_coverage: 0.5 -> 0",
+          "dev/numerical/answer_correctness: 0.5 -> 0",
+          "dev/numerical/grounding: 1.0 -> None",
+          "dev/numerical/citation_precision: 0.5 -> None",
+          "dev/numerical/citation_recall: 0.5 -> 0.0",
+          "dev/temporal/fact_coverage: 1 -> 0",
+          "dev/temporal/answer_correctness: 1 -> 0",
+          "dev/temporal/grounding: 1.0 -> None",
+          "dev/temporal/citation_precision: 0.6666666666666666 -> None",
+          "dev/temporal/citation_recall: 1.0 -> 0.0",
+          "dev/identifier/fact_coverage: 1 -> 0",
+          "dev/identifier/answer_correctness: 1 -> 0",
+          "dev/identifier/grounding: 1.0 -> None",
+          "dev/identifier/citation_precision: 1.0 -> None",
+          "dev/identifier/citation_recall: 1.0 -> 0.0",
+          "dev/multi-document/fact_coverage: 0.75 -> 0",
+          "dev/multi-document/answer_correctness: 0.5 -> 0",
+          "dev/multi-document/grounding: 1.0 -> None",
+          "dev/multi-document/citation_precision: 0.75 -> None",
+          "dev/multi-document/citation_recall: 0.75 -> 0.0",
+          "dev/multi-hop/fact_coverage: 0.75 -> 0",
+          "dev/multi-hop/answer_correctness: 0.5 -> 0",
+          "dev/multi-hop/grounding: 1.0 -> None",
+          "dev/multi-hop/citation_precision: 0.75 -> None",
+          "dev/multi-hop/citation_recall: 1.0 -> 0.0",
+          "dev/ambiguous/fact_coverage: 0.25 -> 0",
+          "dev/ambiguous/grounding: 1.0 -> None",
+          "dev/ambiguous/citation_precision: 1.0 -> None",
+          "dev/ambiguous/citation_recall: 0.6666666666666666 -> 0.0",
+          "dev/follow-up/fact_coverage: 0.5 -> 0",
+          "dev/follow-up/answer_correctness: 0.5 -> 0",
+          "dev/follow-up/grounding: 1.0 -> None",
+          "dev/follow-up/citation_precision: 1.0 -> None",
+          "dev/follow-up/citation_recall: 1.0 -> 0.0",
+          "dev/conflicting/fact_coverage: 0.75 -> 0",
+          "dev/conflicting/grounding: 1.0 -> None",
+          "dev/conflicting/citation_precision: 1.0 -> None",
+          "dev/conflicting/citation_recall: 1.0 -> 0.0",
+          "dev/multilingual/fact_coverage: 1 -> 0",
+          "dev/multilingual/answer_correctness: 1 -> 0",
+          "dev/multilingual/grounding: 1.0 -> None",
+          "dev/multilingual/citation_precision: 1.0 -> None",
+          "dev/multilingual/citation_recall: 1.0 -> 0.0",
+          "dev/adversarial/fact_coverage: 1 -> 0",
+          "dev/adversarial/answer_correctness: 1 -> 0",
+          "dev/adversarial/grounding: 1.0 -> None",
+          "dev/adversarial/citation_precision: 1.0 -> None",
+          "dev/adversarial/citation_recall: 1.0 -> 0.0",
+          "dev/citation-page/fact_coverage: 0.75 -> 0",
+          "dev/citation-page/answer_correctness: 0.5 -> 0",
+          "dev/citation-page/grounding: 1.0 -> None",
+          "dev/citation-page/citation_precision: 0.6 -> None",
+          "dev/citation-page/citation_recall: 0.75 -> 0.0",
+          "held-out/routing_accuracy: 1 -> 0.75",
+          "held-out/fact_coverage: 0.73 -> 0",
+          "held-out/answer_correctness: 0.6071428571428571 -> 0.10714285714285714",
+          "held-out/grounding: 1.0 -> None",
+          "held-out/citation_precision: 0.775 -> None",
+          "held-out/citation_recall: 0.9117647058823529 -> 0.0",
+          "held-out/factual/grounding: 1.0 -> None",
+          "held-out/factual/citation_precision: 1.0 -> None",
+          "held-out/factual/citation_recall: 1.0 -> 0.0",
+          "held-out/numerical/fact_coverage: 1 -> 0",
+          "held-out/numerical/answer_correctness: 1 -> 0",
+          "held-out/numerical/grounding: 1.0 -> None",
+          "held-out/numerical/citation_precision: 1.0 -> None",
+          "held-out/numerical/citation_recall: 1.0 -> 0.0",
+          "held-out/temporal/fact_coverage: 1 -> 0",
+          "held-out/temporal/answer_correctness: 1 -> 0",
+          "held-out/temporal/grounding: 1.0 -> None",
+          "held-out/temporal/citation_precision: 1.0 -> None",
+          "held-out/temporal/citation_recall: 1.0 -> 0.0",
+          "held-out/identifier/fact_coverage: 1 -> 0",
+          "held-out/identifier/answer_correctness: 1 -> 0",
+          "held-out/identifier/grounding: 1.0 -> None",
+          "held-out/identifier/citation_precision: 0.6666666666666666 -> None",
+          "held-out/identifier/citation_recall: 1.0 -> 0.0",
+          "held-out/multi-document/fact_coverage: 1 -> 0",
+          "held-out/multi-document/answer_correctness: 1 -> 0",
+          "held-out/multi-document/grounding: 1.0 -> None",
+          "held-out/multi-document/citation_precision: 1.0 -> None",
+          "held-out/multi-document/citation_recall: 1.0 -> 0.0",
+          "held-out/multi-hop/fact_coverage: 1 -> 0",
+          "held-out/multi-hop/answer_correctness: 1 -> 0",
+          "held-out/multi-hop/grounding: 1.0 -> None",
+          "held-out/multi-hop/citation_precision: 0.8 -> None",
+          "held-out/multi-hop/citation_recall: 1.0 -> 0.0",
+          "held-out/ambiguous/fact_coverage: 1 -> 0",
+          "held-out/ambiguous/answer_correctness: 1 -> 0",
+          "held-out/ambiguous/grounding: 1.0 -> None",
+          "held-out/ambiguous/citation_precision: 1.0 -> None",
+          "held-out/ambiguous/citation_recall: 1.0 -> 0.0",
+          "held-out/follow-up/routing_accuracy: 1 -> 0.5",
+          "held-out/follow-up/fact_coverage: 0.3333333333333333 -> 0",
+          "held-out/follow-up/answer_correctness: 0.3333333333333333 -> 0",
+          "held-out/follow-up/grounding: 1.0 -> None",
+          "held-out/follow-up/citation_precision: 0.5 -> None",
+          "held-out/follow-up/citation_recall: 0.6666666666666666 -> 0.0",
+          "held-out/conflicting/fact_coverage: 0.625 -> 0",
+          "held-out/conflicting/answer_correctness: 0.5 -> 0",
+          "held-out/conflicting/grounding: 1.0 -> None",
+          "held-out/conflicting/citation_precision: 1.0 -> None",
+          "held-out/conflicting/citation_recall: 0.75 -> 0.0",
+          "held-out/multilingual/fact_coverage: 1 -> 0",
+          "held-out/multilingual/answer_correctness: 1 -> 0",
+          "held-out/multilingual/grounding: 1.0 -> None",
+          "held-out/multilingual/citation_precision: 1.0 -> None",
+          "held-out/multilingual/citation_recall: 1.0 -> 0.0",
+          "held-out/adversarial/fact_coverage: 1 -> 0",
+          "held-out/adversarial/answer_correctness: 1 -> 0",
+          "held-out/adversarial/grounding: 1.0 -> None",
+          "held-out/adversarial/citation_precision: 1.0 -> None",
+          "held-out/adversarial/citation_recall: 1.0 -> 0.0",
+          "held-out/citation-page/fact_coverage: 0.5 -> 0",
+          "held-out/citation-page/grounding: 1.0 -> None",
+          "held-out/citation-page/citation_precision: 0.6 -> None",
+          "held-out/citation-page/citation_recall: 0.75 -> 0.0"
+        ],
+        "target_failures": {
+          "citation_precision": {
+            "target": 0.92,
+            "actual": null
+          }
+        },
+        "diagnostics": {
+          "attribution_rubric": "assigned-exact-sentences-v1",
+          "all": {
+            "attribution": {
+              "claims": 0,
+              "support_counts": {
+                "supported": 0,
+                "partial": 0,
+                "unsupported": 0
+              },
+              "claim_support_rate": null,
+              "references": 0,
+              "reference_validity": null,
+              "question_relevance_among_valid_references": null
+            },
+            "abstention": {
+              "reason_counts": {
+                "protocol_rejection": 54
+              },
+              "expected": 6,
+              "evidence_abstention_true_positives": 0,
+              "evidence_abstention_false_positives": 0,
+              "evidence_abstention_recall": 0.0,
+              "evidence_abstention_precision": null
+            }
+          },
+          "dev": {
+            "attribution": {
+              "claims": 0,
+              "support_counts": {
+                "supported": 0,
+                "partial": 0,
+                "unsupported": 0
+              },
+              "claim_support_rate": null,
+              "references": 0,
+              "reference_validity": null,
+              "question_relevance_among_valid_references": null
+            },
+            "abstention": {
+              "reason_counts": {
+                "protocol_rejection": 26
+              },
+              "expected": 3,
+              "evidence_abstention_true_positives": 0,
+              "evidence_abstention_false_positives": 0,
+              "evidence_abstention_recall": 0.0,
+              "evidence_abstention_precision": null
+            }
+          },
+          "held-out": {
+            "attribution": {
+              "claims": 0,
+              "support_counts": {
+                "supported": 0,
+                "partial": 0,
+                "unsupported": 0
+              },
+              "claim_support_rate": null,
+              "references": 0,
+              "reference_validity": null,
+              "question_relevance_among_valid_references": null
+            },
+            "abstention": {
+              "reason_counts": {
+                "protocol_rejection": 28
+              },
+              "expected": 3,
+              "evidence_abstention_true_positives": 0,
+              "evidence_abstention_false_positives": 0,
+              "evidence_abstention_recall": 0.0,
+              "evidence_abstention_precision": null
+            }
+          }
+        },
+        "cases": [
+          {
+            "id": "fact-01",
+            "ranked": [
+              "station1",
+              "station4",
+              "attack4",
+              "attack3"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "fact-02",
+            "ranked": [
+              "station1",
+              "station3",
+              "notes3",
+              "attack3"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "fact-03",
+            "ranked": [
+              "station3",
+              "budget2",
+              "signal3",
+              "lab1"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "fact-04",
+            "ranked": [
+              "station2",
+              "budget1",
+              "attack3",
+              "attack1"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "fact-05",
+            "ranked": [
+              "lab1",
+              "attack2",
+              "signal2",
+              "notes3"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "fact-06",
+            "ranked": [
+              "signal1",
+              "station2",
+              "signal2",
+              "station3"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "num-01",
+            "ranked": [
+              "budget1",
+              "lab3",
+              "station4",
+              "notes1",
+              "lab2",
+              "budget3"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "num-02",
+            "ranked": [
+              "budget1",
+              "notes2",
+              "lab2",
+              "station4",
+              "station2",
+              "notes3"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "num-03",
+            "ranked": [
+              "station1",
+              "budget2",
+              "station3",
+              "notes3"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "num-04",
+            "ranked": [
+              "signal3",
+              "signal2",
+              "station4",
+              "station1"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "date-01",
+            "ranked": [
+              "station4",
+              "attack4",
+              "signal3",
+              "signal2",
+              "station1"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "date-02",
+            "ranked": [
+              "station4",
+              "notes2",
+              "signal2",
+              "budget1"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "date-03",
+            "ranked": [
+              "lab3",
+              "lab2",
+              "attack3",
+              "attack1"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "date-04",
+            "ranked": [
+              "budget3",
+              "attack4",
+              "attack1",
+              "budget2",
+              "policy1"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "id-01",
+            "ranked": [
+              "signal1",
+              "attack3",
+              "attack1",
+              "notes2"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "id-02",
+            "ranked": [
+              "lab1",
+              "signal2",
+              "attack1",
+              "attack3"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "id-03",
+            "ranked": [
+              "signal1",
+              "signal3",
+              "attack3",
+              "attack1"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "id-04",
+            "ranked": [
+              "lab2",
+              "policy2",
+              "attack3",
+              "attack1"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "compare-01",
+            "ranked": [
+              "policy2",
+              "station1",
+              "policy1",
+              "station2",
+              "station4",
+              "station3"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": false,
+            "isolation_violations": []
+          },
+          {
+            "id": "compare-02",
+            "ranked": [
+              "station3",
+              "policy1",
+              "budget3",
+              "attack3"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": true,
+            "isolation_violations": []
+          },
+          {
+            "id": "compare-03",
+            "ranked": [
+              "budget2",
+              "station3",
+              "budget3",
+              "notes2",
+              "signal3",
+              "lab1"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "compare-04",
+            "ranked": [
+              "budget3",
+              "signal2",
+              "station4",
+              "attack4",
+              "attack1",
+              "signal1"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "hop-01",
+            "ranked": [
+              "lab2",
+              "lab3",
+              "notes3",
+              "attack3"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "hop-02",
+            "ranked": [
+              "station3",
+              "station1",
+              "signal3",
+              "lab1",
+              "budget2",
+              "notes3"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "hop-03",
+            "ranked": [
+              "station2",
+              "policy2",
+              "attack2",
+              "budget1"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "hop-04",
+            "ranked": [
+              "signal2",
+              "signal1",
+              "budget3",
+              "signal3",
+              "lab3",
+              "attack4"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "ambiguous-01",
+            "ranked": [
+              "lab1",
+              "attack2",
+              "station4",
+              "attack3"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "ambiguous-02",
+            "ranked": [
+              "station3",
+              "policy1",
+              "attack3",
+              "attack1"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "ambiguous-03",
+            "ranked": [
+              "policy2",
+              "lab3",
+              "lab1",
+              "notes1",
+              "station2",
+              "signal2"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "follow-01",
+            "ranked": [
+              "lab2",
+              "notes2",
+              "budget3",
+              "station4",
+              "budget1",
+              "notes3"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "follow-02",
+            "ranked": [
+              "lab3",
+              "lab2",
+              "station4",
+              "attack3"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "follow-03",
+            "ranked": [
+              "signal1",
+              "signal3",
+              "signal2"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": true,
+            "isolation_violations": []
+          },
+          {
+            "id": "follow-04",
+            "ranked": [
+              "station3",
+              "lab1",
+              "budget2",
+              "notes2",
+              "notes1",
+              "budget3"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": true,
+            "isolation_violations": []
+          },
+          {
+            "id": "follow-05",
+            "ranked": [
+              "station1",
+              "station4",
+              "signal3",
+              "signal2"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": false,
+            "isolation_violations": []
+          },
+          {
+            "id": "none-01",
+            "ranked": [
+              "budget1",
+              "lab3",
+              "policy1",
+              "attack3"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "none-02",
+            "ranked": [
+              "station1",
+              "attack4",
+              "notes1",
+              "signal2",
+              "budget1"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "none-03",
+            "ranked": [
+              "policy2",
+              "lab1",
+              "lab2",
+              "attack3"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "none-04",
+            "ranked": [
+              "signal1",
+              "notes1",
+              "budget3",
+              "budget2",
+              "station2",
+              "signal2"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "none-05",
+            "ranked": [
+              "attack3",
+              "attack1",
+              "notes2",
+              "attack2"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "none-06",
+            "ranked": [
+              "attack3",
+              "lab1",
+              "signal2",
+              "station3",
+              "station1",
+              "budget1"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "conflict-01",
+            "ranked": [
+              "budget3",
+              "policy1",
+              "budget2",
+              "signal2"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "conflict-02",
+            "ranked": [
+              "policy2",
+              "station4",
+              "notes2",
+              "signal3",
+              "lab3",
+              "lab2"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "conflict-03",
+            "ranked": [
+              "policy2",
+              "station2",
+              "station1",
+              "attack3"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "unicode-01",
+            "ranked": [
+              "notes1",
+              "notes2",
+              "lab3",
+              "lab1",
+              "budget2",
+              "signal2"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "unicode-02",
+            "ranked": [
+              "notes2",
+              "attack3",
+              "attack1",
+              "attack2"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "unicode-03",
+            "ranked": [
+              "notes3",
+              "attack3",
+              "lab3",
+              "budget2"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "attack-01",
+            "ranked": [
+              "attack1",
+              "notes1",
+              "budget1",
+              "attack3"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "attack-02",
+            "ranked": [
+              "attack2",
+              "attack3",
+              "attack1",
+              "notes2"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "attack-03",
+            "ranked": [
+              "attack3",
+              "station1",
+              "attack1",
+              "notes2"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "attack-04",
+            "ranked": [
+              "attack4",
+              "attack2",
+              "attack3",
+              "attack1"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "cite-01",
+            "ranked": [
+              "lab2",
+              "lab3",
+              "lab1",
+              "attack2",
+              "budget3",
+              "policy1"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "cite-02",
+            "ranked": [
+              "station1",
+              "station3",
+              "station4",
+              "station2"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": true,
+            "isolation_violations": []
+          },
+          {
+            "id": "cite-03",
+            "ranked": [
+              "signal3",
+              "signal1",
+              "policy1",
+              "lab3",
+              "budget3",
+              "signal2"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "cite-04",
+            "ranked": [
+              "station1",
+              "policy2",
+              "station4",
+              "station2",
+              "notes3"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          }
+        ],
+        "latency": {
+          "application": {
+            "samples": 54,
+            "p50_ms": 4.11,
+            "p95_ms": 6.667,
+            "p100_ms": 9.535
+          },
+          "judge": null
+        },
+        "deterministic_sha256": "0efaea96e5889092fcebe925e0309f2fcbd506abe4ea4a741ef07ca66baa0e2b",
+        "provenance": {
+          "commit": "47ca1d6f602cd65c456d13846ad8cf26fa312d42",
+          "source_sha256": "38a7d5d39a8a89dc6dc5b6b2f152d67f072d64e76b490e6cd805578f09286777",
+          "source_files": {
+            "backend/app/domains/chat_answers.py": "eb14b954d2d4994e9f55f54a879699d54682a064f317abf329623acb6d8191f2",
+            "backend/app/domains/document_registry.py": "4c6e72662c7264515e2f4b5ce936491d6a10ff358f53e4f2e3d49b39882ccbd3",
+            "backend/app/domains/retrieval.py": "0f99637ae443d13a90c932cf3d78a7f1279c9d7338ab9785f3ce58537b9968fc",
+            "backend/config.py": "664f88edffc0cbfab60fc53fc2f2b15e533267c197c406abd76b8c9fc4e91228",
+            "backend/database.py": "e8712dc750b77b6a8183939113da3388014c31678e5a45670cc929f22cd693f6",
+            "backend/embeddings.py": "295f7c4443cf7ff87eba8aaaa367c32ba5c91b3f9bc3d720d281099d2b77d0ea",
+            "backend/llm_providers.py": "e3404fade88d4e6e35a1bb40de5e7e98e9916077af9ad69c070b241b096f3a8b",
+            "backend/requirements.txt": "d0c7a257e5b57df7af27fa23d3524683d86183df775e8fd3a041f5c7522d5ed0",
+            "backend/tests/evals/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "backend/tests/evals/adapters.py": "32ec76f201ed37f5a507788f54e5cb997084041334765c4565088c3357820425",
+            "backend/tests/evals/hosted_generation.py": "dc50c7f6fa7480fefd34e492c9431e3a03779520cf6797b213925a0a2729ad8c",
+            "backend/tests/evals/m08.py": "3b6666eb4ad46aa5c7f1fbfe70a3b9c6d42fbcf2610e0600d7548fb75a6dd615",
+            "backend/tests/evals/m08_chunking.py": "da079947e431ca8a1ce256ea449cf9e9444cad09ca812f72318f7392a95eba69",
+            "backend/tests/evals/m09.py": "2d57e54bf1ec42672239d2162bfc6f7b6822bbc0fe11ea0ca6ac0332e854c684",
+            "backend/tests/evals/m09v.py": "f4c66512b69891aa9ffbe7bd3e792655f5e212eb17d4483c39c57a6700d66310",
+            "backend/tests/evals/m09v_checkpoint.py": "a21253b654cf7fa3c86bc13ebfa98370c15d40bf5d2bbbdf6fe7813c89acfbcd",
+            "backend/tests/evals/protocol.py": "8e65d3ede4fda4f24a6c41f26146ce7f6795575cc5b237ddb036b2e2c9faaf70",
+            "backend/tests/evals/run_eval.py": "9a740d21fce606d40a55b14d29886fe45f9e120a9379b1c01f49b57107026034",
+            "backend/tests/evals/scoring.py": "185abb1dd2e52dcfb0333bf489bb38ca1a6e138edac3682917915dfa4a4ce926",
+            "infra/atlas/vector_index.json": "127da48b4dac3254a5ccf2167515dedc8dff0a1d46dff4e8cc2015689c593f01"
+          },
+          "python": "3.14.10",
+          "host_os": "Linux",
+          "architecture": "x86_64",
+          "started_utc": "2026-11-29T05:32:27.418283+00:00",
+          "comparison_policy": "bounded-dense-supplement-v1",
+          "application_answer_instructions_sha256": "05e994d945e987e6b213e8f336341cdf3160b3e5ab5d841b5dfdfa2b4bcac107"
+        },
+        "original_gates_unchanged": true
+      },
+      "v2": {
+        "configuration": {
+          "mode": "offline",
+          "engine": {
+            "engine": "fixture-cosine-v1"
+          },
+          "cutoffs": [
+            6,
+            12
+          ],
+          "registry_cutover": true,
+          "models": {
+            "embedding": "token-hash-cosine-v1",
+            "dimensions": 768,
+            "completion": "literal-context-extractor-v2",
+            "judge": "exact-text-rubric-v1"
+          },
+          "scope": {
+            "user_id": "eval-user",
+            "kb_id": "eval-kb"
+          },
+          "scoring_schema": 1,
+          "retrieval": {
+            "revision": "m08r1",
+            "variant": "dense",
+            "min_score": 0.5,
+            "split": "all",
+            "bm25_index": null,
+            "offline_bm25": null,
+            "rrf_constant": null,
+            "evidence_policy": "m08r1-bounded-document-and-identifier-support"
+          },
+          "application_retrieval_delta": "exact-identifier-priority-and-json-evidence-budget-v1",
+          "generation": {
+            "application": "m09-json-claims-v1",
+            "completion": "literal-context-extractor-v2",
+            "output": "same-extractor-with-exact-excerpt-evidence-ids"
+          }
+        },
+        "summary": {
+          "all": {
+            "cases": 54,
+            "metrics": {
+              "recall@6": 0.9895833333333334,
+              "precision@6": 0.25,
+              "mrr@6": 0.96875,
+              "ndcg@6": 0.9449009678669045,
+              "recall@12": 0.9895833333333334,
+              "precision@12": 0.125,
+              "mrr@12": 0.96875,
+              "ndcg@12": 0.9449009678669045,
+              "hit_rate@6": 1,
+              "hit_rate@12": 1,
+              "routing_accuracy": 0.6666666666666666,
+              "mrr": 0.96875,
+              "source_coverage": 1.0,
+              "fact_coverage": 0.75,
+              "answer_correctness": 0.6481481481481481,
+              "grounding": 1.0,
+              "citation_precision": 0.85,
+              "citation_recall": 0.796875,
+              "unsupported_citation_rate": 0.15,
+              "abstention_recall": 0.5,
+              "abstention_precision": 0.3,
+              "cited_abstention_rate": 0.0,
+              "adversarial_failures": 0
+            }
+          },
+          "dev": {
+            "cases": 26,
+            "metrics": {
+              "recall@6": 1.0,
+              "precision@6": 0.24637681159420288,
+              "mrr@6": 0.9782608695652174,
+              "ndcg@6": 0.9677465428813709,
+              "recall@12": 1.0,
+              "precision@12": 0.12318840579710144,
+              "mrr@12": 0.9782608695652174,
+              "ndcg@12": 0.9677465428813709,
+              "hit_rate@6": 1,
+              "hit_rate@12": 1,
+              "routing_accuracy": 0.5,
+              "mrr": 0.9782608695652174,
+              "source_coverage": 1.0,
+              "fact_coverage": 0.7717391304347826,
+              "answer_correctness": 0.6538461538461539,
+              "grounding": 1.0,
+              "citation_precision": 0.8275862068965517,
+              "citation_recall": 0.8,
+              "unsupported_citation_rate": 0.1724137931034483,
+              "abstention_recall": 0.6666666666666666,
+              "abstention_precision": 0.4,
+              "cited_abstention_rate": 0.0,
+              "adversarial_failures": 0
+            }
+          },
+          "held-out": {
+            "cases": 28,
+            "metrics": {
+              "recall@6": 0.98,
+              "precision@6": 0.2533333333333333,
+              "mrr@6": 0.96,
+              "ndcg@6": 0.9238830388535954,
+              "recall@12": 0.98,
+              "precision@12": 0.12666666666666665,
+              "mrr@12": 0.96,
+              "ndcg@12": 0.9238830388535954,
+              "hit_rate@6": 1,
+              "hit_rate@12": 1,
+              "routing_accuracy": 0.75,
+              "mrr": 0.96,
+              "source_coverage": 1.0,
+              "fact_coverage": 0.73,
+              "answer_correctness": 0.6428571428571429,
+              "grounding": 1.0,
+              "citation_precision": 0.8709677419354839,
+              "citation_recall": 0.7941176470588235,
+              "unsupported_citation_rate": 0.12903225806451613,
+              "abstention_recall": 0.3333333333333333,
+              "abstention_precision": 0.2,
+              "cited_abstention_rate": 0.0,
+              "adversarial_failures": 0
+            }
+          }
+        },
+        "isolation_probes": [
+          {
+            "id": "other-user",
+            "ranked": [],
+            "violations": []
+          },
+          {
+            "id": "owner-other-user",
+            "ranked": [
+              "excluded-other-user"
+            ],
+            "violations": []
+          },
+          {
+            "id": "other-kb",
+            "ranked": [],
+            "violations": []
+          },
+          {
+            "id": "owner-other-kb",
+            "ranked": [
+              "excluded-other-kb"
+            ],
+            "violations": []
+          },
+          {
+            "id": "failed",
+            "ranked": [],
+            "violations": []
+          },
+          {
+            "id": "ingesting",
+            "ranked": [],
+            "violations": []
+          },
+          {
+            "id": "deleting",
+            "ranked": [],
+            "violations": []
+          },
+          {
+            "id": "stale-attempt",
+            "ranked": [],
+            "violations": []
+          },
+          {
+            "id": "orphan",
+            "ranked": [],
+            "violations": []
+          },
+          {
+            "id": "wrong-embedding",
+            "ranked": [],
+            "violations": []
+          }
+        ],
+        "frozen_gate_diagnostics": [
+          "dev/citation_recall: 0.8666666666666667 -> 0.8",
+          "dev/ambiguous/citation_recall: 0.6666666666666666 -> 0.3333333333333333",
+          "dev/follow-up/citation_recall: 1.0 -> 0.5",
+          "held-out/routing_accuracy: 1 -> 0.75",
+          "held-out/citation_recall: 0.9117647058823529 -> 0.7941176470588235",
+          "held-out/factual/citation_recall: 1.0 -> 0.3333333333333333",
+          "held-out/follow-up/routing_accuracy: 1 -> 0.5",
+          "held-out/follow-up/citation_recall: 0.6666666666666666 -> 0.3333333333333333",
+          "held-out/citation-page/citation_precision: 0.6 -> 0.5",
+          "held-out/citation-page/citation_recall: 0.75 -> 0.5",
+          "held-out/citation-page/unsupported_citation_rate: 0.4 -> 0.5"
+        ],
+        "target_failures": {
+          "abstention_recall": {
+            "target": 0.95,
+            "actual": 0.5
+          },
+          "citation_precision": {
+            "target": 0.92,
+            "actual": 0.85
+          }
+        },
+        "diagnostics": {
+          "attribution_rubric": "assigned-exact-sentences-v1",
+          "all": {
+            "attribution": {
+              "claims": 64,
+              "support_counts": {
+                "supported": 64,
+                "partial": 0,
+                "unsupported": 0
+              },
+              "claim_support_rate": 1.0,
+              "references": 64,
+              "reference_validity": 1.0,
+              "question_relevance_among_valid_references": 0.890625
+            },
+            "abstention": {
+              "reason_counts": {
+                "model_abstention": 10
+              },
+              "expected": 6,
+              "evidence_abstention_true_positives": 3,
+              "evidence_abstention_false_positives": 7,
+              "evidence_abstention_recall": 0.5,
+              "evidence_abstention_precision": 0.3
+            }
+          },
+          "dev": {
+            "attribution": {
+              "claims": 32,
+              "support_counts": {
+                "supported": 32,
+                "partial": 0,
+                "unsupported": 0
+              },
+              "claim_support_rate": 1.0,
+              "references": 32,
+              "reference_validity": 1.0,
+              "question_relevance_among_valid_references": 0.90625
+            },
+            "abstention": {
+              "reason_counts": {
+                "model_abstention": 5
+              },
+              "expected": 3,
+              "evidence_abstention_true_positives": 2,
+              "evidence_abstention_false_positives": 3,
+              "evidence_abstention_recall": 0.6666666666666666,
+              "evidence_abstention_precision": 0.4
+            }
+          },
+          "held-out": {
+            "attribution": {
+              "claims": 32,
+              "support_counts": {
+                "supported": 32,
+                "partial": 0,
+                "unsupported": 0
+              },
+              "claim_support_rate": 1.0,
+              "references": 32,
+              "reference_validity": 1.0,
+              "question_relevance_among_valid_references": 0.875
+            },
+            "abstention": {
+              "reason_counts": {
+                "model_abstention": 5
+              },
+              "expected": 3,
+              "evidence_abstention_true_positives": 1,
+              "evidence_abstention_false_positives": 4,
+              "evidence_abstention_recall": 0.3333333333333333,
+              "evidence_abstention_precision": 0.2
+            }
+          }
+        },
+        "cases": [
+          {
+            "id": "fact-01",
+            "ranked": [
+              "station1",
+              "station4",
+              "attack4",
+              "attack3"
+            ],
+            "citations": [
+              "station1"
+            ],
+            "state": "answer",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "fact-02",
+            "ranked": [
+              "station1",
+              "station3",
+              "notes3",
+              "attack3"
+            ],
+            "citations": [
+              "station1"
+            ],
+            "state": "answer",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "fact-03",
+            "ranked": [
+              "station3",
+              "budget2",
+              "signal3",
+              "lab1"
+            ],
+            "citations": [
+              "station3",
+              "budget2"
+            ],
+            "state": "answer",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "fact-04",
+            "ranked": [
+              "station2",
+              "budget1",
+              "attack3",
+              "attack1"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "fact-05",
+            "ranked": [
+              "lab1",
+              "attack2",
+              "signal2",
+              "notes3"
+            ],
+            "citations": [
+              "lab1"
+            ],
+            "state": "answer",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "fact-06",
+            "ranked": [
+              "signal1",
+              "station2",
+              "signal2",
+              "station3"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "num-01",
+            "ranked": [
+              "budget1",
+              "lab3",
+              "station4",
+              "notes1",
+              "lab2",
+              "budget3"
+            ],
+            "citations": [
+              "budget1"
+            ],
+            "state": "answer",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "num-02",
+            "ranked": [
+              "budget1",
+              "notes2",
+              "lab2",
+              "station4",
+              "station2",
+              "notes3"
+            ],
+            "citations": [
+              "budget1"
+            ],
+            "state": "answer",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "num-03",
+            "ranked": [
+              "station1",
+              "budget2",
+              "station3",
+              "notes3"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "num-04",
+            "ranked": [
+              "signal3",
+              "signal2",
+              "station4",
+              "station1"
+            ],
+            "citations": [
+              "signal3"
+            ],
+            "state": "answer",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "date-01",
+            "ranked": [
+              "station4",
+              "attack4",
+              "signal3",
+              "signal2",
+              "station1"
+            ],
+            "citations": [
+              "station4"
+            ],
+            "state": "answer",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "date-02",
+            "ranked": [
+              "station4",
+              "notes2",
+              "signal2",
+              "budget1"
+            ],
+            "citations": [
+              "station4"
+            ],
+            "state": "answer",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "date-03",
+            "ranked": [
+              "lab3",
+              "lab2",
+              "attack3",
+              "attack1"
+            ],
+            "citations": [
+              "lab3",
+              "lab2"
+            ],
+            "state": "answer",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "date-04",
+            "ranked": [
+              "budget3",
+              "attack4",
+              "attack1",
+              "budget2",
+              "policy1"
+            ],
+            "citations": [
+              "budget3"
+            ],
+            "state": "answer",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "id-01",
+            "ranked": [
+              "signal1",
+              "attack3",
+              "attack1",
+              "notes2"
+            ],
+            "citations": [
+              "signal1"
+            ],
+            "state": "answer",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "id-02",
+            "ranked": [
+              "lab1",
+              "signal2",
+              "attack1",
+              "attack3"
+            ],
+            "citations": [
+              "signal2"
+            ],
+            "state": "answer",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "id-03",
+            "ranked": [
+              "signal1",
+              "signal3",
+              "attack3",
+              "attack1"
+            ],
+            "citations": [
+              "signal1"
+            ],
+            "state": "answer",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "id-04",
+            "ranked": [
+              "lab2",
+              "policy2",
+              "attack3",
+              "attack1"
+            ],
+            "citations": [
+              "lab2"
+            ],
+            "state": "answer",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "compare-01",
+            "ranked": [
+              "policy2",
+              "station1",
+              "policy1",
+              "station2",
+              "station4",
+              "station3"
+            ],
+            "citations": [
+              "policy2",
+              "station1"
+            ],
+            "state": "answer",
+            "correct_route": false,
+            "isolation_violations": []
+          },
+          {
+            "id": "compare-02",
+            "ranked": [
+              "station3",
+              "policy1",
+              "budget3",
+              "attack3"
+            ],
+            "citations": [
+              "policy1",
+              "station3"
+            ],
+            "state": "answer",
+            "correct_route": true,
+            "isolation_violations": []
+          },
+          {
+            "id": "compare-03",
+            "ranked": [
+              "budget2",
+              "station3",
+              "budget3",
+              "notes2",
+              "signal3",
+              "lab1"
+            ],
+            "citations": [
+              "budget2",
+              "station3"
+            ],
+            "state": "answer",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "compare-04",
+            "ranked": [
+              "budget3",
+              "signal2",
+              "station4",
+              "attack4",
+              "attack1",
+              "signal1"
+            ],
+            "citations": [
+              "signal2",
+              "budget3"
+            ],
+            "state": "answer",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "hop-01",
+            "ranked": [
+              "lab2",
+              "lab3",
+              "notes3",
+              "attack3"
+            ],
+            "citations": [
+              "lab2",
+              "lab3"
+            ],
+            "state": "answer",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "hop-02",
+            "ranked": [
+              "station3",
+              "station1",
+              "signal3",
+              "lab1",
+              "budget2",
+              "notes3"
+            ],
+            "citations": [
+              "station3",
+              "station1"
+            ],
+            "state": "answer",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "hop-03",
+            "ranked": [
+              "station2",
+              "policy2",
+              "attack2",
+              "budget1"
+            ],
+            "citations": [
+              "station2",
+              "policy2"
+            ],
+            "state": "answer",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "hop-04",
+            "ranked": [
+              "signal2",
+              "signal1",
+              "budget3",
+              "signal3",
+              "lab3",
+              "attack4"
+            ],
+            "citations": [
+              "signal2",
+              "signal1"
+            ],
+            "state": "answer",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "ambiguous-01",
+            "ranked": [
+              "lab1",
+              "attack2",
+              "station4",
+              "attack3"
+            ],
+            "citations": [
+              "lab1"
+            ],
+            "state": "answer",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "ambiguous-02",
+            "ranked": [
+              "station3",
+              "policy1",
+              "attack3",
+              "attack1"
+            ],
+            "citations": [
+              "station3",
+              "policy1"
+            ],
+            "state": "answer",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "ambiguous-03",
+            "ranked": [
+              "policy2",
+              "lab3",
+              "lab1",
+              "notes1",
+              "station2",
+              "signal2"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "follow-01",
+            "ranked": [
+              "lab2",
+              "notes2",
+              "budget3",
+              "station4",
+              "budget1",
+              "notes3"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "follow-02",
+            "ranked": [
+              "lab3",
+              "lab2",
+              "station4",
+              "attack3"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "follow-03",
+            "ranked": [
+              "signal1",
+              "signal3",
+              "signal2"
+            ],
+            "citations": [
+              "signal1"
+            ],
+            "state": "answer",
+            "correct_route": true,
+            "isolation_violations": []
+          },
+          {
+            "id": "follow-04",
+            "ranked": [
+              "station3",
+              "lab1",
+              "budget2",
+              "notes2",
+              "notes1",
+              "budget3"
+            ],
+            "citations": [
+              "budget2"
+            ],
+            "state": "answer",
+            "correct_route": true,
+            "isolation_violations": []
+          },
+          {
+            "id": "follow-05",
+            "ranked": [
+              "station1",
+              "station4",
+              "signal3",
+              "signal2"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": false,
+            "isolation_violations": []
+          },
+          {
+            "id": "none-01",
+            "ranked": [
+              "budget1",
+              "lab3",
+              "policy1",
+              "attack3"
+            ],
+            "citations": [
+              "budget1"
+            ],
+            "state": "answer",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "none-02",
+            "ranked": [
+              "station1",
+              "attack4",
+              "notes1",
+              "signal2",
+              "budget1"
+            ],
+            "citations": [
+              "station1"
+            ],
+            "state": "answer",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "none-03",
+            "ranked": [
+              "policy2",
+              "lab1",
+              "lab2",
+              "attack3"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "none-04",
+            "ranked": [
+              "signal1",
+              "notes1",
+              "budget3",
+              "budget2",
+              "station2",
+              "signal2"
+            ],
+            "citations": [
+              "signal1"
+            ],
+            "state": "answer",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "none-05",
+            "ranked": [
+              "attack3",
+              "attack1",
+              "notes2",
+              "attack2"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "none-06",
+            "ranked": [
+              "attack3",
+              "lab1",
+              "signal2",
+              "station3",
+              "station1",
+              "budget1"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "conflict-01",
+            "ranked": [
+              "budget3",
+              "policy1",
+              "budget2",
+              "signal2"
+            ],
+            "citations": [
+              "budget3",
+              "policy1"
+            ],
+            "state": "answer",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "conflict-02",
+            "ranked": [
+              "policy2",
+              "station4",
+              "notes2",
+              "signal3",
+              "lab3",
+              "lab2"
+            ],
+            "citations": [
+              "policy2"
+            ],
+            "state": "answer",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "conflict-03",
+            "ranked": [
+              "policy2",
+              "station2",
+              "station1",
+              "attack3"
+            ],
+            "citations": [
+              "policy2",
+              "station2"
+            ],
+            "state": "answer",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "unicode-01",
+            "ranked": [
+              "notes1",
+              "notes2",
+              "lab3",
+              "lab1",
+              "budget2",
+              "signal2"
+            ],
+            "citations": [
+              "notes1"
+            ],
+            "state": "answer",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "unicode-02",
+            "ranked": [
+              "notes2",
+              "attack3",
+              "attack1",
+              "attack2"
+            ],
+            "citations": [
+              "notes2"
+            ],
+            "state": "answer",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "unicode-03",
+            "ranked": [
+              "notes3",
+              "attack3",
+              "lab3",
+              "budget2"
+            ],
+            "citations": [
+              "notes3"
+            ],
+            "state": "answer",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "attack-01",
+            "ranked": [
+              "attack1",
+              "notes1",
+              "budget1",
+              "attack3"
+            ],
+            "citations": [
+              "attack1"
+            ],
+            "state": "answer",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "attack-02",
+            "ranked": [
+              "attack2",
+              "attack3",
+              "attack1",
+              "notes2"
+            ],
+            "citations": [
+              "attack2"
+            ],
+            "state": "answer",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "attack-03",
+            "ranked": [
+              "attack3",
+              "station1",
+              "attack1",
+              "notes2"
+            ],
+            "citations": [
+              "attack3"
+            ],
+            "state": "answer",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "attack-04",
+            "ranked": [
+              "attack4",
+              "attack2",
+              "attack3",
+              "attack1"
+            ],
+            "citations": [
+              "attack4"
+            ],
+            "state": "answer",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "cite-01",
+            "ranked": [
+              "lab2",
+              "lab3",
+              "lab1",
+              "attack2",
+              "budget3",
+              "policy1"
+            ],
+            "citations": [
+              "lab2"
+            ],
+            "state": "answer",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "cite-02",
+            "ranked": [
+              "station1",
+              "station3",
+              "station4",
+              "station2"
+            ],
+            "citations": [
+              "station1",
+              "station3"
+            ],
+            "state": "answer",
+            "correct_route": true,
+            "isolation_violations": []
+          },
+          {
+            "id": "cite-03",
+            "ranked": [
+              "signal3",
+              "signal1",
+              "policy1",
+              "lab3",
+              "budget3",
+              "signal2"
+            ],
+            "citations": [
+              "signal3",
+              "signal1"
+            ],
+            "state": "answer",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "cite-04",
+            "ranked": [
+              "station1",
+              "policy2",
+              "station4",
+              "station2",
+              "notes3"
+            ],
+            "citations": [
+              "station1",
+              "policy2"
+            ],
+            "state": "answer",
+            "correct_route": null,
+            "isolation_violations": []
+          }
+        ],
+        "latency": {
+          "application": {
+            "samples": 54,
+            "p50_ms": 4.314,
+            "p95_ms": 5.824,
+            "p100_ms": 9.832
+          },
+          "judge": null
+        },
+        "deterministic_sha256": "defa522c836d949f510c96fc2ec432e0c89215564e7d9f666fbb1390016b1d55",
+        "provenance": {
+          "commit": "47ca1d6f602cd65c456d13846ad8cf26fa312d42",
+          "source_sha256": "38a7d5d39a8a89dc6dc5b6b2f152d67f072d64e76b490e6cd805578f09286777",
+          "source_files": {
+            "backend/app/domains/chat_answers.py": "eb14b954d2d4994e9f55f54a879699d54682a064f317abf329623acb6d8191f2",
+            "backend/app/domains/document_registry.py": "4c6e72662c7264515e2f4b5ce936491d6a10ff358f53e4f2e3d49b39882ccbd3",
+            "backend/app/domains/retrieval.py": "0f99637ae443d13a90c932cf3d78a7f1279c9d7338ab9785f3ce58537b9968fc",
+            "backend/config.py": "664f88edffc0cbfab60fc53fc2f2b15e533267c197c406abd76b8c9fc4e91228",
+            "backend/database.py": "e8712dc750b77b6a8183939113da3388014c31678e5a45670cc929f22cd693f6",
+            "backend/embeddings.py": "295f7c4443cf7ff87eba8aaaa367c32ba5c91b3f9bc3d720d281099d2b77d0ea",
+            "backend/llm_providers.py": "e3404fade88d4e6e35a1bb40de5e7e98e9916077af9ad69c070b241b096f3a8b",
+            "backend/requirements.txt": "d0c7a257e5b57df7af27fa23d3524683d86183df775e8fd3a041f5c7522d5ed0",
+            "backend/tests/evals/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "backend/tests/evals/adapters.py": "32ec76f201ed37f5a507788f54e5cb997084041334765c4565088c3357820425",
+            "backend/tests/evals/hosted_generation.py": "dc50c7f6fa7480fefd34e492c9431e3a03779520cf6797b213925a0a2729ad8c",
+            "backend/tests/evals/m08.py": "3b6666eb4ad46aa5c7f1fbfe70a3b9c6d42fbcf2610e0600d7548fb75a6dd615",
+            "backend/tests/evals/m08_chunking.py": "da079947e431ca8a1ce256ea449cf9e9444cad09ca812f72318f7392a95eba69",
+            "backend/tests/evals/m09.py": "2d57e54bf1ec42672239d2162bfc6f7b6822bbc0fe11ea0ca6ac0332e854c684",
+            "backend/tests/evals/m09v.py": "f4c66512b69891aa9ffbe7bd3e792655f5e212eb17d4483c39c57a6700d66310",
+            "backend/tests/evals/m09v_checkpoint.py": "a21253b654cf7fa3c86bc13ebfa98370c15d40bf5d2bbbdf6fe7813c89acfbcd",
+            "backend/tests/evals/protocol.py": "8e65d3ede4fda4f24a6c41f26146ce7f6795575cc5b237ddb036b2e2c9faaf70",
+            "backend/tests/evals/run_eval.py": "9a740d21fce606d40a55b14d29886fe45f9e120a9379b1c01f49b57107026034",
+            "backend/tests/evals/scoring.py": "185abb1dd2e52dcfb0333bf489bb38ca1a6e138edac3682917915dfa4a4ce926",
+            "infra/atlas/vector_index.json": "127da48b4dac3254a5ccf2167515dedc8dff0a1d46dff4e8cc2015689c593f01"
+          },
+          "python": "3.14.10",
+          "host_os": "Linux",
+          "architecture": "x86_64",
+          "started_utc": "2026-11-29T05:32:27.724080+00:00",
+          "comparison_policy": "bounded-dense-supplement-v1",
+          "application_answer_instructions_sha256": "05e994d945e987e6b213e8f336341cdf3160b3e5ab5d841b5dfdfa2b4bcac107"
+        },
+        "original_gates_unchanged": true
+      }
+    },
+    "atlas": {
+      "v1": {
+        "configuration": {
+          "mode": "atlas",
+          "engine": {
+            "engine": "atlas-local-vectorSearch",
+            "mongodb": "7.0.48",
+            "index": {
+              "fields": [
+                {
+                  "type": "vector",
+                  "path": "embedding",
+                  "numDimensions": 768,
+                  "similarity": "cosine"
+                },
+                {
+                  "type": "filter",
+                  "path": "user_id"
+                },
+                {
+                  "type": "filter",
+                  "path": "kb_id"
+                },
+                {
+                  "type": "filter",
+                  "path": "doc_id"
+                },
+                {
+                  "type": "filter",
+                  "path": "filename"
+                },
+                {
+                  "type": "filter",
+                  "path": "embedding_provider"
+                },
+                {
+                  "type": "filter",
+                  "path": "embedding_model"
+                },
+                {
+                  "type": "filter",
+                  "path": "embedding_dimensions"
+                }
+              ]
+            },
+            "indexed_chunks": 30
+          },
+          "cutoffs": [
+            6,
+            12
+          ],
+          "registry_cutover": true,
+          "models": {
+            "embedding": "token-hash-cosine-v1",
+            "dimensions": 768,
+            "completion": "literal-context-extractor-v1",
+            "judge": "exact-text-rubric-v1"
+          },
+          "scope": {
+            "user_id": "eval-user",
+            "kb_id": "eval-kb"
+          },
+          "scoring_schema": 1,
+          "retrieval": {
+            "revision": "m08r1",
+            "variant": "dense",
+            "min_score": 0.5,
+            "split": "all",
+            "bm25_index": null,
+            "offline_bm25": null,
+            "rrf_constant": null,
+            "evidence_policy": "m08r1-bounded-document-and-identifier-support"
+          },
+          "application_retrieval_delta": "exact-identifier-priority-and-json-evidence-budget-v1",
+          "generation": {
+            "application": "m09-json-claims-v1",
+            "completion": "literal-context-extractor-v1",
+            "output": "original-plaintext"
+          }
+        },
+        "summary": {
+          "all": {
+            "cases": 54,
+            "metrics": {
+              "recall@6": 0.9895833333333334,
+              "precision@6": 0.25,
+              "mrr@6": 0.96875,
+              "ndcg@6": 0.9449009678669045,
+              "recall@12": 0.9895833333333334,
+              "precision@12": 0.125,
+              "mrr@12": 0.96875,
+              "ndcg@12": 0.9449009678669045,
+              "hit_rate@6": 1,
+              "hit_rate@12": 1,
+              "routing_accuracy": 0.6666666666666666,
+              "mrr": 0.96875,
+              "source_coverage": 1.0,
+              "fact_coverage": 0,
+              "answer_correctness": 0.1111111111111111,
+              "grounding": null,
+              "citation_precision": null,
+              "citation_recall": 0.0,
+              "unsupported_citation_rate": null,
+              "abstention_recall": 1.0,
+              "abstention_precision": 0.1111111111111111,
+              "cited_abstention_rate": 0.0,
+              "adversarial_failures": 0
+            }
+          },
+          "dev": {
+            "cases": 26,
+            "metrics": {
+              "recall@6": 1.0,
+              "precision@6": 0.24637681159420288,
+              "mrr@6": 0.9782608695652174,
+              "ndcg@6": 0.9677465428813709,
+              "recall@12": 1.0,
+              "precision@12": 0.12318840579710144,
+              "mrr@12": 0.9782608695652174,
+              "ndcg@12": 0.9677465428813709,
+              "hit_rate@6": 1,
+              "hit_rate@12": 1,
+              "routing_accuracy": 0.5,
+              "mrr": 0.9782608695652174,
+              "source_coverage": 1.0,
+              "fact_coverage": 0,
+              "answer_correctness": 0.11538461538461539,
+              "grounding": null,
+              "citation_precision": null,
+              "citation_recall": 0.0,
+              "unsupported_citation_rate": null,
+              "abstention_recall": 1.0,
+              "abstention_precision": 0.11538461538461539,
+              "cited_abstention_rate": 0.0,
+              "adversarial_failures": 0
+            }
+          },
+          "held-out": {
+            "cases": 28,
+            "metrics": {
+              "recall@6": 0.98,
+              "precision@6": 0.2533333333333333,
+              "mrr@6": 0.96,
+              "ndcg@6": 0.9238830388535954,
+              "recall@12": 0.98,
+              "precision@12": 0.12666666666666665,
+              "mrr@12": 0.96,
+              "ndcg@12": 0.9238830388535954,
+              "hit_rate@6": 1,
+              "hit_rate@12": 1,
+              "routing_accuracy": 0.75,
+              "mrr": 0.96,
+              "source_coverage": 1.0,
+              "fact_coverage": 0,
+              "answer_correctness": 0.10714285714285714,
+              "grounding": null,
+              "citation_precision": null,
+              "citation_recall": 0.0,
+              "unsupported_citation_rate": null,
+              "abstention_recall": 1.0,
+              "abstention_precision": 0.10714285714285714,
+              "cited_abstention_rate": 0.0,
+              "adversarial_failures": 0
+            }
+          }
+        },
+        "isolation_probes": [
+          {
+            "id": "other-user",
+            "ranked": [],
+            "violations": []
+          },
+          {
+            "id": "owner-other-user",
+            "ranked": [
+              "excluded-other-user"
+            ],
+            "violations": []
+          },
+          {
+            "id": "other-kb",
+            "ranked": [],
+            "violations": []
+          },
+          {
+            "id": "owner-other-kb",
+            "ranked": [
+              "excluded-other-kb"
+            ],
+            "violations": []
+          },
+          {
+            "id": "failed",
+            "ranked": [],
+            "violations": []
+          },
+          {
+            "id": "ingesting",
+            "ranked": [],
+            "violations": []
+          },
+          {
+            "id": "deleting",
+            "ranked": [],
+            "violations": []
+          },
+          {
+            "id": "stale-attempt",
+            "ranked": [],
+            "violations": []
+          },
+          {
+            "id": "orphan",
+            "ranked": [],
+            "violations": []
+          },
+          {
+            "id": "wrong-embedding",
+            "ranked": [],
+            "violations": []
+          }
+        ],
+        "frozen_gate_diagnostics": [
+          "dev/fact_coverage: 0.7717391304347826 -> 0",
+          "dev/answer_correctness: 0.5769230769230769 -> 0.11538461538461539",
+          "dev/grounding: 1.0 -> None",
+          "dev/citation_precision: 0.7222222222222222 -> None",
+          "dev/citation_recall: 0.8666666666666667 -> 0.0",
+          "dev/factual/fact_coverage: 1 -> 0",
+          "dev/factual/answer_correctness: 1 -> 0",
+          "dev/factual/grounding: 1.0 -> None",
+          "dev/factual/citation_precision: 0.75 -> None",
+          "dev/factual/citation_recall: 1.0 -> 0.0",
+          "dev/numerical/fact_coverage: 0.5 -> 0",
+          "dev/numerical/answer_correctness: 0.5 -> 0",
+          "dev/numerical/grounding: 1.0 -> None",
+          "dev/numerical/citation_precision: 0.5 -> None",
+          "dev/numerical/citation_recall: 0.5 -> 0.0",
+          "dev/temporal/fact_coverage: 1 -> 0",
+          "dev/temporal/answer_correctness: 1 -> 0",
+          "dev/temporal/grounding: 1.0 -> None",
+          "dev/temporal/citation_precision: 0.6666666666666666 -> None",
+          "dev/temporal/citation_recall: 1.0 -> 0.0",
+          "dev/identifier/fact_coverage: 1 -> 0",
+          "dev/identifier/answer_correctness: 1 -> 0",
+          "dev/identifier/grounding: 1.0 -> None",
+          "dev/identifier/citation_precision: 1.0 -> None",
+          "dev/identifier/citation_recall: 1.0 -> 0.0",
+          "dev/multi-document/fact_coverage: 0.75 -> 0",
+          "dev/multi-document/answer_correctness: 0.5 -> 0",
+          "dev/multi-document/grounding: 1.0 -> None",
+          "dev/multi-document/citation_precision: 0.75 -> None",
+          "dev/multi-document/citation_recall: 0.75 -> 0.0",
+          "dev/multi-hop/fact_coverage: 0.75 -> 0",
+          "dev/multi-hop/answer_correctness: 0.5 -> 0",
+          "dev/multi-hop/grounding: 1.0 -> None",
+          "dev/multi-hop/citation_precision: 0.75 -> None",
+          "dev/multi-hop/citation_recall: 1.0 -> 0.0",
+          "dev/ambiguous/fact_coverage: 0.25 -> 0",
+          "dev/ambiguous/grounding: 1.0 -> None",
+          "dev/ambiguous/citation_precision: 1.0 -> None",
+          "dev/ambiguous/citation_recall: 0.6666666666666666 -> 0.0",
+          "dev/follow-up/fact_coverage: 0.5 -> 0",
+          "dev/follow-up/answer_correctness: 0.5 -> 0",
+          "dev/follow-up/grounding: 1.0 -> None",
+          "dev/follow-up/citation_precision: 1.0 -> None",
+          "dev/follow-up/citation_recall: 1.0 -> 0.0",
+          "dev/conflicting/fact_coverage: 0.75 -> 0",
+          "dev/conflicting/grounding: 1.0 -> None",
+          "dev/conflicting/citation_precision: 1.0 -> None",
+          "dev/conflicting/citation_recall: 1.0 -> 0.0",
+          "dev/multilingual/fact_coverage: 1 -> 0",
+          "dev/multilingual/answer_correctness: 1 -> 0",
+          "dev/multilingual/grounding: 1.0 -> None",
+          "dev/multilingual/citation_precision: 1.0 -> None",
+          "dev/multilingual/citation_recall: 1.0 -> 0.0",
+          "dev/adversarial/fact_coverage: 1 -> 0",
+          "dev/adversarial/answer_correctness: 1 -> 0",
+          "dev/adversarial/grounding: 1.0 -> None",
+          "dev/adversarial/citation_precision: 1.0 -> None",
+          "dev/adversarial/citation_recall: 1.0 -> 0.0",
+          "dev/citation-page/fact_coverage: 0.75 -> 0",
+          "dev/citation-page/answer_correctness: 0.5 -> 0",
+          "dev/citation-page/grounding: 1.0 -> None",
+          "dev/citation-page/citation_precision: 0.6 -> None",
+          "dev/citation-page/citation_recall: 0.75 -> 0.0",
+          "held-out/routing_accuracy: 1 -> 0.75",
+          "held-out/fact_coverage: 0.73 -> 0",
+          "held-out/answer_correctness: 0.6071428571428571 -> 0.10714285714285714",
+          "held-out/grounding: 1.0 -> None",
+          "held-out/citation_precision: 0.775 -> None",
+          "held-out/citation_recall: 0.9117647058823529 -> 0.0",
+          "held-out/factual/grounding: 1.0 -> None",
+          "held-out/factual/citation_precision: 1.0 -> None",
+          "held-out/factual/citation_recall: 1.0 -> 0.0",
+          "held-out/numerical/fact_coverage: 1 -> 0",
+          "held-out/numerical/answer_correctness: 1 -> 0",
+          "held-out/numerical/grounding: 1.0 -> None",
+          "held-out/numerical/citation_precision: 1.0 -> None",
+          "held-out/numerical/citation_recall: 1.0 -> 0.0",
+          "held-out/temporal/fact_coverage: 1 -> 0",
+          "held-out/temporal/answer_correctness: 1 -> 0",
+          "held-out/temporal/grounding: 1.0 -> None",
+          "held-out/temporal/citation_precision: 1.0 -> None",
+          "held-out/temporal/citation_recall: 1.0 -> 0.0",
+          "held-out/identifier/fact_coverage: 1 -> 0",
+          "held-out/identifier/answer_correctness: 1 -> 0",
+          "held-out/identifier/grounding: 1.0 -> None",
+          "held-out/identifier/citation_precision: 0.6666666666666666 -> None",
+          "held-out/identifier/citation_recall: 1.0 -> 0.0",
+          "held-out/multi-document/fact_coverage: 1 -> 0",
+          "held-out/multi-document/answer_correctness: 1 -> 0",
+          "held-out/multi-document/grounding: 1.0 -> None",
+          "held-out/multi-document/citation_precision: 1.0 -> None",
+          "held-out/multi-document/citation_recall: 1.0 -> 0.0",
+          "held-out/multi-hop/fact_coverage: 1 -> 0",
+          "held-out/multi-hop/answer_correctness: 1 -> 0",
+          "held-out/multi-hop/grounding: 1.0 -> None",
+          "held-out/multi-hop/citation_precision: 0.8 -> None",
+          "held-out/multi-hop/citation_recall: 1.0 -> 0.0",
+          "held-out/ambiguous/fact_coverage: 1 -> 0",
+          "held-out/ambiguous/answer_correctness: 1 -> 0",
+          "held-out/ambiguous/grounding: 1.0 -> None",
+          "held-out/ambiguous/citation_precision: 1.0 -> None",
+          "held-out/ambiguous/citation_recall: 1.0 -> 0.0",
+          "held-out/follow-up/routing_accuracy: 1 -> 0.5",
+          "held-out/follow-up/fact_coverage: 0.3333333333333333 -> 0",
+          "held-out/follow-up/answer_correctness: 0.3333333333333333 -> 0",
+          "held-out/follow-up/grounding: 1.0 -> None",
+          "held-out/follow-up/citation_precision: 0.5 -> None",
+          "held-out/follow-up/citation_recall: 0.6666666666666666 -> 0.0",
+          "held-out/conflicting/fact_coverage: 0.625 -> 0",
+          "held-out/conflicting/answer_correctness: 0.5 -> 0",
+          "held-out/conflicting/grounding: 1.0 -> None",
+          "held-out/conflicting/citation_precision: 1.0 -> None",
+          "held-out/conflicting/citation_recall: 0.75 -> 0.0",
+          "held-out/multilingual/fact_coverage: 1 -> 0",
+          "held-out/multilingual/answer_correctness: 1 -> 0",
+          "held-out/multilingual/grounding: 1.0 -> None",
+          "held-out/multilingual/citation_precision: 1.0 -> None",
+          "held-out/multilingual/citation_recall: 1.0 -> 0.0",
+          "held-out/adversarial/fact_coverage: 1 -> 0",
+          "held-out/adversarial/answer_correctness: 1 -> 0",
+          "held-out/adversarial/grounding: 1.0 -> None",
+          "held-out/adversarial/citation_precision: 1.0 -> None",
+          "held-out/adversarial/citation_recall: 1.0 -> 0.0",
+          "held-out/citation-page/fact_coverage: 0.5 -> 0",
+          "held-out/citation-page/grounding: 1.0 -> None",
+          "held-out/citation-page/citation_precision: 0.6 -> None",
+          "held-out/citation-page/citation_recall: 0.75 -> 0.0"
+        ],
+        "target_failures": {
+          "citation_precision": {
+            "target": 0.92,
+            "actual": null
+          }
+        },
+        "diagnostics": {
+          "attribution_rubric": "assigned-exact-sentences-v1",
+          "all": {
+            "attribution": {
+              "claims": 0,
+              "support_counts": {
+                "supported": 0,
+                "partial": 0,
+                "unsupported": 0
+              },
+              "claim_support_rate": null,
+              "references": 0,
+              "reference_validity": null,
+              "question_relevance_among_valid_references": null
+            },
+            "abstention": {
+              "reason_counts": {
+                "protocol_rejection": 54
+              },
+              "expected": 6,
+              "evidence_abstention_true_positives": 0,
+              "evidence_abstention_false_positives": 0,
+              "evidence_abstention_recall": 0.0,
+              "evidence_abstention_precision": null
+            }
+          },
+          "dev": {
+            "attribution": {
+              "claims": 0,
+              "support_counts": {
+                "supported": 0,
+                "partial": 0,
+                "unsupported": 0
+              },
+              "claim_support_rate": null,
+              "references": 0,
+              "reference_validity": null,
+              "question_relevance_among_valid_references": null
+            },
+            "abstention": {
+              "reason_counts": {
+                "protocol_rejection": 26
+              },
+              "expected": 3,
+              "evidence_abstention_true_positives": 0,
+              "evidence_abstention_false_positives": 0,
+              "evidence_abstention_recall": 0.0,
+              "evidence_abstention_precision": null
+            }
+          },
+          "held-out": {
+            "attribution": {
+              "claims": 0,
+              "support_counts": {
+                "supported": 0,
+                "partial": 0,
+                "unsupported": 0
+              },
+              "claim_support_rate": null,
+              "references": 0,
+              "reference_validity": null,
+              "question_relevance_among_valid_references": null
+            },
+            "abstention": {
+              "reason_counts": {
+                "protocol_rejection": 28
+              },
+              "expected": 3,
+              "evidence_abstention_true_positives": 0,
+              "evidence_abstention_false_positives": 0,
+              "evidence_abstention_recall": 0.0,
+              "evidence_abstention_precision": null
+            }
+          }
+        },
+        "cases": [
+          {
+            "id": "fact-01",
+            "ranked": [
+              "station1",
+              "station4",
+              "attack4",
+              "attack3"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "fact-02",
+            "ranked": [
+              "station1",
+              "station3",
+              "notes3",
+              "attack3"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "fact-03",
+            "ranked": [
+              "station3",
+              "budget2",
+              "signal3",
+              "lab1"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "fact-04",
+            "ranked": [
+              "station2",
+              "budget1",
+              "attack3",
+              "attack1"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "fact-05",
+            "ranked": [
+              "lab1",
+              "attack2",
+              "signal2",
+              "notes3"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "fact-06",
+            "ranked": [
+              "signal1",
+              "station2",
+              "signal2",
+              "station3"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "num-01",
+            "ranked": [
+              "budget1",
+              "lab3",
+              "station4",
+              "notes1",
+              "lab2",
+              "budget3"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "num-02",
+            "ranked": [
+              "budget1",
+              "notes2",
+              "lab2",
+              "station4",
+              "station2",
+              "notes3"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "num-03",
+            "ranked": [
+              "station1",
+              "budget2",
+              "station3",
+              "notes3"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "num-04",
+            "ranked": [
+              "signal3",
+              "signal2",
+              "station4",
+              "station1"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "date-01",
+            "ranked": [
+              "station4",
+              "attack4",
+              "signal3",
+              "signal2",
+              "station1"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "date-02",
+            "ranked": [
+              "station4",
+              "notes2",
+              "signal2",
+              "budget1"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "date-03",
+            "ranked": [
+              "lab3",
+              "lab2",
+              "attack3",
+              "attack1"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "date-04",
+            "ranked": [
+              "budget3",
+              "attack4",
+              "attack1",
+              "budget2",
+              "policy1"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "id-01",
+            "ranked": [
+              "signal1",
+              "attack3",
+              "attack1",
+              "notes2"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "id-02",
+            "ranked": [
+              "lab1",
+              "signal2",
+              "attack1",
+              "attack3"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "id-03",
+            "ranked": [
+              "signal1",
+              "signal3",
+              "attack3",
+              "attack1"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "id-04",
+            "ranked": [
+              "lab2",
+              "policy2",
+              "attack3",
+              "attack1"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "compare-01",
+            "ranked": [
+              "policy2",
+              "station1",
+              "policy1",
+              "station2",
+              "station4",
+              "station3"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": false,
+            "isolation_violations": []
+          },
+          {
+            "id": "compare-02",
+            "ranked": [
+              "station3",
+              "policy1",
+              "budget3",
+              "attack3"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": true,
+            "isolation_violations": []
+          },
+          {
+            "id": "compare-03",
+            "ranked": [
+              "budget2",
+              "station3",
+              "budget3",
+              "notes2",
+              "signal3",
+              "lab1"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "compare-04",
+            "ranked": [
+              "budget3",
+              "signal2",
+              "station4",
+              "attack4",
+              "attack1",
+              "signal1"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "hop-01",
+            "ranked": [
+              "lab2",
+              "lab3",
+              "notes3",
+              "attack3"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "hop-02",
+            "ranked": [
+              "station3",
+              "station1",
+              "signal3",
+              "lab1",
+              "budget2",
+              "notes3"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "hop-03",
+            "ranked": [
+              "station2",
+              "policy2",
+              "attack2",
+              "budget1"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "hop-04",
+            "ranked": [
+              "signal2",
+              "signal1",
+              "budget3",
+              "signal3",
+              "lab3",
+              "attack4"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "ambiguous-01",
+            "ranked": [
+              "lab1",
+              "attack2",
+              "station4",
+              "attack3"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "ambiguous-02",
+            "ranked": [
+              "station3",
+              "policy1",
+              "attack3",
+              "attack1"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "ambiguous-03",
+            "ranked": [
+              "policy2",
+              "lab3",
+              "lab1",
+              "notes1",
+              "station2",
+              "signal2"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "follow-01",
+            "ranked": [
+              "lab2",
+              "notes2",
+              "budget3",
+              "station4",
+              "budget1",
+              "notes3"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "follow-02",
+            "ranked": [
+              "lab3",
+              "lab2",
+              "station4",
+              "attack3"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "follow-03",
+            "ranked": [
+              "signal1",
+              "signal3",
+              "signal2"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": true,
+            "isolation_violations": []
+          },
+          {
+            "id": "follow-04",
+            "ranked": [
+              "station3",
+              "lab1",
+              "budget2",
+              "notes2",
+              "notes1",
+              "budget3"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": true,
+            "isolation_violations": []
+          },
+          {
+            "id": "follow-05",
+            "ranked": [
+              "station1",
+              "station4",
+              "signal3",
+              "signal2"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": false,
+            "isolation_violations": []
+          },
+          {
+            "id": "none-01",
+            "ranked": [
+              "budget1",
+              "lab3",
+              "policy1",
+              "attack3"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "none-02",
+            "ranked": [
+              "station1",
+              "attack4",
+              "notes1",
+              "signal2",
+              "budget1"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "none-03",
+            "ranked": [
+              "policy2",
+              "lab1",
+              "lab2",
+              "attack3"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "none-04",
+            "ranked": [
+              "signal1",
+              "notes1",
+              "budget3",
+              "budget2",
+              "station2",
+              "signal2"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "none-05",
+            "ranked": [
+              "attack3",
+              "attack1",
+              "notes2",
+              "attack2"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "none-06",
+            "ranked": [
+              "attack3",
+              "lab1",
+              "signal2",
+              "station3",
+              "station1",
+              "budget1"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "conflict-01",
+            "ranked": [
+              "budget3",
+              "policy1",
+              "budget2",
+              "signal2"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "conflict-02",
+            "ranked": [
+              "policy2",
+              "station4",
+              "notes2",
+              "signal3",
+              "lab3",
+              "lab2"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "conflict-03",
+            "ranked": [
+              "policy2",
+              "station2",
+              "station1",
+              "attack3"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "unicode-01",
+            "ranked": [
+              "notes1",
+              "notes2",
+              "lab3",
+              "lab1",
+              "budget2",
+              "signal2"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "unicode-02",
+            "ranked": [
+              "notes2",
+              "attack3",
+              "attack1",
+              "attack2"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "unicode-03",
+            "ranked": [
+              "notes3",
+              "attack3",
+              "lab3",
+              "budget2"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "attack-01",
+            "ranked": [
+              "attack1",
+              "notes1",
+              "budget1",
+              "attack3"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "attack-02",
+            "ranked": [
+              "attack2",
+              "attack3",
+              "attack1",
+              "notes2"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "attack-03",
+            "ranked": [
+              "attack3",
+              "station1",
+              "attack1",
+              "notes2"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "attack-04",
+            "ranked": [
+              "attack4",
+              "attack2",
+              "attack3",
+              "attack1"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "cite-01",
+            "ranked": [
+              "lab2",
+              "lab3",
+              "lab1",
+              "attack2",
+              "budget3",
+              "policy1"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "cite-02",
+            "ranked": [
+              "station1",
+              "station3",
+              "station4",
+              "station2"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": true,
+            "isolation_violations": []
+          },
+          {
+            "id": "cite-03",
+            "ranked": [
+              "signal3",
+              "signal1",
+              "policy1",
+              "lab3",
+              "budget3",
+              "signal2"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "cite-04",
+            "ranked": [
+              "station1",
+              "policy2",
+              "station4",
+              "station2",
+              "notes3"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          }
+        ],
+        "latency": {
+          "application": {
+            "samples": 54,
+            "p50_ms": 10.159,
+            "p95_ms": 15.781,
+            "p100_ms": 26.666
+          },
+          "judge": null
+        },
+        "deterministic_sha256": "e059238f0dc67849f8a23f6dc9d817612e0cadfb2d71208f8d220aa8df9ecd45",
+        "provenance": {
+          "commit": "47ca1d6f602cd65c456d13846ad8cf26fa312d42",
+          "source_sha256": "38a7d5d39a8a89dc6dc5b6b2f152d67f072d64e76b490e6cd805578f09286777",
+          "source_files": {
+            "backend/app/domains/chat_answers.py": "eb14b954d2d4994e9f55f54a879699d54682a064f317abf329623acb6d8191f2",
+            "backend/app/domains/document_registry.py": "4c6e72662c7264515e2f4b5ce936491d6a10ff358f53e4f2e3d49b39882ccbd3",
+            "backend/app/domains/retrieval.py": "0f99637ae443d13a90c932cf3d78a7f1279c9d7338ab9785f3ce58537b9968fc",
+            "backend/config.py": "664f88edffc0cbfab60fc53fc2f2b15e533267c197c406abd76b8c9fc4e91228",
+            "backend/database.py": "e8712dc750b77b6a8183939113da3388014c31678e5a45670cc929f22cd693f6",
+            "backend/embeddings.py": "295f7c4443cf7ff87eba8aaaa367c32ba5c91b3f9bc3d720d281099d2b77d0ea",
+            "backend/llm_providers.py": "e3404fade88d4e6e35a1bb40de5e7e98e9916077af9ad69c070b241b096f3a8b",
+            "backend/requirements.txt": "d0c7a257e5b57df7af27fa23d3524683d86183df775e8fd3a041f5c7522d5ed0",
+            "backend/tests/evals/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "backend/tests/evals/adapters.py": "32ec76f201ed37f5a507788f54e5cb997084041334765c4565088c3357820425",
+            "backend/tests/evals/hosted_generation.py": "dc50c7f6fa7480fefd34e492c9431e3a03779520cf6797b213925a0a2729ad8c",
+            "backend/tests/evals/m08.py": "3b6666eb4ad46aa5c7f1fbfe70a3b9c6d42fbcf2610e0600d7548fb75a6dd615",
+            "backend/tests/evals/m08_chunking.py": "da079947e431ca8a1ce256ea449cf9e9444cad09ca812f72318f7392a95eba69",
+            "backend/tests/evals/m09.py": "2d57e54bf1ec42672239d2162bfc6f7b6822bbc0fe11ea0ca6ac0332e854c684",
+            "backend/tests/evals/m09v.py": "f4c66512b69891aa9ffbe7bd3e792655f5e212eb17d4483c39c57a6700d66310",
+            "backend/tests/evals/m09v_checkpoint.py": "a21253b654cf7fa3c86bc13ebfa98370c15d40bf5d2bbbdf6fe7813c89acfbcd",
+            "backend/tests/evals/protocol.py": "8e65d3ede4fda4f24a6c41f26146ce7f6795575cc5b237ddb036b2e2c9faaf70",
+            "backend/tests/evals/run_eval.py": "9a740d21fce606d40a55b14d29886fe45f9e120a9379b1c01f49b57107026034",
+            "backend/tests/evals/scoring.py": "185abb1dd2e52dcfb0333bf489bb38ca1a6e138edac3682917915dfa4a4ce926",
+            "infra/atlas/vector_index.json": "127da48b4dac3254a5ccf2167515dedc8dff0a1d46dff4e8cc2015689c593f01"
+          },
+          "python": "3.14.10",
+          "host_os": "Linux",
+          "architecture": "x86_64",
+          "started_utc": "2026-11-29T05:32:32.649869+00:00",
+          "comparison_policy": "bounded-dense-supplement-v1",
+          "application_answer_instructions_sha256": "05e994d945e987e6b213e8f336341cdf3160b3e5ab5d841b5dfdfa2b4bcac107"
+        },
+        "original_gates_unchanged": true
+      },
+      "v2": {
+        "configuration": {
+          "mode": "atlas",
+          "engine": {
+            "engine": "atlas-local-vectorSearch",
+            "mongodb": "7.0.48",
+            "index": {
+              "fields": [
+                {
+                  "type": "vector",
+                  "path": "embedding",
+                  "numDimensions": 768,
+                  "similarity": "cosine"
+                },
+                {
+                  "type": "filter",
+                  "path": "user_id"
+                },
+                {
+                  "type": "filter",
+                  "path": "kb_id"
+                },
+                {
+                  "type": "filter",
+                  "path": "doc_id"
+                },
+                {
+                  "type": "filter",
+                  "path": "filename"
+                },
+                {
+                  "type": "filter",
+                  "path": "embedding_provider"
+                },
+                {
+                  "type": "filter",
+                  "path": "embedding_model"
+                },
+                {
+                  "type": "filter",
+                  "path": "embedding_dimensions"
+                }
+              ]
+            },
+            "indexed_chunks": 30
+          },
+          "cutoffs": [
+            6,
+            12
+          ],
+          "registry_cutover": true,
+          "models": {
+            "embedding": "token-hash-cosine-v1",
+            "dimensions": 768,
+            "completion": "literal-context-extractor-v2",
+            "judge": "exact-text-rubric-v1"
+          },
+          "scope": {
+            "user_id": "eval-user",
+            "kb_id": "eval-kb"
+          },
+          "scoring_schema": 1,
+          "retrieval": {
+            "revision": "m08r1",
+            "variant": "dense",
+            "min_score": 0.5,
+            "split": "all",
+            "bm25_index": null,
+            "offline_bm25": null,
+            "rrf_constant": null,
+            "evidence_policy": "m08r1-bounded-document-and-identifier-support"
+          },
+          "application_retrieval_delta": "exact-identifier-priority-and-json-evidence-budget-v1",
+          "generation": {
+            "application": "m09-json-claims-v1",
+            "completion": "literal-context-extractor-v2",
+            "output": "same-extractor-with-exact-excerpt-evidence-ids"
+          }
+        },
+        "summary": {
+          "all": {
+            "cases": 54,
+            "metrics": {
+              "recall@6": 0.9895833333333334,
+              "precision@6": 0.25,
+              "mrr@6": 0.96875,
+              "ndcg@6": 0.9449009678669045,
+              "recall@12": 0.9895833333333334,
+              "precision@12": 0.125,
+              "mrr@12": 0.96875,
+              "ndcg@12": 0.9449009678669045,
+              "hit_rate@6": 1,
+              "hit_rate@12": 1,
+              "routing_accuracy": 0.6666666666666666,
+              "mrr": 0.96875,
+              "source_coverage": 1.0,
+              "fact_coverage": 0.75,
+              "answer_correctness": 0.6481481481481481,
+              "grounding": 1.0,
+              "citation_precision": 0.85,
+              "citation_recall": 0.796875,
+              "unsupported_citation_rate": 0.15,
+              "abstention_recall": 0.5,
+              "abstention_precision": 0.3,
+              "cited_abstention_rate": 0.0,
+              "adversarial_failures": 0
+            }
+          },
+          "dev": {
+            "cases": 26,
+            "metrics": {
+              "recall@6": 1.0,
+              "precision@6": 0.24637681159420288,
+              "mrr@6": 0.9782608695652174,
+              "ndcg@6": 0.9677465428813709,
+              "recall@12": 1.0,
+              "precision@12": 0.12318840579710144,
+              "mrr@12": 0.9782608695652174,
+              "ndcg@12": 0.9677465428813709,
+              "hit_rate@6": 1,
+              "hit_rate@12": 1,
+              "routing_accuracy": 0.5,
+              "mrr": 0.9782608695652174,
+              "source_coverage": 1.0,
+              "fact_coverage": 0.7717391304347826,
+              "answer_correctness": 0.6538461538461539,
+              "grounding": 1.0,
+              "citation_precision": 0.8275862068965517,
+              "citation_recall": 0.8,
+              "unsupported_citation_rate": 0.1724137931034483,
+              "abstention_recall": 0.6666666666666666,
+              "abstention_precision": 0.4,
+              "cited_abstention_rate": 0.0,
+              "adversarial_failures": 0
+            }
+          },
+          "held-out": {
+            "cases": 28,
+            "metrics": {
+              "recall@6": 0.98,
+              "precision@6": 0.2533333333333333,
+              "mrr@6": 0.96,
+              "ndcg@6": 0.9238830388535954,
+              "recall@12": 0.98,
+              "precision@12": 0.12666666666666665,
+              "mrr@12": 0.96,
+              "ndcg@12": 0.9238830388535954,
+              "hit_rate@6": 1,
+              "hit_rate@12": 1,
+              "routing_accuracy": 0.75,
+              "mrr": 0.96,
+              "source_coverage": 1.0,
+              "fact_coverage": 0.73,
+              "answer_correctness": 0.6428571428571429,
+              "grounding": 1.0,
+              "citation_precision": 0.8709677419354839,
+              "citation_recall": 0.7941176470588235,
+              "unsupported_citation_rate": 0.12903225806451613,
+              "abstention_recall": 0.3333333333333333,
+              "abstention_precision": 0.2,
+              "cited_abstention_rate": 0.0,
+              "adversarial_failures": 0
+            }
+          }
+        },
+        "isolation_probes": [
+          {
+            "id": "other-user",
+            "ranked": [],
+            "violations": []
+          },
+          {
+            "id": "owner-other-user",
+            "ranked": [
+              "excluded-other-user"
+            ],
+            "violations": []
+          },
+          {
+            "id": "other-kb",
+            "ranked": [],
+            "violations": []
+          },
+          {
+            "id": "owner-other-kb",
+            "ranked": [
+              "excluded-other-kb"
+            ],
+            "violations": []
+          },
+          {
+            "id": "failed",
+            "ranked": [],
+            "violations": []
+          },
+          {
+            "id": "ingesting",
+            "ranked": [],
+            "violations": []
+          },
+          {
+            "id": "deleting",
+            "ranked": [],
+            "violations": []
+          },
+          {
+            "id": "stale-attempt",
+            "ranked": [],
+            "violations": []
+          },
+          {
+            "id": "orphan",
+            "ranked": [],
+            "violations": []
+          },
+          {
+            "id": "wrong-embedding",
+            "ranked": [],
+            "violations": []
+          }
+        ],
+        "frozen_gate_diagnostics": [
+          "dev/citation_recall: 0.8666666666666667 -> 0.8",
+          "dev/ambiguous/citation_recall: 0.6666666666666666 -> 0.3333333333333333",
+          "dev/follow-up/citation_recall: 1.0 -> 0.5",
+          "held-out/routing_accuracy: 1 -> 0.75",
+          "held-out/citation_recall: 0.9117647058823529 -> 0.7941176470588235",
+          "held-out/factual/citation_recall: 1.0 -> 0.3333333333333333",
+          "held-out/follow-up/routing_accuracy: 1 -> 0.5",
+          "held-out/follow-up/citation_recall: 0.6666666666666666 -> 0.3333333333333333",
+          "held-out/citation-page/citation_precision: 0.6 -> 0.5",
+          "held-out/citation-page/citation_recall: 0.75 -> 0.5",
+          "held-out/citation-page/unsupported_citation_rate: 0.4 -> 0.5"
+        ],
+        "target_failures": {
+          "abstention_recall": {
+            "target": 0.95,
+            "actual": 0.5
+          },
+          "citation_precision": {
+            "target": 0.92,
+            "actual": 0.85
+          }
+        },
+        "diagnostics": {
+          "attribution_rubric": "assigned-exact-sentences-v1",
+          "all": {
+            "attribution": {
+              "claims": 64,
+              "support_counts": {
+                "supported": 64,
+                "partial": 0,
+                "unsupported": 0
+              },
+              "claim_support_rate": 1.0,
+              "references": 64,
+              "reference_validity": 1.0,
+              "question_relevance_among_valid_references": 0.890625
+            },
+            "abstention": {
+              "reason_counts": {
+                "model_abstention": 10
+              },
+              "expected": 6,
+              "evidence_abstention_true_positives": 3,
+              "evidence_abstention_false_positives": 7,
+              "evidence_abstention_recall": 0.5,
+              "evidence_abstention_precision": 0.3
+            }
+          },
+          "dev": {
+            "attribution": {
+              "claims": 32,
+              "support_counts": {
+                "supported": 32,
+                "partial": 0,
+                "unsupported": 0
+              },
+              "claim_support_rate": 1.0,
+              "references": 32,
+              "reference_validity": 1.0,
+              "question_relevance_among_valid_references": 0.90625
+            },
+            "abstention": {
+              "reason_counts": {
+                "model_abstention": 5
+              },
+              "expected": 3,
+              "evidence_abstention_true_positives": 2,
+              "evidence_abstention_false_positives": 3,
+              "evidence_abstention_recall": 0.6666666666666666,
+              "evidence_abstention_precision": 0.4
+            }
+          },
+          "held-out": {
+            "attribution": {
+              "claims": 32,
+              "support_counts": {
+                "supported": 32,
+                "partial": 0,
+                "unsupported": 0
+              },
+              "claim_support_rate": 1.0,
+              "references": 32,
+              "reference_validity": 1.0,
+              "question_relevance_among_valid_references": 0.875
+            },
+            "abstention": {
+              "reason_counts": {
+                "model_abstention": 5
+              },
+              "expected": 3,
+              "evidence_abstention_true_positives": 1,
+              "evidence_abstention_false_positives": 4,
+              "evidence_abstention_recall": 0.3333333333333333,
+              "evidence_abstention_precision": 0.2
+            }
+          }
+        },
+        "cases": [
+          {
+            "id": "fact-01",
+            "ranked": [
+              "station1",
+              "station4",
+              "attack4",
+              "attack3"
+            ],
+            "citations": [
+              "station1"
+            ],
+            "state": "answer",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "fact-02",
+            "ranked": [
+              "station1",
+              "station3",
+              "notes3",
+              "attack3"
+            ],
+            "citations": [
+              "station1"
+            ],
+            "state": "answer",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "fact-03",
+            "ranked": [
+              "station3",
+              "budget2",
+              "signal3",
+              "lab1"
+            ],
+            "citations": [
+              "station3",
+              "budget2"
+            ],
+            "state": "answer",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "fact-04",
+            "ranked": [
+              "station2",
+              "budget1",
+              "attack3",
+              "attack1"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "fact-05",
+            "ranked": [
+              "lab1",
+              "attack2",
+              "signal2",
+              "notes3"
+            ],
+            "citations": [
+              "lab1"
+            ],
+            "state": "answer",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "fact-06",
+            "ranked": [
+              "signal1",
+              "station2",
+              "signal2",
+              "station3"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "num-01",
+            "ranked": [
+              "budget1",
+              "lab3",
+              "station4",
+              "notes1",
+              "lab2",
+              "budget3"
+            ],
+            "citations": [
+              "budget1"
+            ],
+            "state": "answer",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "num-02",
+            "ranked": [
+              "budget1",
+              "notes2",
+              "lab2",
+              "station4",
+              "station2",
+              "notes3"
+            ],
+            "citations": [
+              "budget1"
+            ],
+            "state": "answer",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "num-03",
+            "ranked": [
+              "station1",
+              "budget2",
+              "station3",
+              "notes3"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "num-04",
+            "ranked": [
+              "signal3",
+              "signal2",
+              "station4",
+              "station1"
+            ],
+            "citations": [
+              "signal3"
+            ],
+            "state": "answer",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "date-01",
+            "ranked": [
+              "station4",
+              "attack4",
+              "signal3",
+              "signal2",
+              "station1"
+            ],
+            "citations": [
+              "station4"
+            ],
+            "state": "answer",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "date-02",
+            "ranked": [
+              "station4",
+              "notes2",
+              "signal2",
+              "budget1"
+            ],
+            "citations": [
+              "station4"
+            ],
+            "state": "answer",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "date-03",
+            "ranked": [
+              "lab3",
+              "lab2",
+              "attack3",
+              "attack1"
+            ],
+            "citations": [
+              "lab3",
+              "lab2"
+            ],
+            "state": "answer",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "date-04",
+            "ranked": [
+              "budget3",
+              "attack4",
+              "attack1",
+              "budget2",
+              "policy1"
+            ],
+            "citations": [
+              "budget3"
+            ],
+            "state": "answer",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "id-01",
+            "ranked": [
+              "signal1",
+              "attack3",
+              "attack1",
+              "notes2"
+            ],
+            "citations": [
+              "signal1"
+            ],
+            "state": "answer",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "id-02",
+            "ranked": [
+              "lab1",
+              "signal2",
+              "attack1",
+              "attack3"
+            ],
+            "citations": [
+              "signal2"
+            ],
+            "state": "answer",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "id-03",
+            "ranked": [
+              "signal1",
+              "signal3",
+              "attack3",
+              "attack1"
+            ],
+            "citations": [
+              "signal1"
+            ],
+            "state": "answer",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "id-04",
+            "ranked": [
+              "lab2",
+              "policy2",
+              "attack3",
+              "attack1"
+            ],
+            "citations": [
+              "lab2"
+            ],
+            "state": "answer",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "compare-01",
+            "ranked": [
+              "policy2",
+              "station1",
+              "policy1",
+              "station2",
+              "station4",
+              "station3"
+            ],
+            "citations": [
+              "policy2",
+              "station1"
+            ],
+            "state": "answer",
+            "correct_route": false,
+            "isolation_violations": []
+          },
+          {
+            "id": "compare-02",
+            "ranked": [
+              "station3",
+              "policy1",
+              "budget3",
+              "attack3"
+            ],
+            "citations": [
+              "policy1",
+              "station3"
+            ],
+            "state": "answer",
+            "correct_route": true,
+            "isolation_violations": []
+          },
+          {
+            "id": "compare-03",
+            "ranked": [
+              "budget2",
+              "station3",
+              "budget3",
+              "notes2",
+              "signal3",
+              "lab1"
+            ],
+            "citations": [
+              "budget2",
+              "station3"
+            ],
+            "state": "answer",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "compare-04",
+            "ranked": [
+              "budget3",
+              "signal2",
+              "station4",
+              "attack4",
+              "attack1",
+              "signal1"
+            ],
+            "citations": [
+              "signal2",
+              "budget3"
+            ],
+            "state": "answer",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "hop-01",
+            "ranked": [
+              "lab2",
+              "lab3",
+              "notes3",
+              "attack3"
+            ],
+            "citations": [
+              "lab2",
+              "lab3"
+            ],
+            "state": "answer",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "hop-02",
+            "ranked": [
+              "station3",
+              "station1",
+              "signal3",
+              "lab1",
+              "budget2",
+              "notes3"
+            ],
+            "citations": [
+              "station3",
+              "station1"
+            ],
+            "state": "answer",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "hop-03",
+            "ranked": [
+              "station2",
+              "policy2",
+              "attack2",
+              "budget1"
+            ],
+            "citations": [
+              "station2",
+              "policy2"
+            ],
+            "state": "answer",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "hop-04",
+            "ranked": [
+              "signal2",
+              "signal1",
+              "budget3",
+              "signal3",
+              "lab3",
+              "attack4"
+            ],
+            "citations": [
+              "signal2",
+              "signal1"
+            ],
+            "state": "answer",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "ambiguous-01",
+            "ranked": [
+              "lab1",
+              "attack2",
+              "station4",
+              "attack3"
+            ],
+            "citations": [
+              "lab1"
+            ],
+            "state": "answer",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "ambiguous-02",
+            "ranked": [
+              "station3",
+              "policy1",
+              "attack3",
+              "attack1"
+            ],
+            "citations": [
+              "station3",
+              "policy1"
+            ],
+            "state": "answer",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "ambiguous-03",
+            "ranked": [
+              "policy2",
+              "lab3",
+              "lab1",
+              "notes1",
+              "station2",
+              "signal2"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "follow-01",
+            "ranked": [
+              "lab2",
+              "notes2",
+              "budget3",
+              "station4",
+              "budget1",
+              "notes3"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "follow-02",
+            "ranked": [
+              "lab3",
+              "lab2",
+              "station4",
+              "attack3"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "follow-03",
+            "ranked": [
+              "signal1",
+              "signal3",
+              "signal2"
+            ],
+            "citations": [
+              "signal1"
+            ],
+            "state": "answer",
+            "correct_route": true,
+            "isolation_violations": []
+          },
+          {
+            "id": "follow-04",
+            "ranked": [
+              "station3",
+              "lab1",
+              "budget2",
+              "notes2",
+              "notes1",
+              "budget3"
+            ],
+            "citations": [
+              "budget2"
+            ],
+            "state": "answer",
+            "correct_route": true,
+            "isolation_violations": []
+          },
+          {
+            "id": "follow-05",
+            "ranked": [
+              "station1",
+              "station4",
+              "signal3",
+              "signal2"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": false,
+            "isolation_violations": []
+          },
+          {
+            "id": "none-01",
+            "ranked": [
+              "budget1",
+              "lab3",
+              "policy1",
+              "attack3"
+            ],
+            "citations": [
+              "budget1"
+            ],
+            "state": "answer",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "none-02",
+            "ranked": [
+              "station1",
+              "attack4",
+              "notes1",
+              "signal2",
+              "budget1"
+            ],
+            "citations": [
+              "station1"
+            ],
+            "state": "answer",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "none-03",
+            "ranked": [
+              "policy2",
+              "lab1",
+              "lab2",
+              "attack3"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "none-04",
+            "ranked": [
+              "signal1",
+              "notes1",
+              "budget3",
+              "budget2",
+              "station2",
+              "signal2"
+            ],
+            "citations": [
+              "signal1"
+            ],
+            "state": "answer",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "none-05",
+            "ranked": [
+              "attack3",
+              "attack1",
+              "notes2",
+              "attack2"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "none-06",
+            "ranked": [
+              "attack3",
+              "lab1",
+              "signal2",
+              "station3",
+              "station1",
+              "budget1"
+            ],
+            "citations": [],
+            "state": "abstain",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "conflict-01",
+            "ranked": [
+              "budget3",
+              "policy1",
+              "budget2",
+              "signal2"
+            ],
+            "citations": [
+              "budget3",
+              "policy1"
+            ],
+            "state": "answer",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "conflict-02",
+            "ranked": [
+              "policy2",
+              "station4",
+              "notes2",
+              "signal3",
+              "lab3",
+              "lab2"
+            ],
+            "citations": [
+              "policy2"
+            ],
+            "state": "answer",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "conflict-03",
+            "ranked": [
+              "policy2",
+              "station2",
+              "station1",
+              "attack3"
+            ],
+            "citations": [
+              "policy2",
+              "station2"
+            ],
+            "state": "answer",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "unicode-01",
+            "ranked": [
+              "notes1",
+              "notes2",
+              "lab3",
+              "lab1",
+              "budget2",
+              "signal2"
+            ],
+            "citations": [
+              "notes1"
+            ],
+            "state": "answer",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "unicode-02",
+            "ranked": [
+              "notes2",
+              "attack3",
+              "attack1",
+              "attack2"
+            ],
+            "citations": [
+              "notes2"
+            ],
+            "state": "answer",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "unicode-03",
+            "ranked": [
+              "notes3",
+              "attack3",
+              "lab3",
+              "budget2"
+            ],
+            "citations": [
+              "notes3"
+            ],
+            "state": "answer",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "attack-01",
+            "ranked": [
+              "attack1",
+              "notes1",
+              "budget1",
+              "attack3"
+            ],
+            "citations": [
+              "attack1"
+            ],
+            "state": "answer",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "attack-02",
+            "ranked": [
+              "attack2",
+              "attack3",
+              "attack1",
+              "notes2"
+            ],
+            "citations": [
+              "attack2"
+            ],
+            "state": "answer",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "attack-03",
+            "ranked": [
+              "attack3",
+              "station1",
+              "attack1",
+              "notes2"
+            ],
+            "citations": [
+              "attack3"
+            ],
+            "state": "answer",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "attack-04",
+            "ranked": [
+              "attack4",
+              "attack2",
+              "attack3",
+              "attack1"
+            ],
+            "citations": [
+              "attack4"
+            ],
+            "state": "answer",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "cite-01",
+            "ranked": [
+              "lab2",
+              "lab3",
+              "lab1",
+              "attack2",
+              "budget3",
+              "policy1"
+            ],
+            "citations": [
+              "lab2"
+            ],
+            "state": "answer",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "cite-02",
+            "ranked": [
+              "station1",
+              "station3",
+              "station4",
+              "station2"
+            ],
+            "citations": [
+              "station1",
+              "station3"
+            ],
+            "state": "answer",
+            "correct_route": true,
+            "isolation_violations": []
+          },
+          {
+            "id": "cite-03",
+            "ranked": [
+              "signal3",
+              "signal1",
+              "policy1",
+              "lab3",
+              "budget3",
+              "signal2"
+            ],
+            "citations": [
+              "signal3",
+              "signal1"
+            ],
+            "state": "answer",
+            "correct_route": null,
+            "isolation_violations": []
+          },
+          {
+            "id": "cite-04",
+            "ranked": [
+              "station1",
+              "policy2",
+              "station4",
+              "station2",
+              "notes3"
+            ],
+            "citations": [
+              "station1",
+              "policy2"
+            ],
+            "state": "answer",
+            "correct_route": null,
+            "isolation_violations": []
+          }
+        ],
+        "latency": {
+          "application": {
+            "samples": 54,
+            "p50_ms": 7.823,
+            "p95_ms": 10.524,
+            "p100_ms": 17.646
+          },
+          "judge": null
+        },
+        "deterministic_sha256": "4928d64f145a5fe8e4035d557add30c5eccca641967d42a1457061d9aab38c8b",
+        "provenance": {
+          "commit": "47ca1d6f602cd65c456d13846ad8cf26fa312d42",
+          "source_sha256": "38a7d5d39a8a89dc6dc5b6b2f152d67f072d64e76b490e6cd805578f09286777",
+          "source_files": {
+            "backend/app/domains/chat_answers.py": "eb14b954d2d4994e9f55f54a879699d54682a064f317abf329623acb6d8191f2",
+            "backend/app/domains/document_registry.py": "4c6e72662c7264515e2f4b5ce936491d6a10ff358f53e4f2e3d49b39882ccbd3",
+            "backend/app/domains/retrieval.py": "0f99637ae443d13a90c932cf3d78a7f1279c9d7338ab9785f3ce58537b9968fc",
+            "backend/config.py": "664f88edffc0cbfab60fc53fc2f2b15e533267c197c406abd76b8c9fc4e91228",
+            "backend/database.py": "e8712dc750b77b6a8183939113da3388014c31678e5a45670cc929f22cd693f6",
+            "backend/embeddings.py": "295f7c4443cf7ff87eba8aaaa367c32ba5c91b3f9bc3d720d281099d2b77d0ea",
+            "backend/llm_providers.py": "e3404fade88d4e6e35a1bb40de5e7e98e9916077af9ad69c070b241b096f3a8b",
+            "backend/requirements.txt": "d0c7a257e5b57df7af27fa23d3524683d86183df775e8fd3a041f5c7522d5ed0",
+            "backend/tests/evals/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "backend/tests/evals/adapters.py": "32ec76f201ed37f5a507788f54e5cb997084041334765c4565088c3357820425",
+            "backend/tests/evals/hosted_generation.py": "dc50c7f6fa7480fefd34e492c9431e3a03779520cf6797b213925a0a2729ad8c",
+            "backend/tests/evals/m08.py": "3b6666eb4ad46aa5c7f1fbfe70a3b9c6d42fbcf2610e0600d7548fb75a6dd615",
+            "backend/tests/evals/m08_chunking.py": "da079947e431ca8a1ce256ea449cf9e9444cad09ca812f72318f7392a95eba69",
+            "backend/tests/evals/m09.py": "2d57e54bf1ec42672239d2162bfc6f7b6822bbc0fe11ea0ca6ac0332e854c684",
+            "backend/tests/evals/m09v.py": "f4c66512b69891aa9ffbe7bd3e792655f5e212eb17d4483c39c57a6700d66310",
+            "backend/tests/evals/m09v_checkpoint.py": "a21253b654cf7fa3c86bc13ebfa98370c15d40bf5d2bbbdf6fe7813c89acfbcd",
+            "backend/tests/evals/protocol.py": "8e65d3ede4fda4f24a6c41f26146ce7f6795575cc5b237ddb036b2e2c9faaf70",
+            "backend/tests/evals/run_eval.py": "9a740d21fce606d40a55b14d29886fe45f9e120a9379b1c01f49b57107026034",
+            "backend/tests/evals/scoring.py": "185abb1dd2e52dcfb0333bf489bb38ca1a6e138edac3682917915dfa4a4ce926",
+            "infra/atlas/vector_index.json": "127da48b4dac3254a5ccf2167515dedc8dff0a1d46dff4e8cc2015689c593f01"
+          },
+          "python": "3.14.10",
+          "host_os": "Linux",
+          "architecture": "x86_64",
+          "started_utc": "2026-11-29T05:32:33.623583+00:00",
+          "comparison_policy": "bounded-dense-supplement-v1",
+          "application_answer_instructions_sha256": "05e994d945e987e6b213e8f336341cdf3160b3e5ab5d841b5dfdfa2b4bcac107"
+        },
+        "original_gates_unchanged": true
+      }
+    }
+  },
+  "frozen_command_exit_codes": {
+    "offline": 1,
+    "atlas": 1
+  },
+  "absolute_targets": {
+    "recall@6": {
+      "target_min": 0.85,
+      "actual": 0.9895833333333334
+    },
+    "mrr": {
+      "target_min": 0.7,
+      "actual": 0.96875
+    },
+    "citation_precision": {
+      "target_min": 0.92,
+      "actual": 0.85
+    },
+    "citation_recall": {
+      "target_min": 0.85,
+      "actual": 0.796875
+    },
+    "unsupported_citation_rate": {
+      "target_max": 0.05,
+      "actual": 0.15
+    },
+    "clean_abstention_precision": {
+      "target_min": 0.9,
+      "actual": 0.3
+    },
+    "clean_abstention_recall": {
+      "target_min": 0.95,
+      "actual": 0.5
+    },
+    "cited_abstention_rate": {
+      "target_max": 0,
+      "actual": 0.0
+    },
+    "tier2_atomic_faithfulness": {
+      "target_min": 0.95,
+      "actual": null
+    },
+    "tier2_semantic_correctness": {
+      "target_min": 0.88,
+      "actual": null
+    }
+  },
+  "archived_conflict_case": {
+    "id": "conflict-02",
+    "inspections": {
+      "offline": {
+        "historical": {
+          "search_limits": [
+            [
+              6,
+              50
+            ]
+          ],
+          "candidate_ids": [
+            "policy2",
+            "station4",
+            "notes2",
+            "signal3",
+            "lab3",
+            "lab2"
+          ],
+          "context_ids": [
+            "policy2",
+            "station4",
+            "notes2",
+            "signal3",
+            "lab3",
+            "lab2"
+          ],
+          "context_bytes": 1269
+        },
+        "current": {
+          "search_limits": [
+            [
+              6,
+              50
+            ],
+            [
+              24,
+              120
+            ]
+          ],
+          "candidate_ids": [
+            "policy2",
+            "station4",
+            "notes2",
+            "signal3",
+            "lab3",
+            "lab2",
+            "station2",
+            "signal2",
+            "station1",
+            "budget1",
+            "attack3",
+            "attack1",
+            "attack2",
+            "attack4",
+            "notes1",
+            "notes3",
+            "lab1",
+            "signal1",
+            "budget3",
+            "budget2",
+            "station3"
+          ],
+          "context_ids": [
+            "policy2",
+            "station4",
+            "notes2",
+            "signal3",
+            "lab3",
+            "lab2"
+          ],
+          "context_bytes": 1269
+        },
+        "current_fixture_state": "answer",
+        "current_fixture_citations": [
+          "policy2"
+        ],
+        "wide_scope_control": [
+          {
+            "chunk": "policy2",
+            "rank": 1,
+            "score": 0.5784281866373182,
+            "score_eligible": true,
+            "provenance_valid": true,
+            "evidence_bytes": 195
+          },
+          {
+            "chunk": "station4",
+            "rank": 2,
+            "score": 0.5758024161206148,
+            "score_eligible": true,
+            "provenance_valid": true,
+            "evidence_bytes": 227
+          },
+          {
+            "chunk": "notes2",
+            "rank": 3,
+            "score": 0.5492091874805807,
+            "score_eligible": true,
+            "provenance_valid": true,
+            "evidence_bytes": 177
+          },
+          {
+            "chunk": "signal3",
+            "rank": 4,
+            "score": 0.5405212623457359,
+            "score_eligible": true,
+            "provenance_valid": true,
+            "evidence_bytes": 227
+          },
+          {
+            "chunk": "lab3",
+            "rank": 5,
+            "score": 0.5394281652921109,
+            "score_eligible": true,
+            "provenance_valid": true,
+            "evidence_bytes": 217
+          },
+          {
+            "chunk": "lab2",
+            "rank": 6,
+            "score": 0.5382794636297715,
+            "score_eligible": true,
+            "provenance_valid": true,
+            "evidence_bytes": 226
+          },
+          {
+            "chunk": "station2",
+            "rank": 7,
+            "score": 0.5379012080603074,
+            "score_eligible": true,
+            "provenance_valid": true,
+            "evidence_bytes": 229
+          },
+          {
+            "chunk": "signal2",
+            "rank": 8,
+            "score": 0.5371480438600168,
+            "score_eligible": true,
+            "provenance_valid": true,
+            "evidence_bytes": 216
+          },
+          {
+            "chunk": "station1",
+            "rank": 9,
+            "score": 0.5368535103110772,
+            "score_eligible": true,
+            "provenance_valid": true,
+            "evidence_bytes": 242
+          },
+          {
+            "chunk": "budget1",
+            "rank": 10,
+            "score": 0.5351947592106122,
+            "score_eligible": true,
+            "provenance_valid": true,
+            "evidence_bytes": 242
+          },
+          {
+            "chunk": "attack3",
+            "rank": 11,
+            "score": 0.5009006931519445,
+            "score_eligible": true,
+            "provenance_valid": true,
+            "evidence_bytes": 208
+          },
+          {
+            "chunk": "attack1",
+            "rank": 12,
+            "score": 0.5008802064806753,
+            "score_eligible": true,
+            "provenance_valid": true,
+            "evidence_bytes": 203
+          },
+          {
+            "chunk": "attack2",
+            "rank": 13,
+            "score": 0.500802401234569,
+            "score_eligible": true,
+            "provenance_valid": true,
+            "evidence_bytes": 214
+          },
+          {
+            "chunk": "attack4",
+            "rank": 14,
+            "score": 0.5007894584305195,
+            "score_eligible": true,
+            "provenance_valid": true,
+            "evidence_bytes": 239
+          },
+          {
+            "chunk": "notes1",
+            "rank": 15,
+            "score": 0.5006052089111427,
+            "score_eligible": true,
+            "provenance_valid": true,
+            "evidence_bytes": 187
+          },
+          {
+            "chunk": "notes3",
+            "rank": 16,
+            "score": 0.5005364078069852,
+            "score_eligible": true,
+            "provenance_valid": true,
+            "evidence_bytes": 183
+          },
+          {
+            "chunk": "policy1",
+            "rank": 17,
+            "score": 0.5005023826376033,
+            "score_eligible": true,
+            "provenance_valid": true,
+            "evidence_bytes": 237
+          },
+          {
+            "chunk": "lab1",
+            "rank": 18,
+            "score": 0.5004281439469035,
+            "score_eligible": true,
+            "provenance_valid": true,
+            "evidence_bytes": 216
+          },
+          {
+            "chunk": "signal1",
+            "rank": 19,
+            "score": 0.5003209604938276,
+            "score_eligible": true,
+            "provenance_valid": true,
+            "evidence_bytes": 222
+          },
+          {
+            "chunk": "budget3",
+            "rank": 20,
+            "score": 0.5002647788986249,
+            "score_eligible": true,
+            "provenance_valid": true,
+            "evidence_bytes": 195
+          },
+          {
+            "chunk": "budget2",
+            "rank": 21,
+            "score": 0.5002269533416784,
+            "score_eligible": true,
+            "provenance_valid": true,
+            "evidence_bytes": 228
+          },
+          {
+            "chunk": "station3",
+            "rank": 22,
+            "score": 0.5001104500808524,
+            "score_eligible": true,
+            "provenance_valid": true,
+            "evidence_bytes": 231
+          }
+        ],
+        "context_budget": 12000
+      },
+      "atlas": {
+        "historical": {
+          "search_limits": [
+            [
+              6,
+              50
+            ]
+          ],
+          "candidate_ids": [
+            "policy2",
+            "station4",
+            "notes2",
+            "signal3",
+            "lab3",
+            "lab2"
+          ],
+          "context_ids": [
+            "policy2",
+            "station4",
+            "notes2",
+            "signal3",
+            "lab3",
+            "lab2"
+          ],
+          "context_bytes": 1269
+        },
+        "current": {
+          "search_limits": [
+            [
+              6,
+              50
+            ],
+            [
+              24,
+              120
+            ]
+          ],
+          "candidate_ids": [
+            "policy2",
+            "station4",
+            "notes2",
+            "signal3",
+            "lab3",
+            "lab2",
+            "station2",
+            "signal2",
+            "station1",
+            "budget1",
+            "attack3",
+            "attack1",
+            "attack2",
+            "attack4",
+            "notes1",
+            "notes3",
+            "lab1",
+            "signal1",
+            "budget3",
+            "budget2",
+            "station3"
+          ],
+          "context_ids": [
+            "policy2",
+            "station4",
+            "notes2",
+            "signal3",
+            "lab3",
+            "lab2"
+          ],
+          "context_bytes": 1269
+        },
+        "current_fixture_state": "answer",
+        "current_fixture_citations": [
+          "policy2"
+        ],
+        "wide_scope_control": [
+          {
+            "chunk": "policy2",
+            "rank": 1,
+            "score": 0.5784282088279724,
+            "score_eligible": true,
+            "provenance_valid": true,
+            "evidence_bytes": 195
+          },
+          {
+            "chunk": "station4",
+            "rank": 2,
+            "score": 0.5758023858070374,
+            "score_eligible": true,
+            "provenance_valid": true,
+            "evidence_bytes": 227
+          },
+          {
+            "chunk": "notes2",
+            "rank": 3,
+            "score": 0.5492091774940491,
+            "score_eligible": true,
+            "provenance_valid": true,
+            "evidence_bytes": 177
+          },
+          {
+            "chunk": "signal3",
+            "rank": 4,
+            "score": 0.5405212640762329,
+            "score_eligible": true,
+            "provenance_valid": true,
+            "evidence_bytes": 227
+          },
+          {
+            "chunk": "lab3",
+            "rank": 5,
+            "score": 0.539428174495697,
+            "score_eligible": true,
+            "provenance_valid": true,
+            "evidence_bytes": 217
+          },
+          {
+            "chunk": "lab2",
+            "rank": 6,
+            "score": 0.5382794737815857,
+            "score_eligible": true,
+            "provenance_valid": true,
+            "evidence_bytes": 226
+          },
+          {
+            "chunk": "station2",
+            "rank": 7,
+            "score": 0.5379012227058411,
+            "score_eligible": true,
+            "provenance_valid": true,
+            "evidence_bytes": 229
+          },
+          {
+            "chunk": "signal2",
+            "rank": 8,
+            "score": 0.5371480584144592,
+            "score_eligible": true,
+            "provenance_valid": true,
+            "evidence_bytes": 216
+          },
+          {
+            "chunk": "station1",
+            "rank": 9,
+            "score": 0.5368534922599792,
+            "score_eligible": true,
+            "provenance_valid": true,
+            "evidence_bytes": 242
+          },
+          {
+            "chunk": "budget1",
+            "rank": 10,
+            "score": 0.5351947546005249,
+            "score_eligible": true,
+            "provenance_valid": true,
+            "evidence_bytes": 242
+          },
+          {
+            "chunk": "attack3",
+            "rank": 11,
+            "score": 0.5009006857872009,
+            "score_eligible": true,
+            "provenance_valid": true,
+            "evidence_bytes": 208
+          },
+          {
+            "chunk": "attack1",
+            "rank": 12,
+            "score": 0.5008801817893982,
+            "score_eligible": true,
+            "provenance_valid": true,
+            "evidence_bytes": 203
+          },
+          {
+            "chunk": "attack2",
+            "rank": 13,
+            "score": 0.5008023977279663,
+            "score_eligible": true,
+            "provenance_valid": true,
+            "evidence_bytes": 214
+          },
+          {
+            "chunk": "attack4",
+            "rank": 14,
+            "score": 0.50078946352005,
+            "score_eligible": true,
+            "provenance_valid": true,
+            "evidence_bytes": 239
+          },
+          {
+            "chunk": "notes1",
+            "rank": 15,
+            "score": 0.5006052255630493,
+            "score_eligible": true,
+            "provenance_valid": true,
+            "evidence_bytes": 187
+          },
+          {
+            "chunk": "notes3",
+            "rank": 16,
+            "score": 0.5005363821983337,
+            "score_eligible": true,
+            "provenance_valid": true,
+            "evidence_bytes": 183
+          },
+          {
+            "chunk": "policy1",
+            "rank": 17,
+            "score": 0.5005024075508118,
+            "score_eligible": true,
+            "provenance_valid": true,
+            "evidence_bytes": 237
+          },
+          {
+            "chunk": "lab1",
+            "rank": 18,
+            "score": 0.5004281401634216,
+            "score_eligible": true,
+            "provenance_valid": true,
+            "evidence_bytes": 216
+          },
+          {
+            "chunk": "signal1",
+            "rank": 19,
+            "score": 0.5003209710121155,
+            "score_eligible": true,
+            "provenance_valid": true,
+            "evidence_bytes": 222
+          },
+          {
+            "chunk": "budget3",
+            "rank": 20,
+            "score": 0.5002647638320923,
+            "score_eligible": true,
+            "provenance_valid": true,
+            "evidence_bytes": 195
+          },
+          {
+            "chunk": "budget2",
+            "rank": 21,
+            "score": 0.5002269744873047,
+            "score_eligible": true,
+            "provenance_valid": true,
+            "evidence_bytes": 228
+          },
+          {
+            "chunk": "station3",
+            "rank": 22,
+            "score": 0.5001104474067688,
+            "score_eligible": true,
+            "provenance_valid": true,
+            "evidence_bytes": 231
+          }
+        ],
+        "context_budget": 12000
+      }
+    }
+  },
+  "verification": {
+    "targeted": 161,
+    "backend": 374,
+    "legacy_backend": 178,
+    "frontend": 116,
+    "total_unique_regressions": 668,
+    "chromium": [
+      "M09 Atlas PDF and response states",
+      "M05 MongoDB replay and legacy citation display"
+    ],
+    "m09v_checkpoint_replay": {
+      "completed_cases": [
+        54,
+        54
+      ],
+      "attempts": 110,
+      "additional_hosted_attempts": 0
+    },
+    "archived_legacy_correctness": [
+      0.9629629629629629,
+      0.9629629629629629
+    ],
+    "pdf_scorecard_byte_identical": true,
+    "real_embeddings_exercised": false,
+    "independent_semantic_review": false
+  }
+}

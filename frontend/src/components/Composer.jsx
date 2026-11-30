@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Database, Loader2, Paperclip, Send, UploadCloud, X } from 'lucide-react';
 import clsx from 'clsx';
 import useDocumentUpload, { ACCEPTED_EXTENSION } from '../hooks/useDocumentUpload';
+import FreeLLMQuotaStatus from './FreeLLMQuotaStatus';
 import { pluralize, splitFilename } from '../lib/format';
 
 const MAX_TEXTAREA_HEIGHT = 200;
@@ -21,6 +22,8 @@ const Composer = ({
   documentCount = 0,
   modelLabel,
   modelAvailable = true,
+  beta = false,
+  usage,
   onOpenKnowledgeBase,
   onDocumentUploaded,
 }) => {
@@ -66,7 +69,7 @@ const Composer = ({
   );
 
   const onDragEnter = (event) => {
-    if (!event.dataTransfer?.types?.includes('Files')) return;
+    if (beta || !event.dataTransfer?.types?.includes('Files')) return;
     dragDepth.current += 1;
     setDragging(true);
   };
@@ -80,7 +83,7 @@ const Composer = ({
     event.preventDefault();
     dragDepth.current = 0;
     setDragging(false);
-    handleFiles(event.dataTransfer?.files);
+    if (!beta) handleFiles(event.dataTransfer?.files);
   };
 
   const busy = upload.status === 'uploading' || upload.status === 'indexing';
@@ -111,7 +114,7 @@ const Composer = ({
           )}
 
           <label htmlFor="composer-input" className="sr-only">
-            Ask a question about your documents
+            {beta ? 'Enter an approved test question' : 'Ask a question about your documents'}
           </label>
           <textarea
             id="composer-input"
@@ -120,12 +123,13 @@ const Composer = ({
             value={value}
             onChange={(event) => onChange(event.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder="Ask anything about your documents…"
+            placeholder={beta ? 'Enter an approved test question…' : 'Ask anything about your documents…'}
             className="scroll-thin block w-full resize-none bg-transparent px-3.5 pb-1.5 pt-3 text-body text-ink placeholder:text-ink-faint focus:outline-none"
             style={{ maxHeight: MAX_TEXTAREA_HEIGHT }}
           />
 
           <div className="flex items-center gap-1.5 px-2 pb-2">
+            {!beta && <>
             <input
               ref={fileInputRef}
               type="file"
@@ -147,6 +151,7 @@ const Composer = ({
               {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Paperclip className="h-4 w-4" />}
             </button>
 
+            </>}
             <button
               type="button"
               onClick={onOpenKnowledgeBase}
@@ -202,9 +207,11 @@ const Composer = ({
           )}
         </form>
 
-        <p className="mt-2 text-center text-label text-ink-faint">
-          Answers are grounded in your indexed documents — verify anything important.
-        </p>
+        {beta ? <FreeLLMQuotaStatus usage={usage} /> : (
+          <p className="mt-2 text-center text-label text-ink-faint">
+            Answers are grounded in your indexed documents — verify anything important.
+          </p>
+        )}
       </div>
     </div>
   );

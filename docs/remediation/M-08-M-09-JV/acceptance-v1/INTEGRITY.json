@@ -1,0 +1,76 @@
+{
+  "cache_manifest_sha256": "0dd952e52bef8c62fc59cc499cf3b8839fd191cb34dad2d3b5601dd4b54b7a20",
+  "cache_vectors_verified": 146,
+  "derived_review_materials": {
+    "reviewer/claim-packet.jsonl": "8ee6b3381c445fe0dde3497b32fec3f56600b85907d71cf1099e8dcc3af280ef",
+    "reviewer/claim-score-blank.jsonl": "b811bf942954042d2c169b28a74ad3ff0e0ca01ecc96250a74511384290c1f9a",
+    "reviewer/question-packet.jsonl": "83e91091424d94a1e1aa5eebc1d2fd42b545f61513b0e52d8405991789a5c2c0",
+    "reviewer/question-score-blank.jsonl": "62ed03e9778de223fa3927e78d8682ec1509f1edeb60d5046c1f1012fb4699dd",
+    "reviewer/source-library.jsonl": "1b19c6d801c67c997cce0a1258f680b57de2d10e4816e1a4e6f57599ea4e44da"
+  },
+  "early_real_replay_source_files_verified": 24,
+  "early_real_replay_source_sha256": "d25e9964d7c742235c7eea3d1759d5ca5209b8e0f87f809249bb6f64e5423ea4",
+  "frozen_gate_inventory_sha256": "f3cb2b9ec076b0ec3be5b7c674c962dfb2e6d59c7b010a667d93ef8b673ef05e",
+  "generated_review_coverage": {
+    "claim_blocks": 106,
+    "question_outputs": 108,
+    "source_library_pages": 22
+  },
+  "joint_finalized_checkpoint_sha256": "07644ff631f0b4e60a73867657ead0e35bd757ab3e7741534b70845bbb87d393",
+  "joint_journal_summary": {
+    "attempts": 108,
+    "claim_records_verified": 106,
+    "final_stop": {
+      "reason": "complete",
+      "resume_allowed": false
+    },
+    "paired_prompts_verified": 54,
+    "production_boundary_replayed_cases": 108,
+    "question_records_verified": 108,
+    "runs": [
+      54,
+      54
+    ]
+  },
+  "joint_public_artifact_sha256": {
+    "M-08-M-09-JV.patch": "8d4fc198b038e1a365ae4963c7ea6bee516acac35b52f84bafe9a7ccdb31aa7b",
+    "REPORT.md": "c44e73ad42d0cb9e91358da7262706da011d9d2d4099f84d7f3f4c520abf6a78",
+    "claim-review.jsonl": "d8dc0adfa1c205d3da70075be95d9a976b8eec982ddc1e502f96339a8bac893f",
+    "paired-prompts.jsonl": "99914de0e39e7e11da83b7375b1e1a8e6e7cc77285756e8ccc5e002a1ef997f9",
+    "question-review.jsonl": "eb7791c64d836fa8a8c6de851aa40e13267cb8ac812a0c672f0ff56a556a22fe",
+    "scorecards.json": "659f1e67067b76c5ba7f1b6291778f0d1787336a806afcf15e4e70639c94a8a7"
+  },
+  "joint_source_files_verified": 26,
+  "joint_source_sha256": "cbc5b45cfa58da948444ea4a307e040a138edcf8f56914cba5f2058e6f400a05",
+  "method": "Read-only local hash, cache, archive parity and offline saved-completion replay; no new search or provider calls.",
+  "protected_artifact_sha256": {
+    "backend/tests/evals/corpus/v1.json": "93c9de3757d7fba1b28b64064fbf49caa35a4f70e1fb0c1e6c2cc5a15e1f82c1",
+    "docs/remediation/M-07/baseline-atlas.json": "24c93f48c164b00118066d42051a9fb6801ddf14e72c7e541ee722357a6c218c",
+    "docs/remediation/M-07/baseline-offline.json": "f971efcd672a3317a57d1722c606f2b93a8c10957c56269f788c2648f9f6d659",
+    "docs/remediation/M-08/M-08R1.patch": "abd1c954fc39c61e8a2b2825030500b6a9f3efc02b8dfe21fbad821376493f67",
+    "docs/remediation/M-08/chunking-scorecard.json": "3e45c8cc765ee2388a5830408b838f87fcd9b50018f3c0b97560c77a31286c03",
+    "docs/remediation/M-08V/M-08-M-09-M-08V.patch": "880d8ae2532239d9468d81e1805dab0a1f7becbbff3690d845d7b7580bb9bd25",
+    "docs/remediation/M-08V/execution/M-08-M-09-M-08V-execution.patch": "ffa7538b9c16852135bfedc5669411af1fe0af0312b14b37eacefe8b244d0345",
+    "docs/remediation/M-08V/execution/REPORT.md": "68be67ab1c5dd05a93cefac5e27275a443667e07b58c23b4ace5962839336122",
+    "docs/remediation/M-08V/execution/scorecards-real.json": "a2a8e2259de165cccb14a3d818fd8f1c76c3601992d4800574c7f85a4c272b82",
+    "docs/remediation/M-08V/execution/scorecards.json": "098fa7cff0b60a9cf04bb174164fd5c4fe2d9ae5bff9784fe9b11a5e669d4c1b",
+    "docs/remediation/M-08V/execution/vector-manifest.json": "85a6efc7b6b0be0248f52ed4d1904fa8710b09268c360cef86cf3ab2f9d52bc7",
+    "docs/remediation/M-09/M-08-M-09R1.patch": "5fe2376ec45a03ac6046d1f53a921ae95b74d00dcfda194efbc0b57ab1ab32ce",
+    "docs/remediation/M-09/scorecards-r1.json": "6866d1375160dec3ffbb79ec79f9ab52d3ce9a62644307f1baa679aefdfd75b0",
+    "docs/remediation/M-09V/M-08-M-09V.patch": "94c49a9b7573feee70b075136e09a2b8c5783cdfc7459dac0efc253656435057",
+    "docs/remediation/M-09V/R1/M-08-M-09VR1.patch": "567319f7df7564d5b17e788ff3c2f4ab86a2255e82c9a595f9857f9d5b90515f",
+    "docs/remediation/M-09V/R1/REPORT.md": "790d70f66a61af7a6a7c5d51699a83d97b4522d337bdf85aa0fccc70203c0130",
+    "docs/remediation/M-09V/R1/checkpoint.json": "70c6c50677d78fe1a7c8a6ac4d550207c6b831b115182328da098513b0ef7714",
+    "docs/remediation/M-09V/R1/claim-review.jsonl": "3a511b9d18adce4c89fddce24ed764464d32d951fd4a24d52e807beb8340ca3b",
+    "docs/remediation/M-09V/R1/scorecards.json": "06570ed29b1aef0d7a3bf1565e540bc6d176b18d5f57961702e319703c919922",
+    "docs/remediation/M-09V/REPORT.md": "0247d4c323289368ec9ce2b54beb95611451c0dda6e84725b144c885ede06839",
+    "docs/remediation/M-09V/claim-review.jsonl": "107f4d61f04c9d0c0d4b86f45824627c21fd0e5c6316ca3169c96410dc175137",
+    "docs/remediation/M-09V/comparison-review/ACCEPTANCE-PROPOSAL.md": "f659f9f57e6855eb3fad38e12bca7960f36be5b25205d285a58ba78196ecd49a",
+    "docs/remediation/M-09V/comparison-review/M-08-M-09-comparison.patch": "5320985ade2d25f5606eb70a30de5359a455d87dab7515aa4c35ed0fb8bf78cd",
+    "docs/remediation/M-09V/comparison-review/REPORT.md": "6f8db12da706b900cfe7c127e26565cb6497de9171d993c7fdff224a94edbf15",
+    "docs/remediation/M-09V/comparison-review/scorecards.json": "a7bd12ea3c2a7295f03cb4e1b8b198220f0bf9f51908f148865c931917830152",
+    "docs/remediation/M-09V/scorecards.json": "36942097755333f92ccd663c132cbd21c86c29cf9566ac4191406a8318a48f7f"
+  },
+  "review_custodian_key_sha256": "ff0ad09767feee98684f3b4d3b229ca26cb025b4862632d4d02954480e9662de",
+  "schema": "cyphr-acceptance-integrity-v1"
+}

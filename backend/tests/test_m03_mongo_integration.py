@@ -1002,8 +1002,8 @@ async def _atlas_local_real_vector_search_scenario():
 
         async def _run_real_search(user_id: str, kb_id: str, target_doc_id: str | None = None):
             captured_prompt = ""
-            mock_resp = MagicMock()
-            mock_resp.choices = [MagicMock(message=MagicMock(content="Answer from retrieved chunk."))]
+            from tests.evals.protocol import completion, response_json
+            mock_resp = completion(response_json("Answer from retrieved chunk."))
             mock_llm = MagicMock()
 
             async def _fake_chat(*args, **kwargs):
@@ -1030,7 +1030,7 @@ async def _atlas_local_real_vector_search_scenario():
                     "Tell me the details",
                     user_id,
                     kb_id,
-                    target_doc_id=target_doc_id,
+                    target_doc_id=target_doc_id, structured=True,
                 )
             return ans, captured_prompt
 
@@ -1046,13 +1046,13 @@ async def _atlas_local_real_vector_search_scenario():
         assert "public onboarding steps" not in prompt_work
         assert "Bob secret strategy 777" not in prompt_work
         assert "Wrong embedding model secret token" not in prompt_work
-        assert "budget.pdf" in ans_work
+        assert [citation.filename for citation in ans_work.citations] == ["budget.pdf"]
 
         ans_def, prompt_def = await _run_real_search("uid-atlas-alice", "kb-alice-default")
         assert "public onboarding steps" in prompt_def
         assert "confidential budget 999" not in prompt_def
         assert "Bob secret strategy 777" not in prompt_def
-        assert "handbook.pdf" in ans_def
+        assert [citation.filename for citation in ans_def.citations] == ["handbook.pdf"]
 
         # Filter explicitly by doc_id must return zero matches for a doc belonging to another KB
         _, prompt_cross_doc = await _run_real_search(

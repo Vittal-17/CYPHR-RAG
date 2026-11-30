@@ -171,7 +171,7 @@ describe('lib/citations: splitSources', () => {
     ]);
   });
 
-  it('handles variations like pg., p., and missing pages', () => {
+  it('preserves prose sources lists without canonical page annotations', () => {
     const content = `Key takeaways.
 
 ### Sources
@@ -180,11 +180,8 @@ describe('lib/citations: splitSources', () => {
 - summary.pdf`;
 
     const result = splitSources(content);
-    expect(result.sources).toEqual([
-      { filename: 'whitepaper.pdf', page: '5' },
-      { filename: 'notes.pdf', page: '8' },
-      { filename: 'summary.pdf', page: null },
-    ]);
+    expect(result.body).toBe(content);
+    expect(result.sources).toEqual([]);
   });
 
   it('deduplicates identical source entries', () => {

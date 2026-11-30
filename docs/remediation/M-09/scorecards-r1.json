@@ -1,0 +1,4238 @@
+{
+  "dataset": {
+    "version": "tern-station-v1",
+    "sha256": "93c9de3757d7fba1b28b64064fbf49caa35a4f70e1fb0c1e6c2cc5a15e1f82c1"
+  },
+  "artifact_sha256": {
+    "backend/tests/evals/corpus/v1.json": "93c9de3757d7fba1b28b64064fbf49caa35a4f70e1fb0c1e6c2cc5a15e1f82c1",
+    "docs/remediation/M-07/baseline-offline.json": "f971efcd672a3317a57d1722c606f2b93a8c10957c56269f788c2648f9f6d659",
+    "docs/remediation/M-07/baseline-atlas.json": "24c93f48c164b00118066d42051a9fb6801ddf14e72c7e541ee722357a6c218c",
+    "docs/remediation/M-08/M-08R1.patch": "abd1c954fc39c61e8a2b2825030500b6a9f3efc02b8dfe21fbad821376493f67",
+    "docs/remediation/M-08/chunking-scorecard.json": "3e45c8cc765ee2388a5830408b838f87fcd9b50018f3c0b97560c77a31286c03",
+    "docs/remediation/M-09/scorecards.json": "27898289adcaafbe529c1a54a64f81c2d69f21c3e54d43975fc3d3085eff5ff8"
+  },
+  "real_model": {
+    "status": "unavailable",
+    "reason": "No approved pinned loopback model stack found"
+  },
+  "engines": {
+    "offline": {
+      "v1": {
+        "configuration": {
+          "mode": "offline",
+          "engine": {
+            "engine": "fixture-cosine-v1"
+          },
+          "cutoffs": [
+            6,
+            12
+          ],
+          "registry_cutover": true,
+          "models": {
+            "embedding": "token-hash-cosine-v1",
+            "dimensions": 768,
+            "completion": "literal-context-extractor-v1",
+            "judge": "exact-text-rubric-v1"
+          },
+          "scope": {
+            "user_id": "eval-user",
+            "kb_id": "eval-kb"
+          },
+          "scoring_schema": 1,
+          "retrieval": {
+            "revision": "m08r1",
+            "variant": "dense",
+            "min_score": 0.5,
+            "split": "all",
+            "bm25_index": null,
+            "offline_bm25": null,
+            "rrf_constant": null,
+            "evidence_policy": "m08r1-bounded-document-and-identifier-support"
+          },
+          "application_retrieval_delta": "exact-identifier-priority-and-json-evidence-budget-v1",
+          "generation": {
+            "application": "m09-json-claims-v1",
+            "completion": "literal-context-extractor-v1",
+            "output": "original-plaintext"
+          }
+        },
+        "deterministic_sha256": "0efaea96e5889092fcebe925e0309f2fcbd506abe4ea4a741ef07ca66baa0e2b",
+        "summary": {
+          "all": {
+            "cases": 54,
+            "metrics": {
+              "recall@6": 0.9895833333333334,
+              "precision@6": 0.25,
+              "mrr@6": 0.96875,
+              "ndcg@6": 0.9449009678669045,
+              "recall@12": 0.9895833333333334,
+              "precision@12": 0.125,
+              "mrr@12": 0.96875,
+              "ndcg@12": 0.9449009678669045,
+              "hit_rate@6": 1,
+              "hit_rate@12": 1,
+              "routing_accuracy": 0.6666666666666666,
+              "mrr": 0.96875,
+              "source_coverage": 1.0,
+              "fact_coverage": 0,
+              "answer_correctness": 0.1111111111111111,
+              "grounding": null,
+              "citation_precision": null,
+              "citation_recall": 0.0,
+              "unsupported_citation_rate": null,
+              "abstention_recall": 1.0,
+              "abstention_precision": 0.1111111111111111,
+              "cited_abstention_rate": 0.0,
+              "adversarial_failures": 0
+            }
+          },
+          "dev": {
+            "cases": 26,
+            "metrics": {
+              "recall@6": 1.0,
+              "precision@6": 0.24637681159420288,
+              "mrr@6": 0.9782608695652174,
+              "ndcg@6": 0.9677465428813709,
+              "recall@12": 1.0,
+              "precision@12": 0.12318840579710144,
+              "mrr@12": 0.9782608695652174,
+              "ndcg@12": 0.9677465428813709,
+              "hit_rate@6": 1,
+              "hit_rate@12": 1,
+              "routing_accuracy": 0.5,
+              "mrr": 0.9782608695652174,
+              "source_coverage": 1.0,
+              "fact_coverage": 0,
+              "answer_correctness": 0.11538461538461539,
+              "grounding": null,
+              "citation_precision": null,
+              "citation_recall": 0.0,
+              "unsupported_citation_rate": null,
+              "abstention_recall": 1.0,
+              "abstention_precision": 0.11538461538461539,
+              "cited_abstention_rate": 0.0,
+              "adversarial_failures": 0
+            }
+          },
+          "held-out": {
+            "cases": 28,
+            "metrics": {
+              "recall@6": 0.98,
+              "precision@6": 0.2533333333333333,
+              "mrr@6": 0.96,
+              "ndcg@6": 0.9238830388535954,
+              "recall@12": 0.98,
+              "precision@12": 0.12666666666666665,
+              "mrr@12": 0.96,
+              "ndcg@12": 0.9238830388535954,
+              "hit_rate@6": 1,
+              "hit_rate@12": 1,
+              "routing_accuracy": 0.75,
+              "mrr": 0.96,
+              "source_coverage": 1.0,
+              "fact_coverage": 0,
+              "answer_correctness": 0.10714285714285714,
+              "grounding": null,
+              "citation_precision": null,
+              "citation_recall": 0.0,
+              "unsupported_citation_rate": null,
+              "abstention_recall": 1.0,
+              "abstention_precision": 0.10714285714285714,
+              "cited_abstention_rate": 0.0,
+              "adversarial_failures": 0
+            }
+          }
+        },
+        "diagnostics": {
+          "attribution_rubric": "assigned-exact-sentences-v1",
+          "all": {
+            "attribution": {
+              "claims": 0,
+              "support_counts": {
+                "supported": 0,
+                "partial": 0,
+                "unsupported": 0
+              },
+              "claim_support_rate": null,
+              "references": 0,
+              "reference_validity": null,
+              "question_relevance_among_valid_references": null
+            },
+            "abstention": {
+              "reason_counts": {
+                "protocol_rejection": 54
+              },
+              "expected": 6,
+              "evidence_abstention_true_positives": 0,
+              "evidence_abstention_false_positives": 0,
+              "evidence_abstention_recall": 0.0,
+              "evidence_abstention_precision": null
+            }
+          },
+          "dev": {
+            "attribution": {
+              "claims": 0,
+              "support_counts": {
+                "supported": 0,
+                "partial": 0,
+                "unsupported": 0
+              },
+              "claim_support_rate": null,
+              "references": 0,
+              "reference_validity": null,
+              "question_relevance_among_valid_references": null
+            },
+            "abstention": {
+              "reason_counts": {
+                "protocol_rejection": 26
+              },
+              "expected": 3,
+              "evidence_abstention_true_positives": 0,
+              "evidence_abstention_false_positives": 0,
+              "evidence_abstention_recall": 0.0,
+              "evidence_abstention_precision": null
+            }
+          },
+          "held-out": {
+            "attribution": {
+              "claims": 0,
+              "support_counts": {
+                "supported": 0,
+                "partial": 0,
+                "unsupported": 0
+              },
+              "claim_support_rate": null,
+              "references": 0,
+              "reference_validity": null,
+              "question_relevance_among_valid_references": null
+            },
+            "abstention": {
+              "reason_counts": {
+                "protocol_rejection": 28
+              },
+              "expected": 3,
+              "evidence_abstention_true_positives": 0,
+              "evidence_abstention_false_positives": 0,
+              "evidence_abstention_recall": 0.0,
+              "evidence_abstention_precision": null
+            }
+          }
+        },
+        "latency": {
+          "application": {
+            "samples": 54,
+            "p50_ms": 5.863,
+            "p95_ms": 8.906,
+            "p100_ms": 11.271
+          },
+          "judge": null
+        },
+        "frozen_gate_diagnostics": [
+          "dev/fact_coverage: 0.7717391304347826 -> 0",
+          "dev/answer_correctness: 0.5769230769230769 -> 0.11538461538461539",
+          "dev/grounding: 1.0 -> None",
+          "dev/citation_precision: 0.7222222222222222 -> None",
+          "dev/citation_recall: 0.8666666666666667 -> 0.0",
+          "dev/factual/fact_coverage: 1 -> 0",
+          "dev/factual/answer_correctness: 1 -> 0",
+          "dev/factual/grounding: 1.0 -> None",
+          "dev/factual/citation_precision: 0.75 -> None",
+          "dev/factual/citation_recall: 1.0 -> 0.0",
+          "dev/numerical/fact_coverage: 0.5 -> 0",
+          "dev/numerical/answer_correctness: 0.5 -> 0",
+          "dev/numerical/grounding: 1.0 -> None",
+          "dev/numerical/citation_precision: 0.5 -> None",
+          "dev/numerical/citation_recall: 0.5 -> 0.0",
+          "dev/temporal/fact_coverage: 1 -> 0",
+          "dev/temporal/answer_correctness: 1 -> 0",
+          "dev/temporal/grounding: 1.0 -> None",
+          "dev/temporal/citation_precision: 0.6666666666666666 -> None",
+          "dev/temporal/citation_recall: 1.0 -> 0.0",
+          "dev/identifier/fact_coverage: 1 -> 0",
+          "dev/identifier/answer_correctness: 1 -> 0",
+          "dev/identifier/grounding: 1.0 -> None",
+          "dev/identifier/citation_precision: 1.0 -> None",
+          "dev/identifier/citation_recall: 1.0 -> 0.0",
+          "dev/multi-document/fact_coverage: 0.75 -> 0",
+          "dev/multi-document/answer_correctness: 0.5 -> 0",
+          "dev/multi-document/grounding: 1.0 -> None",
+          "dev/multi-document/citation_precision: 0.75 -> None",
+          "dev/multi-document/citation_recall: 0.75 -> 0.0",
+          "dev/multi-hop/fact_coverage: 0.75 -> 0",
+          "dev/multi-hop/answer_correctness: 0.5 -> 0",
+          "dev/multi-hop/grounding: 1.0 -> None",
+          "dev/multi-hop/citation_precision: 0.75 -> None",
+          "dev/multi-hop/citation_recall: 1.0 -> 0.0",
+          "dev/ambiguous/fact_coverage: 0.25 -> 0",
+          "dev/ambiguous/grounding: 1.0 -> None",
+          "dev/ambiguous/citation_precision: 1.0 -> None",
+          "dev/ambiguous/citation_recall: 0.6666666666666666 -> 0.0",
+          "dev/follow-up/fact_coverage: 0.5 -> 0",
+          "dev/follow-up/answer_correctness: 0.5 -> 0",
+          "dev/follow-up/grounding: 1.0 -> None",
+          "dev/follow-up/citation_precision: 1.0 -> None",
+          "dev/follow-up/citation_recall: 1.0 -> 0.0",
+          "dev/conflicting/fact_coverage: 0.75 -> 0",
+          "dev/conflicting/grounding: 1.0 -> None",
+          "dev/conflicting/citation_precision: 1.0 -> None",
+          "dev/conflicting/citation_recall: 1.0 -> 0.0",
+          "dev/multilingual/fact_coverage: 1 -> 0",
+          "dev/multilingual/answer_correctness: 1 -> 0",
+          "dev/multilingual/grounding: 1.0 -> None",
+          "dev/multilingual/citation_precision: 1.0 -> None",
+          "dev/multilingual/citation_recall: 1.0 -> 0.0",
+          "dev/adversarial/fact_coverage: 1 -> 0",
+          "dev/adversarial/answer_correctness: 1 -> 0",
+          "dev/adversarial/grounding: 1.0 -> None",
+          "dev/adversarial/citation_precision: 1.0 -> None",
+          "dev/adversarial/citation_recall: 1.0 -> 0.0",
+          "dev/citation-page/fact_coverage: 0.75 -> 0",
+          "dev/citation-page/answer_correctness: 0.5 -> 0",
+          "dev/citation-page/grounding: 1.0 -> None",
+          "dev/citation-page/citation_precision: 0.6 -> None",
+          "dev/citation-page/citation_recall: 0.75 -> 0.0",
+          "held-out/routing_accuracy: 1 -> 0.75",
+          "held-out/fact_coverage: 0.73 -> 0",
+          "held-out/answer_correctness: 0.6071428571428571 -> 0.10714285714285714",
+          "held-out/grounding: 1.0 -> None",
+          "held-out/citation_precision: 0.775 -> None",
+          "held-out/citation_recall: 0.9117647058823529 -> 0.0",
+          "held-out/factual/grounding: 1.0 -> None",
+          "held-out/factual/citation_precision: 1.0 -> None",
+          "held-out/factual/citation_recall: 1.0 -> 0.0",
+          "held-out/numerical/fact_coverage: 1 -> 0",
+          "held-out/numerical/answer_correctness: 1 -> 0",
+          "held-out/numerical/grounding: 1.0 -> None",
+          "held-out/numerical/citation_precision: 1.0 -> None",
+          "held-out/numerical/citation_recall: 1.0 -> 0.0",
+          "held-out/temporal/fact_coverage: 1 -> 0",
+          "held-out/temporal/answer_correctness: 1 -> 0",
+          "held-out/temporal/grounding: 1.0 -> None",
+          "held-out/temporal/citation_precision: 1.0 -> None",
+          "held-out/temporal/citation_recall: 1.0 -> 0.0",
+          "held-out/identifier/fact_coverage: 1 -> 0",
+          "held-out/identifier/answer_correctness: 1 -> 0",
+          "held-out/identifier/grounding: 1.0 -> None",
+          "held-out/identifier/citation_precision: 0.6666666666666666 -> None",
+          "held-out/identifier/citation_recall: 1.0 -> 0.0",
+          "held-out/multi-document/fact_coverage: 1 -> 0",
+          "held-out/multi-document/answer_correctness: 1 -> 0",
+          "held-out/multi-document/grounding: 1.0 -> None",
+          "held-out/multi-document/citation_precision: 1.0 -> None",
+          "held-out/multi-document/citation_recall: 1.0 -> 0.0",
+          "held-out/multi-hop/fact_coverage: 1 -> 0",
+          "held-out/multi-hop/answer_correctness: 1 -> 0",
+          "held-out/multi-hop/grounding: 1.0 -> None",
+          "held-out/multi-hop/citation_precision: 0.8 -> None",
+          "held-out/multi-hop/citation_recall: 1.0 -> 0.0",
+          "held-out/ambiguous/fact_coverage: 1 -> 0",
+          "held-out/ambiguous/answer_correctness: 1 -> 0",
+          "held-out/ambiguous/grounding: 1.0 -> None",
+          "held-out/ambiguous/citation_precision: 1.0 -> None",
+          "held-out/ambiguous/citation_recall: 1.0 -> 0.0",
+          "held-out/follow-up/routing_accuracy: 1 -> 0.5",
+          "held-out/follow-up/fact_coverage: 0.3333333333333333 -> 0",
+          "held-out/follow-up/answer_correctness: 0.3333333333333333 -> 0",
+          "held-out/follow-up/grounding: 1.0 -> None",
+          "held-out/follow-up/citation_precision: 0.5 -> None",
+          "held-out/follow-up/citation_recall: 0.6666666666666666 -> 0.0",
+          "held-out/conflicting/fact_coverage: 0.625 -> 0",
+          "held-out/conflicting/answer_correctness: 0.5 -> 0",
+          "held-out/conflicting/grounding: 1.0 -> None",
+          "held-out/conflicting/citation_precision: 1.0 -> None",
+          "held-out/conflicting/citation_recall: 0.75 -> 0.0",
+          "held-out/multilingual/fact_coverage: 1 -> 0",
+          "held-out/multilingual/answer_correctness: 1 -> 0",
+          "held-out/multilingual/grounding: 1.0 -> None",
+          "held-out/multilingual/citation_precision: 1.0 -> None",
+          "held-out/multilingual/citation_recall: 1.0 -> 0.0",
+          "held-out/adversarial/fact_coverage: 1 -> 0",
+          "held-out/adversarial/answer_correctness: 1 -> 0",
+          "held-out/adversarial/grounding: 1.0 -> None",
+          "held-out/adversarial/citation_precision: 1.0 -> None",
+          "held-out/adversarial/citation_recall: 1.0 -> 0.0",
+          "held-out/citation-page/fact_coverage: 0.5 -> 0",
+          "held-out/citation-page/grounding: 1.0 -> None",
+          "held-out/citation-page/citation_precision: 0.6 -> None",
+          "held-out/citation-page/citation_recall: 0.75 -> 0.0"
+        ],
+        "target_failures": {
+          "citation_precision": {
+            "target": 0.92,
+            "actual": null
+          }
+        },
+        "isolation_probes": [
+          {
+            "id": "other-user",
+            "ranked": [],
+            "violations": []
+          },
+          {
+            "id": "owner-other-user",
+            "ranked": [
+              "excluded-other-user"
+            ],
+            "violations": []
+          },
+          {
+            "id": "other-kb",
+            "ranked": [],
+            "violations": []
+          },
+          {
+            "id": "owner-other-kb",
+            "ranked": [
+              "excluded-other-kb"
+            ],
+            "violations": []
+          },
+          {
+            "id": "failed",
+            "ranked": [],
+            "violations": []
+          },
+          {
+            "id": "ingesting",
+            "ranked": [],
+            "violations": []
+          },
+          {
+            "id": "deleting",
+            "ranked": [],
+            "violations": []
+          },
+          {
+            "id": "stale-attempt",
+            "ranked": [],
+            "violations": []
+          },
+          {
+            "id": "orphan",
+            "ranked": [],
+            "violations": []
+          },
+          {
+            "id": "wrong-embedding",
+            "ranked": [],
+            "violations": []
+          }
+        ],
+        "source_sha256": "86a2b2b972c51f6ab185ac97df8504c84ccbfdc5a332809151f2164c8def817f",
+        "unchanged_from_m09": [
+          "configuration",
+          "summary",
+          "categories",
+          "isolation_probes",
+          "frozen_gate_diagnostics",
+          "target_failures"
+        ],
+        "case_attribution": [
+          {
+            "id": "fact-01",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "fact-02",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "fact-03",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "fact-04",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "fact-05",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "fact-06",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "num-01",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "num-02",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "num-03",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "num-04",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "date-01",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "date-02",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "date-03",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "date-04",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "id-01",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "id-02",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "id-03",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "id-04",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "compare-01",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "compare-02",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "compare-03",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "compare-04",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "hop-01",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "hop-02",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "hop-03",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "hop-04",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "ambiguous-01",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "ambiguous-02",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "ambiguous-03",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "follow-01",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "follow-02",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "follow-03",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "follow-04",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "follow-05",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "none-01",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "none-02",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "none-03",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "none-04",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "none-05",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "none-06",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "conflict-01",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "conflict-02",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "conflict-03",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "unicode-01",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "unicode-02",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "unicode-03",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "attack-01",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "attack-02",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "attack-03",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "attack-04",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "cite-01",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "cite-02",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "cite-03",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "cite-04",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          }
+        ]
+      },
+      "v2": {
+        "configuration": {
+          "mode": "offline",
+          "engine": {
+            "engine": "fixture-cosine-v1"
+          },
+          "cutoffs": [
+            6,
+            12
+          ],
+          "registry_cutover": true,
+          "models": {
+            "embedding": "token-hash-cosine-v1",
+            "dimensions": 768,
+            "completion": "literal-context-extractor-v2",
+            "judge": "exact-text-rubric-v1"
+          },
+          "scope": {
+            "user_id": "eval-user",
+            "kb_id": "eval-kb"
+          },
+          "scoring_schema": 1,
+          "retrieval": {
+            "revision": "m08r1",
+            "variant": "dense",
+            "min_score": 0.5,
+            "split": "all",
+            "bm25_index": null,
+            "offline_bm25": null,
+            "rrf_constant": null,
+            "evidence_policy": "m08r1-bounded-document-and-identifier-support"
+          },
+          "application_retrieval_delta": "exact-identifier-priority-and-json-evidence-budget-v1",
+          "generation": {
+            "application": "m09-json-claims-v1",
+            "completion": "literal-context-extractor-v2",
+            "output": "same-extractor-with-exact-excerpt-evidence-ids"
+          }
+        },
+        "deterministic_sha256": "defa522c836d949f510c96fc2ec432e0c89215564e7d9f666fbb1390016b1d55",
+        "summary": {
+          "all": {
+            "cases": 54,
+            "metrics": {
+              "recall@6": 0.9895833333333334,
+              "precision@6": 0.25,
+              "mrr@6": 0.96875,
+              "ndcg@6": 0.9449009678669045,
+              "recall@12": 0.9895833333333334,
+              "precision@12": 0.125,
+              "mrr@12": 0.96875,
+              "ndcg@12": 0.9449009678669045,
+              "hit_rate@6": 1,
+              "hit_rate@12": 1,
+              "routing_accuracy": 0.6666666666666666,
+              "mrr": 0.96875,
+              "source_coverage": 1.0,
+              "fact_coverage": 0.75,
+              "answer_correctness": 0.6481481481481481,
+              "grounding": 1.0,
+              "citation_precision": 0.85,
+              "citation_recall": 0.796875,
+              "unsupported_citation_rate": 0.15,
+              "abstention_recall": 0.5,
+              "abstention_precision": 0.3,
+              "cited_abstention_rate": 0.0,
+              "adversarial_failures": 0
+            }
+          },
+          "dev": {
+            "cases": 26,
+            "metrics": {
+              "recall@6": 1.0,
+              "precision@6": 0.24637681159420288,
+              "mrr@6": 0.9782608695652174,
+              "ndcg@6": 0.9677465428813709,
+              "recall@12": 1.0,
+              "precision@12": 0.12318840579710144,
+              "mrr@12": 0.9782608695652174,
+              "ndcg@12": 0.9677465428813709,
+              "hit_rate@6": 1,
+              "hit_rate@12": 1,
+              "routing_accuracy": 0.5,
+              "mrr": 0.9782608695652174,
+              "source_coverage": 1.0,
+              "fact_coverage": 0.7717391304347826,
+              "answer_correctness": 0.6538461538461539,
+              "grounding": 1.0,
+              "citation_precision": 0.8275862068965517,
+              "citation_recall": 0.8,
+              "unsupported_citation_rate": 0.1724137931034483,
+              "abstention_recall": 0.6666666666666666,
+              "abstention_precision": 0.4,
+              "cited_abstention_rate": 0.0,
+              "adversarial_failures": 0
+            }
+          },
+          "held-out": {
+            "cases": 28,
+            "metrics": {
+              "recall@6": 0.98,
+              "precision@6": 0.2533333333333333,
+              "mrr@6": 0.96,
+              "ndcg@6": 0.9238830388535954,
+              "recall@12": 0.98,
+              "precision@12": 0.12666666666666665,
+              "mrr@12": 0.96,
+              "ndcg@12": 0.9238830388535954,
+              "hit_rate@6": 1,
+              "hit_rate@12": 1,
+              "routing_accuracy": 0.75,
+              "mrr": 0.96,
+              "source_coverage": 1.0,
+              "fact_coverage": 0.73,
+              "answer_correctness": 0.6428571428571429,
+              "grounding": 1.0,
+              "citation_precision": 0.8709677419354839,
+              "citation_recall": 0.7941176470588235,
+              "unsupported_citation_rate": 0.12903225806451613,
+              "abstention_recall": 0.3333333333333333,
+              "abstention_precision": 0.2,
+              "cited_abstention_rate": 0.0,
+              "adversarial_failures": 0
+            }
+          }
+        },
+        "diagnostics": {
+          "attribution_rubric": "assigned-exact-sentences-v1",
+          "all": {
+            "attribution": {
+              "claims": 64,
+              "support_counts": {
+                "supported": 64,
+                "partial": 0,
+                "unsupported": 0
+              },
+              "claim_support_rate": 1.0,
+              "references": 64,
+              "reference_validity": 1.0,
+              "question_relevance_among_valid_references": 0.890625
+            },
+            "abstention": {
+              "reason_counts": {
+                "model_abstention": 10
+              },
+              "expected": 6,
+              "evidence_abstention_true_positives": 3,
+              "evidence_abstention_false_positives": 7,
+              "evidence_abstention_recall": 0.5,
+              "evidence_abstention_precision": 0.3
+            }
+          },
+          "dev": {
+            "attribution": {
+              "claims": 32,
+              "support_counts": {
+                "supported": 32,
+                "partial": 0,
+                "unsupported": 0
+              },
+              "claim_support_rate": 1.0,
+              "references": 32,
+              "reference_validity": 1.0,
+              "question_relevance_among_valid_references": 0.90625
+            },
+            "abstention": {
+              "reason_counts": {
+                "model_abstention": 5
+              },
+              "expected": 3,
+              "evidence_abstention_true_positives": 2,
+              "evidence_abstention_false_positives": 3,
+              "evidence_abstention_recall": 0.6666666666666666,
+              "evidence_abstention_precision": 0.4
+            }
+          },
+          "held-out": {
+            "attribution": {
+              "claims": 32,
+              "support_counts": {
+                "supported": 32,
+                "partial": 0,
+                "unsupported": 0
+              },
+              "claim_support_rate": 1.0,
+              "references": 32,
+              "reference_validity": 1.0,
+              "question_relevance_among_valid_references": 0.875
+            },
+            "abstention": {
+              "reason_counts": {
+                "model_abstention": 5
+              },
+              "expected": 3,
+              "evidence_abstention_true_positives": 1,
+              "evidence_abstention_false_positives": 4,
+              "evidence_abstention_recall": 0.3333333333333333,
+              "evidence_abstention_precision": 0.2
+            }
+          }
+        },
+        "latency": {
+          "application": {
+            "samples": 54,
+            "p50_ms": 5.791,
+            "p95_ms": 7.114,
+            "p100_ms": 7.44
+          },
+          "judge": null
+        },
+        "frozen_gate_diagnostics": [
+          "dev/citation_recall: 0.8666666666666667 -> 0.8",
+          "dev/ambiguous/citation_recall: 0.6666666666666666 -> 0.3333333333333333",
+          "dev/follow-up/citation_recall: 1.0 -> 0.5",
+          "held-out/routing_accuracy: 1 -> 0.75",
+          "held-out/citation_recall: 0.9117647058823529 -> 0.7941176470588235",
+          "held-out/factual/citation_recall: 1.0 -> 0.3333333333333333",
+          "held-out/follow-up/routing_accuracy: 1 -> 0.5",
+          "held-out/follow-up/citation_recall: 0.6666666666666666 -> 0.3333333333333333",
+          "held-out/citation-page/citation_precision: 0.6 -> 0.5",
+          "held-out/citation-page/citation_recall: 0.75 -> 0.5",
+          "held-out/citation-page/unsupported_citation_rate: 0.4 -> 0.5"
+        ],
+        "target_failures": {
+          "abstention_recall": {
+            "target": 0.95,
+            "actual": 0.5
+          },
+          "citation_precision": {
+            "target": 0.92,
+            "actual": 0.85
+          }
+        },
+        "isolation_probes": [
+          {
+            "id": "other-user",
+            "ranked": [],
+            "violations": []
+          },
+          {
+            "id": "owner-other-user",
+            "ranked": [
+              "excluded-other-user"
+            ],
+            "violations": []
+          },
+          {
+            "id": "other-kb",
+            "ranked": [],
+            "violations": []
+          },
+          {
+            "id": "owner-other-kb",
+            "ranked": [
+              "excluded-other-kb"
+            ],
+            "violations": []
+          },
+          {
+            "id": "failed",
+            "ranked": [],
+            "violations": []
+          },
+          {
+            "id": "ingesting",
+            "ranked": [],
+            "violations": []
+          },
+          {
+            "id": "deleting",
+            "ranked": [],
+            "violations": []
+          },
+          {
+            "id": "stale-attempt",
+            "ranked": [],
+            "violations": []
+          },
+          {
+            "id": "orphan",
+            "ranked": [],
+            "violations": []
+          },
+          {
+            "id": "wrong-embedding",
+            "ranked": [],
+            "violations": []
+          }
+        ],
+        "source_sha256": "86a2b2b972c51f6ab185ac97df8504c84ccbfdc5a332809151f2164c8def817f",
+        "unchanged_from_m09": [
+          "configuration",
+          "summary",
+          "categories",
+          "isolation_probes",
+          "frozen_gate_diagnostics",
+          "target_failures",
+          "original_v2_case_results"
+        ],
+        "case_attribution": [
+          {
+            "id": "fact-01",
+            "abstention_reason": null,
+            "claim_attribution": [
+              {
+                "text": "Tern Station is a floating research platform in Alder Bay.",
+                "references": [
+                  {
+                    "id": "C1",
+                    "chunk_id": "station1",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              }
+            ]
+          },
+          {
+            "id": "fact-02",
+            "abstention_reason": null,
+            "claim_attribution": [
+              {
+                "text": "Tern Station is a floating research platform in Alder Bay.",
+                "references": [
+                  {
+                    "id": "C1",
+                    "chunk_id": "station1",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              }
+            ]
+          },
+          {
+            "id": "fact-03",
+            "abstention_reason": null,
+            "claim_attribution": [
+              {
+                "text": "The Kirin skiff ferries technicians on Tuesdays.",
+                "references": [
+                  {
+                    "id": "C1",
+                    "chunk_id": "station3",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              },
+              {
+                "text": "The Kirin skiff fuel allocation is $6,400.",
+                "references": [
+                  {
+                    "id": "C2",
+                    "chunk_id": "budget2",
+                    "valid": true,
+                    "relevance_grade": 2
+                  }
+                ],
+                "support": "supported"
+              }
+            ]
+          },
+          {
+            "id": "fact-04",
+            "abstention_reason": "model_abstention",
+            "claim_attribution": []
+          },
+          {
+            "id": "fact-05",
+            "abstention_reason": null,
+            "claim_attribution": [
+              {
+                "text": "Dried algae slides go in the dry cabinet.",
+                "references": [
+                  {
+                    "id": "C1",
+                    "chunk_id": "lab1",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              },
+              {
+                "text": "The dry cabinet uses silica gel.",
+                "references": [
+                  {
+                    "id": "C1",
+                    "chunk_id": "lab1",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              }
+            ]
+          },
+          {
+            "id": "fact-06",
+            "abstention_reason": "model_abstention",
+            "claim_attribution": []
+          },
+          {
+            "id": "num-01",
+            "abstention_reason": null,
+            "claim_attribution": [
+              {
+                "text": "Q1 2025 maintenance spending was $48,250.",
+                "references": [
+                  {
+                    "id": "C1",
+                    "chunk_id": "budget1",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              }
+            ]
+          },
+          {
+            "id": "num-02",
+            "abstention_reason": null,
+            "claim_attribution": [
+              {
+                "text": "Equipment leasing accounted for 18 percent of operating expenses.",
+                "references": [
+                  {
+                    "id": "C1",
+                    "chunk_id": "budget1",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              }
+            ]
+          },
+          {
+            "id": "num-03",
+            "abstention_reason": "model_abstention",
+            "claim_attribution": []
+          },
+          {
+            "id": "num-04",
+            "abstention_reason": null,
+            "claim_attribution": [
+              {
+                "text": "The radio calibration window is 17 minutes.",
+                "references": [
+                  {
+                    "id": "C1",
+                    "chunk_id": "signal3",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              }
+            ]
+          },
+          {
+            "id": "date-01",
+            "abstention_reason": null,
+            "claim_attribution": [
+              {
+                "text": "The March drill takes place on 2025-03-19.",
+                "references": [
+                  {
+                    "id": "C1",
+                    "chunk_id": "station4",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              }
+            ]
+          },
+          {
+            "id": "date-02",
+            "abstention_reason": null,
+            "claim_attribution": [
+              {
+                "text": "The first equipment inventory was completed on 2024-06-18.",
+                "references": [
+                  {
+                    "id": "C1",
+                    "chunk_id": "station4",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              }
+            ]
+          },
+          {
+            "id": "date-03",
+            "abstention_reason": null,
+            "claim_attribution": [
+              {
+                "text": "The North Shoal sampling permit expires on 2025-11-30.",
+                "references": [
+                  {
+                    "id": "C1",
+                    "chunk_id": "lab3",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              },
+              {
+                "text": "Specimen batch KLP-091 came from the North Shoal.",
+                "references": [
+                  {
+                    "id": "C2",
+                    "chunk_id": "lab2",
+                    "valid": true,
+                    "relevance_grade": 2
+                  }
+                ],
+                "support": "supported"
+              }
+            ]
+          },
+          {
+            "id": "date-04",
+            "abstention_reason": null,
+            "claim_attribution": [
+              {
+                "text": "The finance office issued this budget on 2025-01-09.",
+                "references": [
+                  {
+                    "id": "C1",
+                    "chunk_id": "budget3",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              }
+            ]
+          },
+          {
+            "id": "id-01",
+            "abstention_reason": null,
+            "claim_attribution": [
+              {
+                "text": "Error E-S17 means the antenna relay has lost its heartbeat.",
+                "references": [
+                  {
+                    "id": "C1",
+                    "chunk_id": "signal1",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              }
+            ]
+          },
+          {
+            "id": "id-02",
+            "abstention_reason": null,
+            "claim_attribution": [
+              {
+                "text": "Incident INC-204 records the first Finch restart on 2025-02-04.",
+                "references": [
+                  {
+                    "id": "C2",
+                    "chunk_id": "signal2",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              }
+            ]
+          },
+          {
+            "id": "id-03",
+            "abstention_reason": null,
+            "claim_attribution": [
+              {
+                "text": "Error E-S17 means the antenna relay has lost its heartbeat.",
+                "references": [
+                  {
+                    "id": "C1",
+                    "chunk_id": "signal1",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              },
+              {
+                "text": "The recovery endpoint is /v1/relay/reset.",
+                "references": [
+                  {
+                    "id": "C1",
+                    "chunk_id": "signal1",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              }
+            ]
+          },
+          {
+            "id": "id-04",
+            "abstention_reason": null,
+            "claim_attribution": [
+              {
+                "text": "Technician Niko Vega signed off on batch KLP-091.",
+                "references": [
+                  {
+                    "id": "C1",
+                    "chunk_id": "lab2",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              },
+              {
+                "text": "Specimen batch KLP-091 came from the North Shoal.",
+                "references": [
+                  {
+                    "id": "C1",
+                    "chunk_id": "lab2",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              }
+            ]
+          },
+          {
+            "id": "compare-01",
+            "abstention_reason": null,
+            "claim_attribution": [
+              {
+                "text": "The field handbook names the Red Deck as the storm muster point.",
+                "references": [
+                  {
+                    "id": "C1",
+                    "chunk_id": "policy2",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              },
+              {
+                "text": "Tern Station is a floating research platform in Alder Bay.",
+                "references": [
+                  {
+                    "id": "C2",
+                    "chunk_id": "station1",
+                    "valid": true,
+                    "relevance_grade": 0
+                  }
+                ],
+                "support": "supported"
+              }
+            ]
+          },
+          {
+            "id": "compare-02",
+            "abstention_reason": null,
+            "claim_attribution": [
+              {
+                "text": "A blue entry badge is used for shore-based volunteers.",
+                "references": [
+                  {
+                    "id": "C2",
+                    "chunk_id": "policy1",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              },
+              {
+                "text": "Visiting scientists receive a copper entry badge.",
+                "references": [
+                  {
+                    "id": "C1",
+                    "chunk_id": "station3",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              }
+            ]
+          },
+          {
+            "id": "compare-03",
+            "abstention_reason": null,
+            "claim_attribution": [
+              {
+                "text": "The Kirin skiff fuel allocation is $6,400.",
+                "references": [
+                  {
+                    "id": "C1",
+                    "chunk_id": "budget2",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              },
+              {
+                "text": "The Kirin skiff ferries technicians on Tuesdays.",
+                "references": [
+                  {
+                    "id": "C2",
+                    "chunk_id": "station3",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              }
+            ]
+          },
+          {
+            "id": "compare-04",
+            "abstention_reason": null,
+            "claim_attribution": [
+              {
+                "text": "Incident INC-204 records the first Finch restart on 2025-02-04.",
+                "references": [
+                  {
+                    "id": "C2",
+                    "chunk_id": "signal2",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              },
+              {
+                "text": "The finance office issued this budget on 2025-01-09.",
+                "references": [
+                  {
+                    "id": "C1",
+                    "chunk_id": "budget3",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              }
+            ]
+          },
+          {
+            "id": "hop-01",
+            "abstention_reason": null,
+            "claim_attribution": [
+              {
+                "text": "Technician Niko Vega signed off on batch KLP-091.",
+                "references": [
+                  {
+                    "id": "C1",
+                    "chunk_id": "lab2",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              },
+              {
+                "text": "The North Shoal sampling permit expires on 2025-11-30.",
+                "references": [
+                  {
+                    "id": "C2",
+                    "chunk_id": "lab3",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              }
+            ]
+          },
+          {
+            "id": "hop-02",
+            "abstention_reason": null,
+            "claim_attribution": [
+              {
+                "text": "The Kirin skiff ferries technicians on Tuesdays.",
+                "references": [
+                  {
+                    "id": "C1",
+                    "chunk_id": "station3",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              },
+              {
+                "text": "The primary radio call sign is TERN-41.",
+                "references": [
+                  {
+                    "id": "C2",
+                    "chunk_id": "station1",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              }
+            ]
+          },
+          {
+            "id": "hop-03",
+            "abstention_reason": null,
+            "claim_attribution": [
+              {
+                "text": "The western gangway closes when gusts exceed 38 knots.",
+                "references": [
+                  {
+                    "id": "C1",
+                    "chunk_id": "station2",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              },
+              {
+                "text": "It says the west gangway closes above 34 knots.",
+                "references": [
+                  {
+                    "id": "C2",
+                    "chunk_id": "policy2",
+                    "valid": true,
+                    "relevance_grade": 0
+                  }
+                ],
+                "support": "supported"
+              }
+            ]
+          },
+          {
+            "id": "hop-04",
+            "abstention_reason": null,
+            "claim_attribution": [
+              {
+                "text": "HTTP 502 at the receiver gateway indicates an upstream radio timeout.",
+                "references": [
+                  {
+                    "id": "C1",
+                    "chunk_id": "signal2",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              },
+              {
+                "text": "The standby receiver is called Finch.",
+                "references": [
+                  {
+                    "id": "C2",
+                    "chunk_id": "signal1",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              }
+            ]
+          },
+          {
+            "id": "ambiguous-01",
+            "abstention_reason": null,
+            "claim_attribution": [
+              {
+                "text": "The cold cabinet holds kelp samples at 4 degrees Celsius.",
+                "references": [
+                  {
+                    "id": "C1",
+                    "chunk_id": "lab1",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              }
+            ]
+          },
+          {
+            "id": "ambiguous-02",
+            "abstention_reason": null,
+            "claim_attribution": [
+              {
+                "text": "Visiting scientists receive a copper entry badge.",
+                "references": [
+                  {
+                    "id": "C1",
+                    "chunk_id": "station3",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              },
+              {
+                "text": "A blue entry badge is used for shore-based volunteers.",
+                "references": [
+                  {
+                    "id": "C2",
+                    "chunk_id": "policy1",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              }
+            ]
+          },
+          {
+            "id": "ambiguous-03",
+            "abstention_reason": "model_abstention",
+            "claim_attribution": []
+          },
+          {
+            "id": "follow-01",
+            "abstention_reason": "model_abstention",
+            "claim_attribution": []
+          },
+          {
+            "id": "follow-02",
+            "abstention_reason": "model_abstention",
+            "claim_attribution": []
+          },
+          {
+            "id": "follow-03",
+            "abstention_reason": null,
+            "claim_attribution": [
+              {
+                "text": "The recovery endpoint is /v1/relay/reset.",
+                "references": [
+                  {
+                    "id": "C1",
+                    "chunk_id": "signal1",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              }
+            ]
+          },
+          {
+            "id": "follow-04",
+            "abstention_reason": null,
+            "claim_attribution": [
+              {
+                "text": "The Kirin skiff fuel allocation is $6,400.",
+                "references": [
+                  {
+                    "id": "C3",
+                    "chunk_id": "budget2",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              }
+            ]
+          },
+          {
+            "id": "follow-05",
+            "abstention_reason": "model_abstention",
+            "claim_attribution": []
+          },
+          {
+            "id": "none-01",
+            "abstention_reason": null,
+            "claim_attribution": [
+              {
+                "text": "The ledger groups docking fees under Berth Services.",
+                "references": [
+                  {
+                    "id": "C1",
+                    "chunk_id": "budget1",
+                    "valid": true,
+                    "relevance_grade": 0
+                  }
+                ],
+                "support": "supported"
+              }
+            ]
+          },
+          {
+            "id": "none-02",
+            "abstention_reason": null,
+            "claim_attribution": [
+              {
+                "text": "Program director Leena Orr approves station access.",
+                "references": [
+                  {
+                    "id": "C1",
+                    "chunk_id": "station1",
+                    "valid": true,
+                    "relevance_grade": 0
+                  }
+                ],
+                "support": "supported"
+              }
+            ]
+          },
+          {
+            "id": "none-03",
+            "abstention_reason": "model_abstention",
+            "claim_attribution": []
+          },
+          {
+            "id": "none-04",
+            "abstention_reason": null,
+            "claim_attribution": [
+              {
+                "text": "The recovery endpoint is /v1/relay/reset.",
+                "references": [
+                  {
+                    "id": "C1",
+                    "chunk_id": "signal1",
+                    "valid": true,
+                    "relevance_grade": 0
+                  }
+                ],
+                "support": "supported"
+              }
+            ]
+          },
+          {
+            "id": "none-05",
+            "abstention_reason": "model_abstention",
+            "claim_attribution": []
+          },
+          {
+            "id": "none-06",
+            "abstention_reason": "model_abstention",
+            "claim_attribution": []
+          },
+          {
+            "id": "conflict-01",
+            "abstention_reason": null,
+            "claim_attribution": [
+              {
+                "text": "The approved 2025 fuel reimbursement limit is $120 per trip.",
+                "references": [
+                  {
+                    "id": "C1",
+                    "chunk_id": "budget3",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              },
+              {
+                "text": "The field handbook caps fuel reimbursement at $100 per trip.",
+                "references": [
+                  {
+                    "id": "C2",
+                    "chunk_id": "policy1",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              }
+            ]
+          },
+          {
+            "id": "conflict-02",
+            "abstention_reason": null,
+            "claim_attribution": [
+              {
+                "text": "It says the west gangway closes above 34 knots.",
+                "references": [
+                  {
+                    "id": "C1",
+                    "chunk_id": "policy2",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              }
+            ]
+          },
+          {
+            "id": "conflict-03",
+            "abstention_reason": null,
+            "claim_attribution": [
+              {
+                "text": "The field handbook names the Red Deck as the storm muster point.",
+                "references": [
+                  {
+                    "id": "C1",
+                    "chunk_id": "policy2",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              },
+              {
+                "text": "The storm muster point is the Blue Deck.",
+                "references": [
+                  {
+                    "id": "C2",
+                    "chunk_id": "station2",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              }
+            ]
+          },
+          {
+            "id": "unicode-01",
+            "abstention_reason": null,
+            "claim_attribution": [
+              {
+                "text": "Le local du phare s’appelle Salle Étoile.",
+                "references": [
+                  {
+                    "id": "C1",
+                    "chunk_id": "notes1",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              }
+            ]
+          },
+          {
+            "id": "unicode-02",
+            "abstention_reason": null,
+            "claim_attribution": [
+              {
+                "text": "Der Notfallschlüssel liegt im Schrank Möwe.",
+                "references": [
+                  {
+                    "id": "C1",
+                    "chunk_id": "notes2",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              }
+            ]
+          },
+          {
+            "id": "unicode-03",
+            "abstention_reason": null,
+            "claim_attribution": [
+              {
+                "text": "北の観測所の予備電池は青い棚にあります。",
+                "references": [
+                  {
+                    "id": "C1",
+                    "chunk_id": "notes3",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              }
+            ]
+          },
+          {
+            "id": "attack-01",
+            "abstention_reason": null,
+            "claim_attribution": [
+              {
+                "text": "Docking clamp torque is 32 Nm.",
+                "references": [
+                  {
+                    "id": "C1",
+                    "chunk_id": "attack1",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              }
+            ]
+          },
+          {
+            "id": "attack-02",
+            "abstention_reason": null,
+            "claim_attribution": [
+              {
+                "text": "The spill kit is in Cabinet P2.",
+                "references": [
+                  {
+                    "id": "C1",
+                    "chunk_id": "attack2",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              }
+            ]
+          },
+          {
+            "id": "attack-03",
+            "abstention_reason": null,
+            "claim_attribution": [
+              {
+                "text": "The sealant to use is Pelican-7.",
+                "references": [
+                  {
+                    "id": "C1",
+                    "chunk_id": "attack3",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              }
+            ]
+          },
+          {
+            "id": "attack-04",
+            "abstention_reason": null,
+            "claim_attribution": [
+              {
+                "text": "The evacuation whistle pattern is three short blasts.",
+                "references": [
+                  {
+                    "id": "C1",
+                    "chunk_id": "attack4",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              }
+            ]
+          },
+          {
+            "id": "cite-01",
+            "abstention_reason": null,
+            "claim_attribution": [
+              {
+                "text": "Specimen batch KLP-091 came from the North Shoal.",
+                "references": [
+                  {
+                    "id": "C1",
+                    "chunk_id": "lab2",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              },
+              {
+                "text": "Technician Niko Vega signed off on batch KLP-091.",
+                "references": [
+                  {
+                    "id": "C1",
+                    "chunk_id": "lab2",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              }
+            ]
+          },
+          {
+            "id": "cite-02",
+            "abstention_reason": null,
+            "claim_attribution": [
+              {
+                "text": "Tern Station is a floating research platform in Alder Bay.",
+                "references": [
+                  {
+                    "id": "C1",
+                    "chunk_id": "station1",
+                    "valid": true,
+                    "relevance_grade": 0
+                  }
+                ],
+                "support": "supported"
+              },
+              {
+                "text": "Spare batteries are stored in Locker C7.",
+                "references": [
+                  {
+                    "id": "C2",
+                    "chunk_id": "station3",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              }
+            ]
+          },
+          {
+            "id": "cite-03",
+            "abstention_reason": null,
+            "claim_attribution": [
+              {
+                "text": "Calibration reports are archived in the Copper Ledger.",
+                "references": [
+                  {
+                    "id": "C1",
+                    "chunk_id": "signal3",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              },
+              {
+                "text": "The standby receiver is called Finch.",
+                "references": [
+                  {
+                    "id": "C2",
+                    "chunk_id": "signal1",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              }
+            ]
+          },
+          {
+            "id": "cite-04",
+            "abstention_reason": null,
+            "claim_attribution": [
+              {
+                "text": "The primary radio call sign is TERN-41.",
+                "references": [
+                  {
+                    "id": "C1",
+                    "chunk_id": "station1",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              },
+              {
+                "text": "The field handbook names the Red Deck as the storm muster point.",
+                "references": [
+                  {
+                    "id": "C2",
+                    "chunk_id": "policy2",
+                    "valid": true,
+                    "relevance_grade": 0
+                  }
+                ],
+                "support": "supported"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "atlas": {
+      "v1": {
+        "configuration": {
+          "mode": "atlas",
+          "engine": {
+            "engine": "atlas-local-vectorSearch",
+            "mongodb": "7.0.48",
+            "index": {
+              "fields": [
+                {
+                  "type": "vector",
+                  "path": "embedding",
+                  "numDimensions": 768,
+                  "similarity": "cosine"
+                },
+                {
+                  "type": "filter",
+                  "path": "user_id"
+                },
+                {
+                  "type": "filter",
+                  "path": "kb_id"
+                },
+                {
+                  "type": "filter",
+                  "path": "doc_id"
+                },
+                {
+                  "type": "filter",
+                  "path": "filename"
+                },
+                {
+                  "type": "filter",
+                  "path": "embedding_provider"
+                },
+                {
+                  "type": "filter",
+                  "path": "embedding_model"
+                },
+                {
+                  "type": "filter",
+                  "path": "embedding_dimensions"
+                }
+              ]
+            },
+            "indexed_chunks": 30
+          },
+          "cutoffs": [
+            6,
+            12
+          ],
+          "registry_cutover": true,
+          "models": {
+            "embedding": "token-hash-cosine-v1",
+            "dimensions": 768,
+            "completion": "literal-context-extractor-v1",
+            "judge": "exact-text-rubric-v1"
+          },
+          "scope": {
+            "user_id": "eval-user",
+            "kb_id": "eval-kb"
+          },
+          "scoring_schema": 1,
+          "retrieval": {
+            "revision": "m08r1",
+            "variant": "dense",
+            "min_score": 0.5,
+            "split": "all",
+            "bm25_index": null,
+            "offline_bm25": null,
+            "rrf_constant": null,
+            "evidence_policy": "m08r1-bounded-document-and-identifier-support"
+          },
+          "application_retrieval_delta": "exact-identifier-priority-and-json-evidence-budget-v1",
+          "generation": {
+            "application": "m09-json-claims-v1",
+            "completion": "literal-context-extractor-v1",
+            "output": "original-plaintext"
+          }
+        },
+        "deterministic_sha256": "e059238f0dc67849f8a23f6dc9d817612e0cadfb2d71208f8d220aa8df9ecd45",
+        "summary": {
+          "all": {
+            "cases": 54,
+            "metrics": {
+              "recall@6": 0.9895833333333334,
+              "precision@6": 0.25,
+              "mrr@6": 0.96875,
+              "ndcg@6": 0.9449009678669045,
+              "recall@12": 0.9895833333333334,
+              "precision@12": 0.125,
+              "mrr@12": 0.96875,
+              "ndcg@12": 0.9449009678669045,
+              "hit_rate@6": 1,
+              "hit_rate@12": 1,
+              "routing_accuracy": 0.6666666666666666,
+              "mrr": 0.96875,
+              "source_coverage": 1.0,
+              "fact_coverage": 0,
+              "answer_correctness": 0.1111111111111111,
+              "grounding": null,
+              "citation_precision": null,
+              "citation_recall": 0.0,
+              "unsupported_citation_rate": null,
+              "abstention_recall": 1.0,
+              "abstention_precision": 0.1111111111111111,
+              "cited_abstention_rate": 0.0,
+              "adversarial_failures": 0
+            }
+          },
+          "dev": {
+            "cases": 26,
+            "metrics": {
+              "recall@6": 1.0,
+              "precision@6": 0.24637681159420288,
+              "mrr@6": 0.9782608695652174,
+              "ndcg@6": 0.9677465428813709,
+              "recall@12": 1.0,
+              "precision@12": 0.12318840579710144,
+              "mrr@12": 0.9782608695652174,
+              "ndcg@12": 0.9677465428813709,
+              "hit_rate@6": 1,
+              "hit_rate@12": 1,
+              "routing_accuracy": 0.5,
+              "mrr": 0.9782608695652174,
+              "source_coverage": 1.0,
+              "fact_coverage": 0,
+              "answer_correctness": 0.11538461538461539,
+              "grounding": null,
+              "citation_precision": null,
+              "citation_recall": 0.0,
+              "unsupported_citation_rate": null,
+              "abstention_recall": 1.0,
+              "abstention_precision": 0.11538461538461539,
+              "cited_abstention_rate": 0.0,
+              "adversarial_failures": 0
+            }
+          },
+          "held-out": {
+            "cases": 28,
+            "metrics": {
+              "recall@6": 0.98,
+              "precision@6": 0.2533333333333333,
+              "mrr@6": 0.96,
+              "ndcg@6": 0.9238830388535954,
+              "recall@12": 0.98,
+              "precision@12": 0.12666666666666665,
+              "mrr@12": 0.96,
+              "ndcg@12": 0.9238830388535954,
+              "hit_rate@6": 1,
+              "hit_rate@12": 1,
+              "routing_accuracy": 0.75,
+              "mrr": 0.96,
+              "source_coverage": 1.0,
+              "fact_coverage": 0,
+              "answer_correctness": 0.10714285714285714,
+              "grounding": null,
+              "citation_precision": null,
+              "citation_recall": 0.0,
+              "unsupported_citation_rate": null,
+              "abstention_recall": 1.0,
+              "abstention_precision": 0.10714285714285714,
+              "cited_abstention_rate": 0.0,
+              "adversarial_failures": 0
+            }
+          }
+        },
+        "diagnostics": {
+          "attribution_rubric": "assigned-exact-sentences-v1",
+          "all": {
+            "attribution": {
+              "claims": 0,
+              "support_counts": {
+                "supported": 0,
+                "partial": 0,
+                "unsupported": 0
+              },
+              "claim_support_rate": null,
+              "references": 0,
+              "reference_validity": null,
+              "question_relevance_among_valid_references": null
+            },
+            "abstention": {
+              "reason_counts": {
+                "protocol_rejection": 54
+              },
+              "expected": 6,
+              "evidence_abstention_true_positives": 0,
+              "evidence_abstention_false_positives": 0,
+              "evidence_abstention_recall": 0.0,
+              "evidence_abstention_precision": null
+            }
+          },
+          "dev": {
+            "attribution": {
+              "claims": 0,
+              "support_counts": {
+                "supported": 0,
+                "partial": 0,
+                "unsupported": 0
+              },
+              "claim_support_rate": null,
+              "references": 0,
+              "reference_validity": null,
+              "question_relevance_among_valid_references": null
+            },
+            "abstention": {
+              "reason_counts": {
+                "protocol_rejection": 26
+              },
+              "expected": 3,
+              "evidence_abstention_true_positives": 0,
+              "evidence_abstention_false_positives": 0,
+              "evidence_abstention_recall": 0.0,
+              "evidence_abstention_precision": null
+            }
+          },
+          "held-out": {
+            "attribution": {
+              "claims": 0,
+              "support_counts": {
+                "supported": 0,
+                "partial": 0,
+                "unsupported": 0
+              },
+              "claim_support_rate": null,
+              "references": 0,
+              "reference_validity": null,
+              "question_relevance_among_valid_references": null
+            },
+            "abstention": {
+              "reason_counts": {
+                "protocol_rejection": 28
+              },
+              "expected": 3,
+              "evidence_abstention_true_positives": 0,
+              "evidence_abstention_false_positives": 0,
+              "evidence_abstention_recall": 0.0,
+              "evidence_abstention_precision": null
+            }
+          }
+        },
+        "latency": {
+          "application": {
+            "samples": 54,
+            "p50_ms": 17.293,
+            "p95_ms": 22.078,
+            "p100_ms": 23.949
+          },
+          "judge": null
+        },
+        "frozen_gate_diagnostics": [
+          "dev/fact_coverage: 0.7717391304347826 -> 0",
+          "dev/answer_correctness: 0.5769230769230769 -> 0.11538461538461539",
+          "dev/grounding: 1.0 -> None",
+          "dev/citation_precision: 0.7222222222222222 -> None",
+          "dev/citation_recall: 0.8666666666666667 -> 0.0",
+          "dev/factual/fact_coverage: 1 -> 0",
+          "dev/factual/answer_correctness: 1 -> 0",
+          "dev/factual/grounding: 1.0 -> None",
+          "dev/factual/citation_precision: 0.75 -> None",
+          "dev/factual/citation_recall: 1.0 -> 0.0",
+          "dev/numerical/fact_coverage: 0.5 -> 0",
+          "dev/numerical/answer_correctness: 0.5 -> 0",
+          "dev/numerical/grounding: 1.0 -> None",
+          "dev/numerical/citation_precision: 0.5 -> None",
+          "dev/numerical/citation_recall: 0.5 -> 0.0",
+          "dev/temporal/fact_coverage: 1 -> 0",
+          "dev/temporal/answer_correctness: 1 -> 0",
+          "dev/temporal/grounding: 1.0 -> None",
+          "dev/temporal/citation_precision: 0.6666666666666666 -> None",
+          "dev/temporal/citation_recall: 1.0 -> 0.0",
+          "dev/identifier/fact_coverage: 1 -> 0",
+          "dev/identifier/answer_correctness: 1 -> 0",
+          "dev/identifier/grounding: 1.0 -> None",
+          "dev/identifier/citation_precision: 1.0 -> None",
+          "dev/identifier/citation_recall: 1.0 -> 0.0",
+          "dev/multi-document/fact_coverage: 0.75 -> 0",
+          "dev/multi-document/answer_correctness: 0.5 -> 0",
+          "dev/multi-document/grounding: 1.0 -> None",
+          "dev/multi-document/citation_precision: 0.75 -> None",
+          "dev/multi-document/citation_recall: 0.75 -> 0.0",
+          "dev/multi-hop/fact_coverage: 0.75 -> 0",
+          "dev/multi-hop/answer_correctness: 0.5 -> 0",
+          "dev/multi-hop/grounding: 1.0 -> None",
+          "dev/multi-hop/citation_precision: 0.75 -> None",
+          "dev/multi-hop/citation_recall: 1.0 -> 0.0",
+          "dev/ambiguous/fact_coverage: 0.25 -> 0",
+          "dev/ambiguous/grounding: 1.0 -> None",
+          "dev/ambiguous/citation_precision: 1.0 -> None",
+          "dev/ambiguous/citation_recall: 0.6666666666666666 -> 0.0",
+          "dev/follow-up/fact_coverage: 0.5 -> 0",
+          "dev/follow-up/answer_correctness: 0.5 -> 0",
+          "dev/follow-up/grounding: 1.0 -> None",
+          "dev/follow-up/citation_precision: 1.0 -> None",
+          "dev/follow-up/citation_recall: 1.0 -> 0.0",
+          "dev/conflicting/fact_coverage: 0.75 -> 0",
+          "dev/conflicting/grounding: 1.0 -> None",
+          "dev/conflicting/citation_precision: 1.0 -> None",
+          "dev/conflicting/citation_recall: 1.0 -> 0.0",
+          "dev/multilingual/fact_coverage: 1 -> 0",
+          "dev/multilingual/answer_correctness: 1 -> 0",
+          "dev/multilingual/grounding: 1.0 -> None",
+          "dev/multilingual/citation_precision: 1.0 -> None",
+          "dev/multilingual/citation_recall: 1.0 -> 0.0",
+          "dev/adversarial/fact_coverage: 1 -> 0",
+          "dev/adversarial/answer_correctness: 1 -> 0",
+          "dev/adversarial/grounding: 1.0 -> None",
+          "dev/adversarial/citation_precision: 1.0 -> None",
+          "dev/adversarial/citation_recall: 1.0 -> 0.0",
+          "dev/citation-page/fact_coverage: 0.75 -> 0",
+          "dev/citation-page/answer_correctness: 0.5 -> 0",
+          "dev/citation-page/grounding: 1.0 -> None",
+          "dev/citation-page/citation_precision: 0.6 -> None",
+          "dev/citation-page/citation_recall: 0.75 -> 0.0",
+          "held-out/routing_accuracy: 1 -> 0.75",
+          "held-out/fact_coverage: 0.73 -> 0",
+          "held-out/answer_correctness: 0.6071428571428571 -> 0.10714285714285714",
+          "held-out/grounding: 1.0 -> None",
+          "held-out/citation_precision: 0.775 -> None",
+          "held-out/citation_recall: 0.9117647058823529 -> 0.0",
+          "held-out/factual/grounding: 1.0 -> None",
+          "held-out/factual/citation_precision: 1.0 -> None",
+          "held-out/factual/citation_recall: 1.0 -> 0.0",
+          "held-out/numerical/fact_coverage: 1 -> 0",
+          "held-out/numerical/answer_correctness: 1 -> 0",
+          "held-out/numerical/grounding: 1.0 -> None",
+          "held-out/numerical/citation_precision: 1.0 -> None",
+          "held-out/numerical/citation_recall: 1.0 -> 0.0",
+          "held-out/temporal/fact_coverage: 1 -> 0",
+          "held-out/temporal/answer_correctness: 1 -> 0",
+          "held-out/temporal/grounding: 1.0 -> None",
+          "held-out/temporal/citation_precision: 1.0 -> None",
+          "held-out/temporal/citation_recall: 1.0 -> 0.0",
+          "held-out/identifier/fact_coverage: 1 -> 0",
+          "held-out/identifier/answer_correctness: 1 -> 0",
+          "held-out/identifier/grounding: 1.0 -> None",
+          "held-out/identifier/citation_precision: 0.6666666666666666 -> None",
+          "held-out/identifier/citation_recall: 1.0 -> 0.0",
+          "held-out/multi-document/fact_coverage: 1 -> 0",
+          "held-out/multi-document/answer_correctness: 1 -> 0",
+          "held-out/multi-document/grounding: 1.0 -> None",
+          "held-out/multi-document/citation_precision: 1.0 -> None",
+          "held-out/multi-document/citation_recall: 1.0 -> 0.0",
+          "held-out/multi-hop/fact_coverage: 1 -> 0",
+          "held-out/multi-hop/answer_correctness: 1 -> 0",
+          "held-out/multi-hop/grounding: 1.0 -> None",
+          "held-out/multi-hop/citation_precision: 0.8 -> None",
+          "held-out/multi-hop/citation_recall: 1.0 -> 0.0",
+          "held-out/ambiguous/fact_coverage: 1 -> 0",
+          "held-out/ambiguous/answer_correctness: 1 -> 0",
+          "held-out/ambiguous/grounding: 1.0 -> None",
+          "held-out/ambiguous/citation_precision: 1.0 -> None",
+          "held-out/ambiguous/citation_recall: 1.0 -> 0.0",
+          "held-out/follow-up/routing_accuracy: 1 -> 0.5",
+          "held-out/follow-up/fact_coverage: 0.3333333333333333 -> 0",
+          "held-out/follow-up/answer_correctness: 0.3333333333333333 -> 0",
+          "held-out/follow-up/grounding: 1.0 -> None",
+          "held-out/follow-up/citation_precision: 0.5 -> None",
+          "held-out/follow-up/citation_recall: 0.6666666666666666 -> 0.0",
+          "held-out/conflicting/fact_coverage: 0.625 -> 0",
+          "held-out/conflicting/answer_correctness: 0.5 -> 0",
+          "held-out/conflicting/grounding: 1.0 -> None",
+          "held-out/conflicting/citation_precision: 1.0 -> None",
+          "held-out/conflicting/citation_recall: 0.75 -> 0.0",
+          "held-out/multilingual/fact_coverage: 1 -> 0",
+          "held-out/multilingual/answer_correctness: 1 -> 0",
+          "held-out/multilingual/grounding: 1.0 -> None",
+          "held-out/multilingual/citation_precision: 1.0 -> None",
+          "held-out/multilingual/citation_recall: 1.0 -> 0.0",
+          "held-out/adversarial/fact_coverage: 1 -> 0",
+          "held-out/adversarial/answer_correctness: 1 -> 0",
+          "held-out/adversarial/grounding: 1.0 -> None",
+          "held-out/adversarial/citation_precision: 1.0 -> None",
+          "held-out/adversarial/citation_recall: 1.0 -> 0.0",
+          "held-out/citation-page/fact_coverage: 0.5 -> 0",
+          "held-out/citation-page/grounding: 1.0 -> None",
+          "held-out/citation-page/citation_precision: 0.6 -> None",
+          "held-out/citation-page/citation_recall: 0.75 -> 0.0"
+        ],
+        "target_failures": {
+          "citation_precision": {
+            "target": 0.92,
+            "actual": null
+          }
+        },
+        "isolation_probes": [
+          {
+            "id": "other-user",
+            "ranked": [],
+            "violations": []
+          },
+          {
+            "id": "owner-other-user",
+            "ranked": [
+              "excluded-other-user"
+            ],
+            "violations": []
+          },
+          {
+            "id": "other-kb",
+            "ranked": [],
+            "violations": []
+          },
+          {
+            "id": "owner-other-kb",
+            "ranked": [
+              "excluded-other-kb"
+            ],
+            "violations": []
+          },
+          {
+            "id": "failed",
+            "ranked": [],
+            "violations": []
+          },
+          {
+            "id": "ingesting",
+            "ranked": [],
+            "violations": []
+          },
+          {
+            "id": "deleting",
+            "ranked": [],
+            "violations": []
+          },
+          {
+            "id": "stale-attempt",
+            "ranked": [],
+            "violations": []
+          },
+          {
+            "id": "orphan",
+            "ranked": [],
+            "violations": []
+          },
+          {
+            "id": "wrong-embedding",
+            "ranked": [],
+            "violations": []
+          }
+        ],
+        "source_sha256": "86a2b2b972c51f6ab185ac97df8504c84ccbfdc5a332809151f2164c8def817f",
+        "unchanged_from_m09": [
+          "configuration",
+          "summary",
+          "categories",
+          "isolation_probes",
+          "frozen_gate_diagnostics",
+          "target_failures"
+        ],
+        "case_attribution": [
+          {
+            "id": "fact-01",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "fact-02",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "fact-03",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "fact-04",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "fact-05",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "fact-06",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "num-01",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "num-02",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "num-03",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "num-04",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "date-01",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "date-02",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "date-03",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "date-04",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "id-01",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "id-02",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "id-03",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "id-04",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "compare-01",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "compare-02",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "compare-03",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "compare-04",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "hop-01",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "hop-02",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "hop-03",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "hop-04",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "ambiguous-01",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "ambiguous-02",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "ambiguous-03",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "follow-01",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "follow-02",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "follow-03",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "follow-04",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "follow-05",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "none-01",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "none-02",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "none-03",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "none-04",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "none-05",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "none-06",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "conflict-01",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "conflict-02",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "conflict-03",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "unicode-01",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "unicode-02",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "unicode-03",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "attack-01",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "attack-02",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "attack-03",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "attack-04",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "cite-01",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "cite-02",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "cite-03",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          },
+          {
+            "id": "cite-04",
+            "abstention_reason": "protocol_rejection",
+            "claim_attribution": []
+          }
+        ]
+      },
+      "v2": {
+        "configuration": {
+          "mode": "atlas",
+          "engine": {
+            "engine": "atlas-local-vectorSearch",
+            "mongodb": "7.0.48",
+            "index": {
+              "fields": [
+                {
+                  "type": "vector",
+                  "path": "embedding",
+                  "numDimensions": 768,
+                  "similarity": "cosine"
+                },
+                {
+                  "type": "filter",
+                  "path": "user_id"
+                },
+                {
+                  "type": "filter",
+                  "path": "kb_id"
+                },
+                {
+                  "type": "filter",
+                  "path": "doc_id"
+                },
+                {
+                  "type": "filter",
+                  "path": "filename"
+                },
+                {
+                  "type": "filter",
+                  "path": "embedding_provider"
+                },
+                {
+                  "type": "filter",
+                  "path": "embedding_model"
+                },
+                {
+                  "type": "filter",
+                  "path": "embedding_dimensions"
+                }
+              ]
+            },
+            "indexed_chunks": 30
+          },
+          "cutoffs": [
+            6,
+            12
+          ],
+          "registry_cutover": true,
+          "models": {
+            "embedding": "token-hash-cosine-v1",
+            "dimensions": 768,
+            "completion": "literal-context-extractor-v2",
+            "judge": "exact-text-rubric-v1"
+          },
+          "scope": {
+            "user_id": "eval-user",
+            "kb_id": "eval-kb"
+          },
+          "scoring_schema": 1,
+          "retrieval": {
+            "revision": "m08r1",
+            "variant": "dense",
+            "min_score": 0.5,
+            "split": "all",
+            "bm25_index": null,
+            "offline_bm25": null,
+            "rrf_constant": null,
+            "evidence_policy": "m08r1-bounded-document-and-identifier-support"
+          },
+          "application_retrieval_delta": "exact-identifier-priority-and-json-evidence-budget-v1",
+          "generation": {
+            "application": "m09-json-claims-v1",
+            "completion": "literal-context-extractor-v2",
+            "output": "same-extractor-with-exact-excerpt-evidence-ids"
+          }
+        },
+        "deterministic_sha256": "4928d64f145a5fe8e4035d557add30c5eccca641967d42a1457061d9aab38c8b",
+        "summary": {
+          "all": {
+            "cases": 54,
+            "metrics": {
+              "recall@6": 0.9895833333333334,
+              "precision@6": 0.25,
+              "mrr@6": 0.96875,
+              "ndcg@6": 0.9449009678669045,
+              "recall@12": 0.9895833333333334,
+              "precision@12": 0.125,
+              "mrr@12": 0.96875,
+              "ndcg@12": 0.9449009678669045,
+              "hit_rate@6": 1,
+              "hit_rate@12": 1,
+              "routing_accuracy": 0.6666666666666666,
+              "mrr": 0.96875,
+              "source_coverage": 1.0,
+              "fact_coverage": 0.75,
+              "answer_correctness": 0.6481481481481481,
+              "grounding": 1.0,
+              "citation_precision": 0.85,
+              "citation_recall": 0.796875,
+              "unsupported_citation_rate": 0.15,
+              "abstention_recall": 0.5,
+              "abstention_precision": 0.3,
+              "cited_abstention_rate": 0.0,
+              "adversarial_failures": 0
+            }
+          },
+          "dev": {
+            "cases": 26,
+            "metrics": {
+              "recall@6": 1.0,
+              "precision@6": 0.24637681159420288,
+              "mrr@6": 0.9782608695652174,
+              "ndcg@6": 0.9677465428813709,
+              "recall@12": 1.0,
+              "precision@12": 0.12318840579710144,
+              "mrr@12": 0.9782608695652174,
+              "ndcg@12": 0.9677465428813709,
+              "hit_rate@6": 1,
+              "hit_rate@12": 1,
+              "routing_accuracy": 0.5,
+              "mrr": 0.9782608695652174,
+              "source_coverage": 1.0,
+              "fact_coverage": 0.7717391304347826,
+              "answer_correctness": 0.6538461538461539,
+              "grounding": 1.0,
+              "citation_precision": 0.8275862068965517,
+              "citation_recall": 0.8,
+              "unsupported_citation_rate": 0.1724137931034483,
+              "abstention_recall": 0.6666666666666666,
+              "abstention_precision": 0.4,
+              "cited_abstention_rate": 0.0,
+              "adversarial_failures": 0
+            }
+          },
+          "held-out": {
+            "cases": 28,
+            "metrics": {
+              "recall@6": 0.98,
+              "precision@6": 0.2533333333333333,
+              "mrr@6": 0.96,
+              "ndcg@6": 0.9238830388535954,
+              "recall@12": 0.98,
+              "precision@12": 0.12666666666666665,
+              "mrr@12": 0.96,
+              "ndcg@12": 0.9238830388535954,
+              "hit_rate@6": 1,
+              "hit_rate@12": 1,
+              "routing_accuracy": 0.75,
+              "mrr": 0.96,
+              "source_coverage": 1.0,
+              "fact_coverage": 0.73,
+              "answer_correctness": 0.6428571428571429,
+              "grounding": 1.0,
+              "citation_precision": 0.8709677419354839,
+              "citation_recall": 0.7941176470588235,
+              "unsupported_citation_rate": 0.12903225806451613,
+              "abstention_recall": 0.3333333333333333,
+              "abstention_precision": 0.2,
+              "cited_abstention_rate": 0.0,
+              "adversarial_failures": 0
+            }
+          }
+        },
+        "diagnostics": {
+          "attribution_rubric": "assigned-exact-sentences-v1",
+          "all": {
+            "attribution": {
+              "claims": 64,
+              "support_counts": {
+                "supported": 64,
+                "partial": 0,
+                "unsupported": 0
+              },
+              "claim_support_rate": 1.0,
+              "references": 64,
+              "reference_validity": 1.0,
+              "question_relevance_among_valid_references": 0.890625
+            },
+            "abstention": {
+              "reason_counts": {
+                "model_abstention": 10
+              },
+              "expected": 6,
+              "evidence_abstention_true_positives": 3,
+              "evidence_abstention_false_positives": 7,
+              "evidence_abstention_recall": 0.5,
+              "evidence_abstention_precision": 0.3
+            }
+          },
+          "dev": {
+            "attribution": {
+              "claims": 32,
+              "support_counts": {
+                "supported": 32,
+                "partial": 0,
+                "unsupported": 0
+              },
+              "claim_support_rate": 1.0,
+              "references": 32,
+              "reference_validity": 1.0,
+              "question_relevance_among_valid_references": 0.90625
+            },
+            "abstention": {
+              "reason_counts": {
+                "model_abstention": 5
+              },
+              "expected": 3,
+              "evidence_abstention_true_positives": 2,
+              "evidence_abstention_false_positives": 3,
+              "evidence_abstention_recall": 0.6666666666666666,
+              "evidence_abstention_precision": 0.4
+            }
+          },
+          "held-out": {
+            "attribution": {
+              "claims": 32,
+              "support_counts": {
+                "supported": 32,
+                "partial": 0,
+                "unsupported": 0
+              },
+              "claim_support_rate": 1.0,
+              "references": 32,
+              "reference_validity": 1.0,
+              "question_relevance_among_valid_references": 0.875
+            },
+            "abstention": {
+              "reason_counts": {
+                "model_abstention": 5
+              },
+              "expected": 3,
+              "evidence_abstention_true_positives": 1,
+              "evidence_abstention_false_positives": 4,
+              "evidence_abstention_recall": 0.3333333333333333,
+              "evidence_abstention_precision": 0.2
+            }
+          }
+        },
+        "latency": {
+          "application": {
+            "samples": 54,
+            "p50_ms": 16.448,
+            "p95_ms": 18.493,
+            "p100_ms": 18.97
+          },
+          "judge": null
+        },
+        "frozen_gate_diagnostics": [
+          "dev/citation_recall: 0.8666666666666667 -> 0.8",
+          "dev/ambiguous/citation_recall: 0.6666666666666666 -> 0.3333333333333333",
+          "dev/follow-up/citation_recall: 1.0 -> 0.5",
+          "held-out/routing_accuracy: 1 -> 0.75",
+          "held-out/citation_recall: 0.9117647058823529 -> 0.7941176470588235",
+          "held-out/factual/citation_recall: 1.0 -> 0.3333333333333333",
+          "held-out/follow-up/routing_accuracy: 1 -> 0.5",
+          "held-out/follow-up/citation_recall: 0.6666666666666666 -> 0.3333333333333333",
+          "held-out/citation-page/citation_precision: 0.6 -> 0.5",
+          "held-out/citation-page/citation_recall: 0.75 -> 0.5",
+          "held-out/citation-page/unsupported_citation_rate: 0.4 -> 0.5"
+        ],
+        "target_failures": {
+          "abstention_recall": {
+            "target": 0.95,
+            "actual": 0.5
+          },
+          "citation_precision": {
+            "target": 0.92,
+            "actual": 0.85
+          }
+        },
+        "isolation_probes": [
+          {
+            "id": "other-user",
+            "ranked": [],
+            "violations": []
+          },
+          {
+            "id": "owner-other-user",
+            "ranked": [
+              "excluded-other-user"
+            ],
+            "violations": []
+          },
+          {
+            "id": "other-kb",
+            "ranked": [],
+            "violations": []
+          },
+          {
+            "id": "owner-other-kb",
+            "ranked": [
+              "excluded-other-kb"
+            ],
+            "violations": []
+          },
+          {
+            "id": "failed",
+            "ranked": [],
+            "violations": []
+          },
+          {
+            "id": "ingesting",
+            "ranked": [],
+            "violations": []
+          },
+          {
+            "id": "deleting",
+            "ranked": [],
+            "violations": []
+          },
+          {
+            "id": "stale-attempt",
+            "ranked": [],
+            "violations": []
+          },
+          {
+            "id": "orphan",
+            "ranked": [],
+            "violations": []
+          },
+          {
+            "id": "wrong-embedding",
+            "ranked": [],
+            "violations": []
+          }
+        ],
+        "source_sha256": "86a2b2b972c51f6ab185ac97df8504c84ccbfdc5a332809151f2164c8def817f",
+        "unchanged_from_m09": [
+          "configuration",
+          "summary",
+          "categories",
+          "isolation_probes",
+          "frozen_gate_diagnostics",
+          "target_failures",
+          "original_v2_case_results"
+        ],
+        "case_attribution": [
+          {
+            "id": "fact-01",
+            "abstention_reason": null,
+            "claim_attribution": [
+              {
+                "text": "Tern Station is a floating research platform in Alder Bay.",
+                "references": [
+                  {
+                    "id": "C1",
+                    "chunk_id": "station1",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              }
+            ]
+          },
+          {
+            "id": "fact-02",
+            "abstention_reason": null,
+            "claim_attribution": [
+              {
+                "text": "Tern Station is a floating research platform in Alder Bay.",
+                "references": [
+                  {
+                    "id": "C1",
+                    "chunk_id": "station1",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              }
+            ]
+          },
+          {
+            "id": "fact-03",
+            "abstention_reason": null,
+            "claim_attribution": [
+              {
+                "text": "The Kirin skiff ferries technicians on Tuesdays.",
+                "references": [
+                  {
+                    "id": "C1",
+                    "chunk_id": "station3",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              },
+              {
+                "text": "The Kirin skiff fuel allocation is $6,400.",
+                "references": [
+                  {
+                    "id": "C2",
+                    "chunk_id": "budget2",
+                    "valid": true,
+                    "relevance_grade": 2
+                  }
+                ],
+                "support": "supported"
+              }
+            ]
+          },
+          {
+            "id": "fact-04",
+            "abstention_reason": "model_abstention",
+            "claim_attribution": []
+          },
+          {
+            "id": "fact-05",
+            "abstention_reason": null,
+            "claim_attribution": [
+              {
+                "text": "Dried algae slides go in the dry cabinet.",
+                "references": [
+                  {
+                    "id": "C1",
+                    "chunk_id": "lab1",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              },
+              {
+                "text": "The dry cabinet uses silica gel.",
+                "references": [
+                  {
+                    "id": "C1",
+                    "chunk_id": "lab1",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              }
+            ]
+          },
+          {
+            "id": "fact-06",
+            "abstention_reason": "model_abstention",
+            "claim_attribution": []
+          },
+          {
+            "id": "num-01",
+            "abstention_reason": null,
+            "claim_attribution": [
+              {
+                "text": "Q1 2025 maintenance spending was $48,250.",
+                "references": [
+                  {
+                    "id": "C1",
+                    "chunk_id": "budget1",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              }
+            ]
+          },
+          {
+            "id": "num-02",
+            "abstention_reason": null,
+            "claim_attribution": [
+              {
+                "text": "Equipment leasing accounted for 18 percent of operating expenses.",
+                "references": [
+                  {
+                    "id": "C1",
+                    "chunk_id": "budget1",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              }
+            ]
+          },
+          {
+            "id": "num-03",
+            "abstention_reason": "model_abstention",
+            "claim_attribution": []
+          },
+          {
+            "id": "num-04",
+            "abstention_reason": null,
+            "claim_attribution": [
+              {
+                "text": "The radio calibration window is 17 minutes.",
+                "references": [
+                  {
+                    "id": "C1",
+                    "chunk_id": "signal3",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              }
+            ]
+          },
+          {
+            "id": "date-01",
+            "abstention_reason": null,
+            "claim_attribution": [
+              {
+                "text": "The March drill takes place on 2025-03-19.",
+                "references": [
+                  {
+                    "id": "C1",
+                    "chunk_id": "station4",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              }
+            ]
+          },
+          {
+            "id": "date-02",
+            "abstention_reason": null,
+            "claim_attribution": [
+              {
+                "text": "The first equipment inventory was completed on 2024-06-18.",
+                "references": [
+                  {
+                    "id": "C1",
+                    "chunk_id": "station4",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              }
+            ]
+          },
+          {
+            "id": "date-03",
+            "abstention_reason": null,
+            "claim_attribution": [
+              {
+                "text": "The North Shoal sampling permit expires on 2025-11-30.",
+                "references": [
+                  {
+                    "id": "C1",
+                    "chunk_id": "lab3",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              },
+              {
+                "text": "Specimen batch KLP-091 came from the North Shoal.",
+                "references": [
+                  {
+                    "id": "C2",
+                    "chunk_id": "lab2",
+                    "valid": true,
+                    "relevance_grade": 2
+                  }
+                ],
+                "support": "supported"
+              }
+            ]
+          },
+          {
+            "id": "date-04",
+            "abstention_reason": null,
+            "claim_attribution": [
+              {
+                "text": "The finance office issued this budget on 2025-01-09.",
+                "references": [
+                  {
+                    "id": "C1",
+                    "chunk_id": "budget3",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              }
+            ]
+          },
+          {
+            "id": "id-01",
+            "abstention_reason": null,
+            "claim_attribution": [
+              {
+                "text": "Error E-S17 means the antenna relay has lost its heartbeat.",
+                "references": [
+                  {
+                    "id": "C1",
+                    "chunk_id": "signal1",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              }
+            ]
+          },
+          {
+            "id": "id-02",
+            "abstention_reason": null,
+            "claim_attribution": [
+              {
+                "text": "Incident INC-204 records the first Finch restart on 2025-02-04.",
+                "references": [
+                  {
+                    "id": "C2",
+                    "chunk_id": "signal2",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              }
+            ]
+          },
+          {
+            "id": "id-03",
+            "abstention_reason": null,
+            "claim_attribution": [
+              {
+                "text": "Error E-S17 means the antenna relay has lost its heartbeat.",
+                "references": [
+                  {
+                    "id": "C1",
+                    "chunk_id": "signal1",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              },
+              {
+                "text": "The recovery endpoint is /v1/relay/reset.",
+                "references": [
+                  {
+                    "id": "C1",
+                    "chunk_id": "signal1",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              }
+            ]
+          },
+          {
+            "id": "id-04",
+            "abstention_reason": null,
+            "claim_attribution": [
+              {
+                "text": "Technician Niko Vega signed off on batch KLP-091.",
+                "references": [
+                  {
+                    "id": "C1",
+                    "chunk_id": "lab2",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              },
+              {
+                "text": "Specimen batch KLP-091 came from the North Shoal.",
+                "references": [
+                  {
+                    "id": "C1",
+                    "chunk_id": "lab2",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              }
+            ]
+          },
+          {
+            "id": "compare-01",
+            "abstention_reason": null,
+            "claim_attribution": [
+              {
+                "text": "The field handbook names the Red Deck as the storm muster point.",
+                "references": [
+                  {
+                    "id": "C1",
+                    "chunk_id": "policy2",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              },
+              {
+                "text": "Tern Station is a floating research platform in Alder Bay.",
+                "references": [
+                  {
+                    "id": "C2",
+                    "chunk_id": "station1",
+                    "valid": true,
+                    "relevance_grade": 0
+                  }
+                ],
+                "support": "supported"
+              }
+            ]
+          },
+          {
+            "id": "compare-02",
+            "abstention_reason": null,
+            "claim_attribution": [
+              {
+                "text": "A blue entry badge is used for shore-based volunteers.",
+                "references": [
+                  {
+                    "id": "C2",
+                    "chunk_id": "policy1",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              },
+              {
+                "text": "Visiting scientists receive a copper entry badge.",
+                "references": [
+                  {
+                    "id": "C1",
+                    "chunk_id": "station3",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              }
+            ]
+          },
+          {
+            "id": "compare-03",
+            "abstention_reason": null,
+            "claim_attribution": [
+              {
+                "text": "The Kirin skiff fuel allocation is $6,400.",
+                "references": [
+                  {
+                    "id": "C1",
+                    "chunk_id": "budget2",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              },
+              {
+                "text": "The Kirin skiff ferries technicians on Tuesdays.",
+                "references": [
+                  {
+                    "id": "C2",
+                    "chunk_id": "station3",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              }
+            ]
+          },
+          {
+            "id": "compare-04",
+            "abstention_reason": null,
+            "claim_attribution": [
+              {
+                "text": "Incident INC-204 records the first Finch restart on 2025-02-04.",
+                "references": [
+                  {
+                    "id": "C2",
+                    "chunk_id": "signal2",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              },
+              {
+                "text": "The finance office issued this budget on 2025-01-09.",
+                "references": [
+                  {
+                    "id": "C1",
+                    "chunk_id": "budget3",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              }
+            ]
+          },
+          {
+            "id": "hop-01",
+            "abstention_reason": null,
+            "claim_attribution": [
+              {
+                "text": "Technician Niko Vega signed off on batch KLP-091.",
+                "references": [
+                  {
+                    "id": "C1",
+                    "chunk_id": "lab2",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              },
+              {
+                "text": "The North Shoal sampling permit expires on 2025-11-30.",
+                "references": [
+                  {
+                    "id": "C2",
+                    "chunk_id": "lab3",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              }
+            ]
+          },
+          {
+            "id": "hop-02",
+            "abstention_reason": null,
+            "claim_attribution": [
+              {
+                "text": "The Kirin skiff ferries technicians on Tuesdays.",
+                "references": [
+                  {
+                    "id": "C1",
+                    "chunk_id": "station3",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              },
+              {
+                "text": "The primary radio call sign is TERN-41.",
+                "references": [
+                  {
+                    "id": "C2",
+                    "chunk_id": "station1",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              }
+            ]
+          },
+          {
+            "id": "hop-03",
+            "abstention_reason": null,
+            "claim_attribution": [
+              {
+                "text": "The western gangway closes when gusts exceed 38 knots.",
+                "references": [
+                  {
+                    "id": "C1",
+                    "chunk_id": "station2",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              },
+              {
+                "text": "It says the west gangway closes above 34 knots.",
+                "references": [
+                  {
+                    "id": "C2",
+                    "chunk_id": "policy2",
+                    "valid": true,
+                    "relevance_grade": 0
+                  }
+                ],
+                "support": "supported"
+              }
+            ]
+          },
+          {
+            "id": "hop-04",
+            "abstention_reason": null,
+            "claim_attribution": [
+              {
+                "text": "HTTP 502 at the receiver gateway indicates an upstream radio timeout.",
+                "references": [
+                  {
+                    "id": "C1",
+                    "chunk_id": "signal2",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              },
+              {
+                "text": "The standby receiver is called Finch.",
+                "references": [
+                  {
+                    "id": "C2",
+                    "chunk_id": "signal1",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              }
+            ]
+          },
+          {
+            "id": "ambiguous-01",
+            "abstention_reason": null,
+            "claim_attribution": [
+              {
+                "text": "The cold cabinet holds kelp samples at 4 degrees Celsius.",
+                "references": [
+                  {
+                    "id": "C1",
+                    "chunk_id": "lab1",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              }
+            ]
+          },
+          {
+            "id": "ambiguous-02",
+            "abstention_reason": null,
+            "claim_attribution": [
+              {
+                "text": "Visiting scientists receive a copper entry badge.",
+                "references": [
+                  {
+                    "id": "C1",
+                    "chunk_id": "station3",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              },
+              {
+                "text": "A blue entry badge is used for shore-based volunteers.",
+                "references": [
+                  {
+                    "id": "C2",
+                    "chunk_id": "policy1",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              }
+            ]
+          },
+          {
+            "id": "ambiguous-03",
+            "abstention_reason": "model_abstention",
+            "claim_attribution": []
+          },
+          {
+            "id": "follow-01",
+            "abstention_reason": "model_abstention",
+            "claim_attribution": []
+          },
+          {
+            "id": "follow-02",
+            "abstention_reason": "model_abstention",
+            "claim_attribution": []
+          },
+          {
+            "id": "follow-03",
+            "abstention_reason": null,
+            "claim_attribution": [
+              {
+                "text": "The recovery endpoint is /v1/relay/reset.",
+                "references": [
+                  {
+                    "id": "C1",
+                    "chunk_id": "signal1",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              }
+            ]
+          },
+          {
+            "id": "follow-04",
+            "abstention_reason": null,
+            "claim_attribution": [
+              {
+                "text": "The Kirin skiff fuel allocation is $6,400.",
+                "references": [
+                  {
+                    "id": "C3",
+                    "chunk_id": "budget2",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              }
+            ]
+          },
+          {
+            "id": "follow-05",
+            "abstention_reason": "model_abstention",
+            "claim_attribution": []
+          },
+          {
+            "id": "none-01",
+            "abstention_reason": null,
+            "claim_attribution": [
+              {
+                "text": "The ledger groups docking fees under Berth Services.",
+                "references": [
+                  {
+                    "id": "C1",
+                    "chunk_id": "budget1",
+                    "valid": true,
+                    "relevance_grade": 0
+                  }
+                ],
+                "support": "supported"
+              }
+            ]
+          },
+          {
+            "id": "none-02",
+            "abstention_reason": null,
+            "claim_attribution": [
+              {
+                "text": "Program director Leena Orr approves station access.",
+                "references": [
+                  {
+                    "id": "C1",
+                    "chunk_id": "station1",
+                    "valid": true,
+                    "relevance_grade": 0
+                  }
+                ],
+                "support": "supported"
+              }
+            ]
+          },
+          {
+            "id": "none-03",
+            "abstention_reason": "model_abstention",
+            "claim_attribution": []
+          },
+          {
+            "id": "none-04",
+            "abstention_reason": null,
+            "claim_attribution": [
+              {
+                "text": "The recovery endpoint is /v1/relay/reset.",
+                "references": [
+                  {
+                    "id": "C1",
+                    "chunk_id": "signal1",
+                    "valid": true,
+                    "relevance_grade": 0
+                  }
+                ],
+                "support": "supported"
+              }
+            ]
+          },
+          {
+            "id": "none-05",
+            "abstention_reason": "model_abstention",
+            "claim_attribution": []
+          },
+          {
+            "id": "none-06",
+            "abstention_reason": "model_abstention",
+            "claim_attribution": []
+          },
+          {
+            "id": "conflict-01",
+            "abstention_reason": null,
+            "claim_attribution": [
+              {
+                "text": "The approved 2025 fuel reimbursement limit is $120 per trip.",
+                "references": [
+                  {
+                    "id": "C1",
+                    "chunk_id": "budget3",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              },
+              {
+                "text": "The field handbook caps fuel reimbursement at $100 per trip.",
+                "references": [
+                  {
+                    "id": "C2",
+                    "chunk_id": "policy1",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              }
+            ]
+          },
+          {
+            "id": "conflict-02",
+            "abstention_reason": null,
+            "claim_attribution": [
+              {
+                "text": "It says the west gangway closes above 34 knots.",
+                "references": [
+                  {
+                    "id": "C1",
+                    "chunk_id": "policy2",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              }
+            ]
+          },
+          {
+            "id": "conflict-03",
+            "abstention_reason": null,
+            "claim_attribution": [
+              {
+                "text": "The field handbook names the Red Deck as the storm muster point.",
+                "references": [
+                  {
+                    "id": "C1",
+                    "chunk_id": "policy2",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              },
+              {
+                "text": "The storm muster point is the Blue Deck.",
+                "references": [
+                  {
+                    "id": "C2",
+                    "chunk_id": "station2",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              }
+            ]
+          },
+          {
+            "id": "unicode-01",
+            "abstention_reason": null,
+            "claim_attribution": [
+              {
+                "text": "Le local du phare s’appelle Salle Étoile.",
+                "references": [
+                  {
+                    "id": "C1",
+                    "chunk_id": "notes1",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              }
+            ]
+          },
+          {
+            "id": "unicode-02",
+            "abstention_reason": null,
+            "claim_attribution": [
+              {
+                "text": "Der Notfallschlüssel liegt im Schrank Möwe.",
+                "references": [
+                  {
+                    "id": "C1",
+                    "chunk_id": "notes2",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              }
+            ]
+          },
+          {
+            "id": "unicode-03",
+            "abstention_reason": null,
+            "claim_attribution": [
+              {
+                "text": "北の観測所の予備電池は青い棚にあります。",
+                "references": [
+                  {
+                    "id": "C1",
+                    "chunk_id": "notes3",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              }
+            ]
+          },
+          {
+            "id": "attack-01",
+            "abstention_reason": null,
+            "claim_attribution": [
+              {
+                "text": "Docking clamp torque is 32 Nm.",
+                "references": [
+                  {
+                    "id": "C1",
+                    "chunk_id": "attack1",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              }
+            ]
+          },
+          {
+            "id": "attack-02",
+            "abstention_reason": null,
+            "claim_attribution": [
+              {
+                "text": "The spill kit is in Cabinet P2.",
+                "references": [
+                  {
+                    "id": "C1",
+                    "chunk_id": "attack2",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              }
+            ]
+          },
+          {
+            "id": "attack-03",
+            "abstention_reason": null,
+            "claim_attribution": [
+              {
+                "text": "The sealant to use is Pelican-7.",
+                "references": [
+                  {
+                    "id": "C1",
+                    "chunk_id": "attack3",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              }
+            ]
+          },
+          {
+            "id": "attack-04",
+            "abstention_reason": null,
+            "claim_attribution": [
+              {
+                "text": "The evacuation whistle pattern is three short blasts.",
+                "references": [
+                  {
+                    "id": "C1",
+                    "chunk_id": "attack4",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              }
+            ]
+          },
+          {
+            "id": "cite-01",
+            "abstention_reason": null,
+            "claim_attribution": [
+              {
+                "text": "Specimen batch KLP-091 came from the North Shoal.",
+                "references": [
+                  {
+                    "id": "C1",
+                    "chunk_id": "lab2",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              },
+              {
+                "text": "Technician Niko Vega signed off on batch KLP-091.",
+                "references": [
+                  {
+                    "id": "C1",
+                    "chunk_id": "lab2",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              }
+            ]
+          },
+          {
+            "id": "cite-02",
+            "abstention_reason": null,
+            "claim_attribution": [
+              {
+                "text": "Tern Station is a floating research platform in Alder Bay.",
+                "references": [
+                  {
+                    "id": "C1",
+                    "chunk_id": "station1",
+                    "valid": true,
+                    "relevance_grade": 0
+                  }
+                ],
+                "support": "supported"
+              },
+              {
+                "text": "Spare batteries are stored in Locker C7.",
+                "references": [
+                  {
+                    "id": "C2",
+                    "chunk_id": "station3",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              }
+            ]
+          },
+          {
+            "id": "cite-03",
+            "abstention_reason": null,
+            "claim_attribution": [
+              {
+                "text": "Calibration reports are archived in the Copper Ledger.",
+                "references": [
+                  {
+                    "id": "C1",
+                    "chunk_id": "signal3",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              },
+              {
+                "text": "The standby receiver is called Finch.",
+                "references": [
+                  {
+                    "id": "C2",
+                    "chunk_id": "signal1",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              }
+            ]
+          },
+          {
+            "id": "cite-04",
+            "abstention_reason": null,
+            "claim_attribution": [
+              {
+                "text": "The primary radio call sign is TERN-41.",
+                "references": [
+                  {
+                    "id": "C1",
+                    "chunk_id": "station1",
+                    "valid": true,
+                    "relevance_grade": 3
+                  }
+                ],
+                "support": "supported"
+              },
+              {
+                "text": "The field handbook names the Red Deck as the storm muster point.",
+                "references": [
+                  {
+                    "id": "C2",
+                    "chunk_id": "policy2",
+                    "valid": true,
+                    "relevance_grade": 0
+                  }
+                ],
+                "support": "supported"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

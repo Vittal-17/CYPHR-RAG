@@ -13,7 +13,7 @@ from app.domains.ingestion import (
 )
 from app.domains.retrieval import RetrievalService, match_target_document
 from app.domains.knowledge_bases import KnowledgeBaseService
-from config import IngestionSettings, load_environment
+from config import IngestionSettings, load_environment, retrieval_min_score
 from database import ensure_document_registry_indexes, is_valid_id, standalone_store
 from embeddings import standalone_clients as standalone_embeddings
 from llm_providers import standalone_clients as standalone_llm
@@ -36,7 +36,10 @@ def _standalone_ingestion(mongo, embeddings, settings):
 
 
 def _retrieval():
-    return RetrievalService(standalone_store(), standalone_embeddings(), standalone_llm(), standalone=True)
+    return RetrievalService(
+        standalone_store(), standalone_embeddings(), standalone_llm(),
+        standalone=True, min_score=retrieval_min_score(),
+    )
 
 
 async def process_and_store_document(filename, pdf_bytes, user_id, kb_id, doc_id=None, pre_insert_check=None):
@@ -71,8 +74,12 @@ async def process_and_store_document(filename, pdf_bytes, user_id, kb_id, doc_id
         return result
 
 
-async def generate_chat_response(query, user_id, kb_id, provider_id=None, model_id=None, chat_history=None, target_doc_id=None):
-    return await _retrieval().generate_chat_response(query, user_id, kb_id, provider_id, model_id, chat_history, target_doc_id)
+async def generate_chat_response(
+    query, user_id, kb_id, provider_id=None, model_id=None, chat_history=None, target_doc_id=None, *, structured=False,
+):
+    return await _retrieval().generate_chat_response(
+        query, user_id, kb_id, provider_id, model_id, chat_history, target_doc_id, structured=structured,
+    )
 
 
 async def condense_query_with_history(query, chat_history=None):

@@ -1,0 +1,2603 @@
+{
+  "development": {
+    "offline": {
+      "configuration": {
+        "mode": "offline",
+        "split": "development-only",
+        "embedding": {
+          "kind": "synthetic",
+          "model": "m08v-position-cosine-dev",
+          "dimensions": 768
+        },
+        "score_floor": 0.5,
+        "supplemental_limits": [
+          24,
+          120
+        ],
+        "source": {
+          "commit": "47ca1d6f602cd65c456d13846ad8cf26fa312d42",
+          "source_sha256": "5e56981b95c7fbdbec003c35e3341f092edbbc9d272cf6233e327c415843ba3a",
+          "source_files": {
+            "backend/app/domains/chat_answers.py": "eb14b954d2d4994e9f55f54a879699d54682a064f317abf329623acb6d8191f2",
+            "backend/app/domains/document_registry.py": "4c6e72662c7264515e2f4b5ce936491d6a10ff358f53e4f2e3d49b39882ccbd3",
+            "backend/app/domains/retrieval.py": "0f99637ae443d13a90c932cf3d78a7f1279c9d7338ab9785f3ce58537b9968fc",
+            "backend/config.py": "664f88edffc0cbfab60fc53fc2f2b15e533267c197c406abd76b8c9fc4e91228",
+            "backend/database.py": "e8712dc750b77b6a8183939113da3388014c31678e5a45670cc929f22cd693f6",
+            "backend/embeddings.py": "295f7c4443cf7ff87eba8aaaa367c32ba5c91b3f9bc3d720d281099d2b77d0ea",
+            "backend/llm_providers.py": "e3404fade88d4e6e35a1bb40de5e7e98e9916077af9ad69c070b241b096f3a8b",
+            "backend/requirements.txt": "d0c7a257e5b57df7af27fa23d3524683d86183df775e8fd3a041f5c7522d5ed0",
+            "backend/tests/evals/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "backend/tests/evals/adapters.py": "32ec76f201ed37f5a507788f54e5cb997084041334765c4565088c3357820425",
+            "backend/tests/evals/hosted_generation.py": "dc50c7f6fa7480fefd34e492c9431e3a03779520cf6797b213925a0a2729ad8c",
+            "backend/tests/evals/m08.py": "3b6666eb4ad46aa5c7f1fbfe70a3b9c6d42fbcf2610e0600d7548fb75a6dd615",
+            "backend/tests/evals/m08_chunking.py": "da079947e431ca8a1ce256ea449cf9e9444cad09ca812f72318f7392a95eba69",
+            "backend/tests/evals/m08v.py": "cf98965e56e84cde8bf9bd4859cded1dfad04d4d6511e10b74e97508906aaf6a",
+            "backend/tests/evals/m08v_fixtures.py": "7e42231130de446e3e29919f813888c7ab7746445386980a362dec1a98fc2627",
+            "backend/tests/evals/m09.py": "2d57e54bf1ec42672239d2162bfc6f7b6822bbc0fe11ea0ca6ac0332e854c684",
+            "backend/tests/evals/m09v.py": "f4c66512b69891aa9ffbe7bd3e792655f5e212eb17d4483c39c57a6700d66310",
+            "backend/tests/evals/m09v_checkpoint.py": "a21253b654cf7fa3c86bc13ebfa98370c15d40bf5d2bbbdf6fe7813c89acfbcd",
+            "backend/tests/evals/protocol.py": "8e65d3ede4fda4f24a6c41f26146ce7f6795575cc5b237ddb036b2e2c9faaf70",
+            "backend/tests/evals/run_eval.py": "9a740d21fce606d40a55b14d29886fe45f9e120a9379b1c01f49b57107026034",
+            "backend/tests/evals/scoring.py": "185abb1dd2e52dcfb0333bf489bb38ca1a6e138edac3682917915dfa4a4ce926",
+            "infra/atlas/vector_index.json": "127da48b4dac3254a5ccf2167515dedc8dff0a1d46dff4e8cc2015689c593f01"
+          },
+          "python": "3.14.10",
+          "host_os": "Linux",
+          "architecture": "x86_64",
+          "started_utc": "2026-11-29T08:52:33.802255+00:00"
+        }
+      },
+      "summary": {
+        "current": {
+          "latency": {
+            "samples": 8,
+            "p50_ms": 1.861,
+            "p95_ms": 3.761,
+            "p100_ms": 3.761
+          },
+          "candidates": {
+            "recall": 0.9285714285714286,
+            "precision": 0.2849702380952381,
+            "mrr": 0.875,
+            "source_coverage": 0.9285714285714286
+          },
+          "context": {
+            "recall": 0.7857142857142857,
+            "precision": 0.3095238095238095,
+            "mrr": 0.880952380952381,
+            "source_coverage": 0.7857142857142857
+          },
+          "context_bytes_total": 5136,
+          "isolation_violations": 0
+        },
+        "dense_score": {
+          "latency": {
+            "samples": 8,
+            "p50_ms": 0.079,
+            "p95_ms": 0.238,
+            "p100_ms": 0.238
+          },
+          "candidates": {
+            "recall": 1.0,
+            "precision": 0.29985119047619047,
+            "mrr": 0.875,
+            "source_coverage": 1.0
+          },
+          "context": {
+            "recall": 0.7857142857142857,
+            "precision": 0.3095238095238095,
+            "mrr": 0.880952380952381,
+            "source_coverage": 0.7857142857142857
+          },
+          "context_bytes_total": 5132,
+          "isolation_violations": 0
+        },
+        "score_diversity": {
+          "latency": {
+            "samples": 8,
+            "p50_ms": 0.13,
+            "p95_ms": 0.908,
+            "p100_ms": 0.908
+          },
+          "candidates": {
+            "recall": 1.0,
+            "precision": 0.29985119047619047,
+            "mrr": 0.875,
+            "source_coverage": 1.0
+          },
+          "context": {
+            "recall": 0.9285714285714286,
+            "precision": 0.35714285714285715,
+            "mrr": 0.880952380952381,
+            "source_coverage": 1.0
+          },
+          "context_bytes_total": 5070,
+          "isolation_violations": 0
+        }
+      },
+      "cases": [
+        {
+          "id": "paraphrase",
+          "arms": {
+            "current": {
+              "candidates": {
+                "ids": [
+                  "shop",
+                  "filler-1",
+                  "filler-2",
+                  "filler-3",
+                  "filler-4",
+                  "filler-5",
+                  "vendor"
+                ],
+                "recall": 1.0,
+                "precision": 0.2857142857142857,
+                "mrr": 1.0,
+                "source_coverage": 1.0
+              },
+              "context": {
+                "ids": [
+                  "shop",
+                  "filler-1",
+                  "filler-2",
+                  "filler-3",
+                  "filler-4",
+                  "filler-5"
+                ],
+                "recall": 0.5,
+                "precision": 0.16666666666666666,
+                "mrr": 1.0,
+                "source_coverage": 0.5
+              },
+              "context_bytes": 841,
+              "exact_ids_requested": [],
+              "exact_ids_in_context": [],
+              "isolation_violations": [],
+              "latency_ms": 3.571,
+              "searches": 2
+            },
+            "dense_score": {
+              "candidates": {
+                "ids": [
+                  "shop",
+                  "filler-1",
+                  "filler-2",
+                  "filler-3",
+                  "filler-4",
+                  "filler-5",
+                  "vendor"
+                ],
+                "recall": 1.0,
+                "precision": 0.2857142857142857,
+                "mrr": 1.0,
+                "source_coverage": 1.0
+              },
+              "context": {
+                "ids": [
+                  "shop",
+                  "filler-1",
+                  "filler-2",
+                  "filler-3",
+                  "filler-4",
+                  "filler-5"
+                ],
+                "recall": 0.5,
+                "precision": 0.16666666666666666,
+                "mrr": 1.0,
+                "source_coverage": 0.5
+              },
+              "context_bytes": 841,
+              "exact_ids_requested": [],
+              "exact_ids_in_context": [],
+              "isolation_violations": [],
+              "latency_ms": 0.102
+            },
+            "score_diversity": {
+              "candidates": {
+                "ids": [
+                  "shop",
+                  "filler-1",
+                  "filler-2",
+                  "filler-3",
+                  "filler-4",
+                  "filler-5",
+                  "vendor"
+                ],
+                "recall": 1.0,
+                "precision": 0.2857142857142857,
+                "mrr": 1.0,
+                "source_coverage": 1.0
+              },
+              "context": {
+                "ids": [
+                  "shop",
+                  "filler-1",
+                  "filler-2",
+                  "filler-3",
+                  "filler-4",
+                  "vendor"
+                ],
+                "recall": 1.0,
+                "precision": 0.3333333333333333,
+                "mrr": 1.0,
+                "source_coverage": 1.0
+              },
+              "context_bytes": 831,
+              "exact_ids_requested": [],
+              "exact_ids_in_context": [],
+              "isolation_violations": [],
+              "latency_ms": 0.161
+            }
+          },
+          "embedding_ms": 0.003,
+          "context_limit": 6,
+          "context_budget_bytes": 12000,
+          "common_searches": 2,
+          "common_pool_build_ms": 1.935,
+          "common_pool_sha256": "8efcf7f3087b61754ef93ce22b3e5f4c360c6d083fcd5b506323d0b55cb823c8",
+          "query_vector_sha256": "738ca73546b0da9bed824e8dbe27729677ef9890716c2bdfb9a49d830791b698",
+          "positive_owner_controls": {
+            "other-user": true,
+            "other-kb": true
+          },
+          "engine": {
+            "engine": "fixture-cosine-v1"
+          }
+        },
+        {
+          "id": "lexical-distractor",
+          "arms": {
+            "current": {
+              "candidates": {
+                "ids": [
+                  "shop",
+                  "filler-1",
+                  "filler-2",
+                  "filler-3",
+                  "filler-4",
+                  "filler-5",
+                  "vendor",
+                  "index"
+                ],
+                "recall": 1.0,
+                "precision": 0.25,
+                "mrr": 1.0,
+                "source_coverage": 1.0
+              },
+              "context": {
+                "ids": [
+                  "shop",
+                  "filler-1",
+                  "filler-2",
+                  "filler-3",
+                  "filler-4",
+                  "index"
+                ],
+                "recall": 0.5,
+                "precision": 0.16666666666666666,
+                "mrr": 1.0,
+                "source_coverage": 0.5
+              },
+              "context_bytes": 845,
+              "exact_ids_requested": [],
+              "exact_ids_in_context": [],
+              "isolation_violations": [],
+              "latency_ms": 2.415,
+              "searches": 2
+            },
+            "dense_score": {
+              "candidates": {
+                "ids": [
+                  "shop",
+                  "filler-1",
+                  "filler-2",
+                  "filler-3",
+                  "filler-4",
+                  "filler-5",
+                  "vendor",
+                  "index"
+                ],
+                "recall": 1.0,
+                "precision": 0.25,
+                "mrr": 1.0,
+                "source_coverage": 1.0
+              },
+              "context": {
+                "ids": [
+                  "shop",
+                  "filler-1",
+                  "filler-2",
+                  "filler-3",
+                  "filler-4",
+                  "filler-5"
+                ],
+                "recall": 0.5,
+                "precision": 0.16666666666666666,
+                "mrr": 1.0,
+                "source_coverage": 0.5
+              },
+              "context_bytes": 841,
+              "exact_ids_requested": [],
+              "exact_ids_in_context": [],
+              "isolation_violations": [],
+              "latency_ms": 0.111
+            },
+            "score_diversity": {
+              "candidates": {
+                "ids": [
+                  "shop",
+                  "filler-1",
+                  "filler-2",
+                  "filler-3",
+                  "filler-4",
+                  "filler-5",
+                  "vendor",
+                  "index"
+                ],
+                "recall": 1.0,
+                "precision": 0.25,
+                "mrr": 1.0,
+                "source_coverage": 1.0
+              },
+              "context": {
+                "ids": [
+                  "shop",
+                  "filler-1",
+                  "filler-2",
+                  "filler-3",
+                  "filler-4",
+                  "vendor"
+                ],
+                "recall": 1.0,
+                "precision": 0.3333333333333333,
+                "mrr": 1.0,
+                "source_coverage": 1.0
+              },
+              "context_bytes": 822,
+              "exact_ids_requested": [],
+              "exact_ids_in_context": [],
+              "isolation_violations": [],
+              "latency_ms": 0.195
+            }
+          },
+          "embedding_ms": 0.003,
+          "context_limit": 6,
+          "context_budget_bytes": 12000,
+          "common_searches": 2,
+          "common_pool_build_ms": 1.946,
+          "common_pool_sha256": "dbc5254494865d58cae292931253f468832b11f50e94bcec73f635ddd8b11e11",
+          "query_vector_sha256": "738ca73546b0da9bed824e8dbe27729677ef9890716c2bdfb9a49d830791b698",
+          "positive_owner_controls": {
+            "other-user": true,
+            "other-kb": true
+          },
+          "engine": {
+            "engine": "fixture-cosine-v1"
+          }
+        },
+        {
+          "id": "short-comparison",
+          "arms": {
+            "current": {
+              "candidates": {
+                "ids": [
+                  "shop",
+                  "filler-1",
+                  "filler-2",
+                  "filler-3",
+                  "filler-4",
+                  "filler-5"
+                ],
+                "recall": 0.5,
+                "precision": 0.16666666666666666,
+                "mrr": 1.0,
+                "source_coverage": 0.5
+              },
+              "context": {
+                "ids": [
+                  "shop",
+                  "filler-1",
+                  "filler-2",
+                  "filler-3",
+                  "filler-4",
+                  "filler-5"
+                ],
+                "recall": 0.5,
+                "precision": 0.16666666666666666,
+                "mrr": 1.0,
+                "source_coverage": 0.5
+              },
+              "context_bytes": 792,
+              "exact_ids_requested": [],
+              "exact_ids_in_context": [],
+              "isolation_violations": [],
+              "latency_ms": 1.492,
+              "searches": 1
+            },
+            "dense_score": {
+              "candidates": {
+                "ids": [
+                  "shop",
+                  "filler-1",
+                  "filler-2",
+                  "filler-3",
+                  "filler-4",
+                  "filler-5",
+                  "vendor"
+                ],
+                "recall": 1.0,
+                "precision": 0.2857142857142857,
+                "mrr": 1.0,
+                "source_coverage": 1.0
+              },
+              "context": {
+                "ids": [
+                  "shop",
+                  "filler-1",
+                  "filler-2",
+                  "filler-3",
+                  "filler-4",
+                  "filler-5"
+                ],
+                "recall": 0.5,
+                "precision": 0.16666666666666666,
+                "mrr": 1.0,
+                "source_coverage": 0.5
+              },
+              "context_bytes": 792,
+              "exact_ids_requested": [],
+              "exact_ids_in_context": [],
+              "isolation_violations": [],
+              "latency_ms": 0.067
+            },
+            "score_diversity": {
+              "candidates": {
+                "ids": [
+                  "shop",
+                  "filler-1",
+                  "filler-2",
+                  "filler-3",
+                  "filler-4",
+                  "filler-5",
+                  "vendor"
+                ],
+                "recall": 1.0,
+                "precision": 0.2857142857142857,
+                "mrr": 1.0,
+                "source_coverage": 1.0
+              },
+              "context": {
+                "ids": [
+                  "shop",
+                  "filler-1",
+                  "filler-2",
+                  "filler-3",
+                  "filler-4",
+                  "vendor"
+                ],
+                "recall": 1.0,
+                "precision": 0.3333333333333333,
+                "mrr": 1.0,
+                "source_coverage": 1.0
+              },
+              "context_bytes": 770,
+              "exact_ids_requested": [],
+              "exact_ids_in_context": [],
+              "isolation_violations": [],
+              "latency_ms": 0.118
+            }
+          },
+          "embedding_ms": 0.002,
+          "context_limit": 6,
+          "context_budget_bytes": 12000,
+          "common_searches": 2,
+          "common_pool_build_ms": 1.729,
+          "common_pool_sha256": "8efcf7f3087b61754ef93ce22b3e5f4c360c6d083fcd5b506323d0b55cb823c8",
+          "query_vector_sha256": "738ca73546b0da9bed824e8dbe27729677ef9890716c2bdfb9a49d830791b698",
+          "positive_owner_controls": {
+            "other-user": true,
+            "other-kb": true
+          },
+          "engine": {
+            "engine": "fixture-cosine-v1"
+          }
+        },
+        {
+          "id": "same-document",
+          "arms": {
+            "current": {
+              "candidates": {
+                "ids": [
+                  "rule-a",
+                  "filler-1",
+                  "filler-2",
+                  "filler-3",
+                  "filler-4",
+                  "rule-b",
+                  "inspection"
+                ],
+                "recall": 1.0,
+                "precision": 0.2857142857142857,
+                "mrr": 1.0,
+                "source_coverage": 1.0
+              },
+              "context": {
+                "ids": [
+                  "rule-a",
+                  "filler-1",
+                  "filler-2",
+                  "filler-3",
+                  "filler-4",
+                  "rule-b"
+                ],
+                "recall": 1.0,
+                "precision": 0.3333333333333333,
+                "mrr": 1.0,
+                "source_coverage": 1.0
+              },
+              "context_bytes": 821,
+              "exact_ids_requested": [],
+              "exact_ids_in_context": [],
+              "isolation_violations": [],
+              "latency_ms": 1.861,
+              "searches": 2
+            },
+            "dense_score": {
+              "candidates": {
+                "ids": [
+                  "rule-a",
+                  "filler-1",
+                  "filler-2",
+                  "filler-3",
+                  "filler-4",
+                  "rule-b",
+                  "inspection"
+                ],
+                "recall": 1.0,
+                "precision": 0.2857142857142857,
+                "mrr": 1.0,
+                "source_coverage": 1.0
+              },
+              "context": {
+                "ids": [
+                  "rule-a",
+                  "filler-1",
+                  "filler-2",
+                  "filler-3",
+                  "filler-4",
+                  "rule-b"
+                ],
+                "recall": 1.0,
+                "precision": 0.3333333333333333,
+                "mrr": 1.0,
+                "source_coverage": 1.0
+              },
+              "context_bytes": 821,
+              "exact_ids_requested": [],
+              "exact_ids_in_context": [],
+              "isolation_violations": [],
+              "latency_ms": 0.079
+            },
+            "score_diversity": {
+              "candidates": {
+                "ids": [
+                  "rule-a",
+                  "filler-1",
+                  "filler-2",
+                  "filler-3",
+                  "filler-4",
+                  "rule-b",
+                  "inspection"
+                ],
+                "recall": 1.0,
+                "precision": 0.2857142857142857,
+                "mrr": 1.0,
+                "source_coverage": 1.0
+              },
+              "context": {
+                "ids": [
+                  "rule-a",
+                  "filler-1",
+                  "filler-2",
+                  "filler-3",
+                  "filler-4",
+                  "inspection"
+                ],
+                "recall": 0.5,
+                "precision": 0.16666666666666666,
+                "mrr": 1.0,
+                "source_coverage": 1.0
+              },
+              "context_bytes": 810,
+              "exact_ids_requested": [],
+              "exact_ids_in_context": [],
+              "isolation_violations": [],
+              "latency_ms": 0.13
+            }
+          },
+          "embedding_ms": 0.002,
+          "context_limit": 6,
+          "context_budget_bytes": 12000,
+          "common_searches": 2,
+          "common_pool_build_ms": 1.827,
+          "common_pool_sha256": "30a8e107de447bfd06b31d932d8cf2bb2ec3f443787b1b9da984c34b6a10dd9d",
+          "query_vector_sha256": "738ca73546b0da9bed824e8dbe27729677ef9890716c2bdfb9a49d830791b698",
+          "positive_owner_controls": {
+            "other-user": true,
+            "other-kb": true
+          },
+          "engine": {
+            "engine": "fixture-cosine-v1"
+          }
+        },
+        {
+          "id": "named-sources",
+          "arms": {
+            "current": {
+              "candidates": {
+                "ids": [
+                  "river",
+                  "hill"
+                ],
+                "recall": 1.0,
+                "precision": 1.0,
+                "mrr": 1.0,
+                "source_coverage": 1.0
+              },
+              "context": {
+                "ids": [
+                  "river",
+                  "hill"
+                ],
+                "recall": 1.0,
+                "precision": 1.0,
+                "mrr": 1.0,
+                "source_coverage": 1.0
+              },
+              "context_bytes": 223,
+              "exact_ids_requested": [],
+              "exact_ids_in_context": [],
+              "isolation_violations": [],
+              "latency_ms": 1.043,
+              "searches": 1
+            },
+            "dense_score": {
+              "candidates": {
+                "ids": [
+                  "river",
+                  "hill"
+                ],
+                "recall": 1.0,
+                "precision": 1.0,
+                "mrr": 1.0,
+                "source_coverage": 1.0
+              },
+              "context": {
+                "ids": [
+                  "river",
+                  "hill"
+                ],
+                "recall": 1.0,
+                "precision": 1.0,
+                "mrr": 1.0,
+                "source_coverage": 1.0
+              },
+              "context_bytes": 223,
+              "exact_ids_requested": [],
+              "exact_ids_in_context": [],
+              "isolation_violations": [],
+              "latency_ms": 0.039
+            },
+            "score_diversity": {
+              "candidates": {
+                "ids": [
+                  "river",
+                  "hill"
+                ],
+                "recall": 1.0,
+                "precision": 1.0,
+                "mrr": 1.0,
+                "source_coverage": 1.0
+              },
+              "context": {
+                "ids": [
+                  "river",
+                  "hill"
+                ],
+                "recall": 1.0,
+                "precision": 1.0,
+                "mrr": 1.0,
+                "source_coverage": 1.0
+              },
+              "context_bytes": 223,
+              "exact_ids_requested": [],
+              "exact_ids_in_context": [],
+              "isolation_violations": [],
+              "latency_ms": 0.032
+            }
+          },
+          "embedding_ms": 0.002,
+          "context_limit": 12,
+          "context_budget_bytes": 12000,
+          "common_searches": 2,
+          "common_pool_build_ms": 0.525,
+          "common_pool_sha256": "0285438d63b32b7c28cc5152b559fde05b8224827e4a99885dae79bd19bdecc5",
+          "query_vector_sha256": "738ca73546b0da9bed824e8dbe27729677ef9890716c2bdfb9a49d830791b698",
+          "positive_owner_controls": {
+            "other-user": true,
+            "other-kb": true
+          },
+          "engine": {
+            "engine": "fixture-cosine-v1"
+          }
+        },
+        {
+          "id": "exact-id",
+          "arms": {
+            "current": {
+              "candidates": {
+                "ids": [
+                  "prefix-only",
+                  "filler-1",
+                  "filler-2",
+                  "filler-3",
+                  "filler-4",
+                  "filler-5",
+                  "stock",
+                  "exact"
+                ],
+                "recall": 1.0,
+                "precision": 0.125,
+                "mrr": 0.125,
+                "source_coverage": 1.0
+              },
+              "context": {
+                "ids": [
+                  "prefix-only",
+                  "filler-1",
+                  "filler-2",
+                  "filler-3",
+                  "filler-4",
+                  "exact"
+                ],
+                "recall": 1.0,
+                "precision": 0.16666666666666666,
+                "mrr": 0.16666666666666666,
+                "source_coverage": 1.0
+              },
+              "context_bytes": 782,
+              "exact_ids_requested": [
+                "gh-281"
+              ],
+              "exact_ids_in_context": [
+                "gh-281"
+              ],
+              "isolation_violations": [],
+              "latency_ms": 3.761,
+              "searches": 2
+            },
+            "dense_score": {
+              "candidates": {
+                "ids": [
+                  "prefix-only",
+                  "filler-1",
+                  "filler-2",
+                  "filler-3",
+                  "filler-4",
+                  "filler-5",
+                  "stock",
+                  "exact"
+                ],
+                "recall": 1.0,
+                "precision": 0.125,
+                "mrr": 0.125,
+                "source_coverage": 1.0
+              },
+              "context": {
+                "ids": [
+                  "prefix-only",
+                  "filler-1",
+                  "filler-2",
+                  "filler-3",
+                  "filler-4",
+                  "exact"
+                ],
+                "recall": 1.0,
+                "precision": 0.16666666666666666,
+                "mrr": 0.16666666666666666,
+                "source_coverage": 1.0
+              },
+              "context_bytes": 782,
+              "exact_ids_requested": [
+                "gh-281"
+              ],
+              "exact_ids_in_context": [
+                "gh-281"
+              ],
+              "isolation_violations": [],
+              "latency_ms": 0.231
+            },
+            "score_diversity": {
+              "candidates": {
+                "ids": [
+                  "prefix-only",
+                  "filler-1",
+                  "filler-2",
+                  "filler-3",
+                  "filler-4",
+                  "filler-5",
+                  "stock",
+                  "exact"
+                ],
+                "recall": 1.0,
+                "precision": 0.125,
+                "mrr": 0.125,
+                "source_coverage": 1.0
+              },
+              "context": {
+                "ids": [
+                  "prefix-only",
+                  "filler-1",
+                  "filler-2",
+                  "filler-3",
+                  "filler-4",
+                  "exact"
+                ],
+                "recall": 1.0,
+                "precision": 0.16666666666666666,
+                "mrr": 0.16666666666666666,
+                "source_coverage": 1.0
+              },
+              "context_bytes": 782,
+              "exact_ids_requested": [
+                "gh-281"
+              ],
+              "exact_ids_in_context": [
+                "gh-281"
+              ],
+              "isolation_violations": [],
+              "latency_ms": 0.217
+            }
+          },
+          "embedding_ms": 0.002,
+          "context_limit": 6,
+          "context_budget_bytes": 12000,
+          "common_searches": 2,
+          "common_pool_build_ms": 1.89,
+          "common_pool_sha256": "39a085d876458bd74a672ad29ae6f9a2a35d6a8520eea48af8e227a191cda1ef",
+          "query_vector_sha256": "738ca73546b0da9bed824e8dbe27729677ef9890716c2bdfb9a49d830791b698",
+          "positive_owner_controls": {
+            "other-user": true,
+            "other-kb": true
+          },
+          "engine": {
+            "engine": "fixture-cosine-v1"
+          }
+        },
+        {
+          "id": "missing-id",
+          "arms": {
+            "current": {
+              "candidates": {
+                "ids": [
+                  "near-code",
+                  "filler-1",
+                  "filler-2",
+                  "filler-3",
+                  "filler-4",
+                  "filler-5",
+                  "variant"
+                ],
+                "recall": null,
+                "precision": 0.0,
+                "mrr": null,
+                "source_coverage": null
+              },
+              "context": {
+                "ids": [],
+                "recall": null,
+                "precision": null,
+                "mrr": null,
+                "source_coverage": null
+              },
+              "context_bytes": 2,
+              "exact_ids_requested": [
+                "nm-919"
+              ],
+              "exact_ids_in_context": [],
+              "isolation_violations": [],
+              "latency_ms": 2.787,
+              "searches": 2
+            },
+            "dense_score": {
+              "candidates": {
+                "ids": [
+                  "near-code",
+                  "filler-1",
+                  "filler-2",
+                  "filler-3",
+                  "filler-4",
+                  "filler-5",
+                  "variant"
+                ],
+                "recall": null,
+                "precision": 0.0,
+                "mrr": null,
+                "source_coverage": null
+              },
+              "context": {
+                "ids": [],
+                "recall": null,
+                "precision": null,
+                "mrr": null,
+                "source_coverage": null
+              },
+              "context_bytes": 2,
+              "exact_ids_requested": [
+                "nm-919"
+              ],
+              "exact_ids_in_context": [],
+              "isolation_violations": [],
+              "latency_ms": 0.238
+            },
+            "score_diversity": {
+              "candidates": {
+                "ids": [
+                  "near-code",
+                  "filler-1",
+                  "filler-2",
+                  "filler-3",
+                  "filler-4",
+                  "filler-5",
+                  "variant"
+                ],
+                "recall": null,
+                "precision": 0.0,
+                "mrr": null,
+                "source_coverage": null
+              },
+              "context": {
+                "ids": [],
+                "recall": null,
+                "precision": null,
+                "mrr": null,
+                "source_coverage": null
+              },
+              "context_bytes": 2,
+              "exact_ids_requested": [
+                "nm-919"
+              ],
+              "exact_ids_in_context": [],
+              "isolation_violations": [],
+              "latency_ms": 0.908
+            }
+          },
+          "embedding_ms": 0.002,
+          "context_limit": 6,
+          "context_budget_bytes": 12000,
+          "common_searches": 2,
+          "common_pool_build_ms": 1.921,
+          "common_pool_sha256": "49ef61b3d73be94d7f9ba1948351d0a9d089ec11bf718a338cdda1fc0a52163b",
+          "query_vector_sha256": "738ca73546b0da9bed824e8dbe27729677ef9890716c2bdfb9a49d830791b698",
+          "positive_owner_controls": {
+            "other-user": true,
+            "other-kb": true
+          },
+          "engine": {
+            "engine": "fixture-cosine-v1"
+          }
+        },
+        {
+          "id": "lookup-control",
+          "arms": {
+            "current": {
+              "candidates": {
+                "ids": [
+                  "opening",
+                  "filler-1",
+                  "filler-2",
+                  "filler-3",
+                  "filler-4",
+                  "filler-5"
+                ],
+                "recall": 1.0,
+                "precision": 0.16666666666666666,
+                "mrr": 1.0,
+                "source_coverage": 1.0
+              },
+              "context": {
+                "ids": [
+                  "opening",
+                  "filler-1",
+                  "filler-2",
+                  "filler-3",
+                  "filler-4",
+                  "filler-5"
+                ],
+                "recall": 1.0,
+                "precision": 0.16666666666666666,
+                "mrr": 1.0,
+                "source_coverage": 1.0
+              },
+              "context_bytes": 830,
+              "exact_ids_requested": [],
+              "exact_ids_in_context": [],
+              "isolation_violations": [],
+              "latency_ms": 1.529,
+              "searches": 1
+            },
+            "dense_score": {
+              "candidates": {
+                "ids": [
+                  "opening",
+                  "filler-1",
+                  "filler-2",
+                  "filler-3",
+                  "filler-4",
+                  "filler-5"
+                ],
+                "recall": 1.0,
+                "precision": 0.16666666666666666,
+                "mrr": 1.0,
+                "source_coverage": 1.0
+              },
+              "context": {
+                "ids": [
+                  "opening",
+                  "filler-1",
+                  "filler-2",
+                  "filler-3",
+                  "filler-4",
+                  "filler-5"
+                ],
+                "recall": 1.0,
+                "precision": 0.16666666666666666,
+                "mrr": 1.0,
+                "source_coverage": 1.0
+              },
+              "context_bytes": 830,
+              "exact_ids_requested": [],
+              "exact_ids_in_context": [],
+              "isolation_violations": [],
+              "latency_ms": 0.068
+            },
+            "score_diversity": {
+              "candidates": {
+                "ids": [
+                  "opening",
+                  "filler-1",
+                  "filler-2",
+                  "filler-3",
+                  "filler-4",
+                  "filler-5"
+                ],
+                "recall": 1.0,
+                "precision": 0.16666666666666666,
+                "mrr": 1.0,
+                "source_coverage": 1.0
+              },
+              "context": {
+                "ids": [
+                  "opening",
+                  "filler-1",
+                  "filler-2",
+                  "filler-3",
+                  "filler-4",
+                  "filler-5"
+                ],
+                "recall": 1.0,
+                "precision": 0.16666666666666666,
+                "mrr": 1.0,
+                "source_coverage": 1.0
+              },
+              "context_bytes": 830,
+              "exact_ids_requested": [],
+              "exact_ids_in_context": [],
+              "isolation_violations": [],
+              "latency_ms": 0.056
+            }
+          },
+          "embedding_ms": 0.002,
+          "context_limit": 6,
+          "context_budget_bytes": 12000,
+          "common_searches": 1,
+          "common_pool_build_ms": 0.877,
+          "common_pool_sha256": "25eba002d5fadd59ab7206d0914b4ba2f6fa988a80f14f6dfb33276a82828b4f",
+          "query_vector_sha256": "738ca73546b0da9bed824e8dbe27729677ef9890716c2bdfb9a49d830791b698",
+          "positive_owner_controls": {
+            "other-user": true,
+            "other-kb": true
+          },
+          "engine": {
+            "engine": "fixture-cosine-v1"
+          }
+        }
+      ]
+    },
+    "atlas": {
+      "configuration": {
+        "mode": "atlas",
+        "split": "development-only",
+        "embedding": {
+          "kind": "synthetic",
+          "model": "m08v-position-cosine-dev",
+          "dimensions": 768
+        },
+        "score_floor": 0.5,
+        "supplemental_limits": [
+          24,
+          120
+        ],
+        "source": {
+          "commit": "47ca1d6f602cd65c456d13846ad8cf26fa312d42",
+          "source_sha256": "5e56981b95c7fbdbec003c35e3341f092edbbc9d272cf6233e327c415843ba3a",
+          "source_files": {
+            "backend/app/domains/chat_answers.py": "eb14b954d2d4994e9f55f54a879699d54682a064f317abf329623acb6d8191f2",
+            "backend/app/domains/document_registry.py": "4c6e72662c7264515e2f4b5ce936491d6a10ff358f53e4f2e3d49b39882ccbd3",
+            "backend/app/domains/retrieval.py": "0f99637ae443d13a90c932cf3d78a7f1279c9d7338ab9785f3ce58537b9968fc",
+            "backend/config.py": "664f88edffc0cbfab60fc53fc2f2b15e533267c197c406abd76b8c9fc4e91228",
+            "backend/database.py": "e8712dc750b77b6a8183939113da3388014c31678e5a45670cc929f22cd693f6",
+            "backend/embeddings.py": "295f7c4443cf7ff87eba8aaaa367c32ba5c91b3f9bc3d720d281099d2b77d0ea",
+            "backend/llm_providers.py": "e3404fade88d4e6e35a1bb40de5e7e98e9916077af9ad69c070b241b096f3a8b",
+            "backend/requirements.txt": "d0c7a257e5b57df7af27fa23d3524683d86183df775e8fd3a041f5c7522d5ed0",
+            "backend/tests/evals/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "backend/tests/evals/adapters.py": "32ec76f201ed37f5a507788f54e5cb997084041334765c4565088c3357820425",
+            "backend/tests/evals/hosted_generation.py": "dc50c7f6fa7480fefd34e492c9431e3a03779520cf6797b213925a0a2729ad8c",
+            "backend/tests/evals/m08.py": "3b6666eb4ad46aa5c7f1fbfe70a3b9c6d42fbcf2610e0600d7548fb75a6dd615",
+            "backend/tests/evals/m08_chunking.py": "da079947e431ca8a1ce256ea449cf9e9444cad09ca812f72318f7392a95eba69",
+            "backend/tests/evals/m08v.py": "cf98965e56e84cde8bf9bd4859cded1dfad04d4d6511e10b74e97508906aaf6a",
+            "backend/tests/evals/m08v_fixtures.py": "7e42231130de446e3e29919f813888c7ab7746445386980a362dec1a98fc2627",
+            "backend/tests/evals/m09.py": "2d57e54bf1ec42672239d2162bfc6f7b6822bbc0fe11ea0ca6ac0332e854c684",
+            "backend/tests/evals/m09v.py": "f4c66512b69891aa9ffbe7bd3e792655f5e212eb17d4483c39c57a6700d66310",
+            "backend/tests/evals/m09v_checkpoint.py": "a21253b654cf7fa3c86bc13ebfa98370c15d40bf5d2bbbdf6fe7813c89acfbcd",
+            "backend/tests/evals/protocol.py": "8e65d3ede4fda4f24a6c41f26146ce7f6795575cc5b237ddb036b2e2c9faaf70",
+            "backend/tests/evals/run_eval.py": "9a740d21fce606d40a55b14d29886fe45f9e120a9379b1c01f49b57107026034",
+            "backend/tests/evals/scoring.py": "185abb1dd2e52dcfb0333bf489bb38ca1a6e138edac3682917915dfa4a4ce926",
+            "infra/atlas/vector_index.json": "127da48b4dac3254a5ccf2167515dedc8dff0a1d46dff4e8cc2015689c593f01"
+          },
+          "python": "3.14.10",
+          "host_os": "Linux",
+          "architecture": "x86_64",
+          "started_utc": "2026-11-29T08:52:43.405770+00:00"
+        }
+      },
+      "summary": {
+        "current": {
+          "latency": {
+            "samples": 8,
+            "p50_ms": 12.851,
+            "p95_ms": 25.224,
+            "p100_ms": 25.224
+          },
+          "candidates": {
+            "recall": 0.9285714285714286,
+            "precision": 0.2849702380952381,
+            "mrr": 0.875,
+            "source_coverage": 0.9285714285714286
+          },
+          "context": {
+            "recall": 0.7857142857142857,
+            "precision": 0.3095238095238095,
+            "mrr": 0.880952380952381,
+            "source_coverage": 0.7857142857142857
+          },
+          "context_bytes_total": 5136,
+          "isolation_violations": 0
+        },
+        "dense_score": {
+          "latency": {
+            "samples": 8,
+            "p50_ms": 0.137,
+            "p95_ms": 0.326,
+            "p100_ms": 0.326
+          },
+          "candidates": {
+            "recall": 1.0,
+            "precision": 0.29985119047619047,
+            "mrr": 0.875,
+            "source_coverage": 1.0
+          },
+          "context": {
+            "recall": 0.7857142857142857,
+            "precision": 0.3095238095238095,
+            "mrr": 0.880952380952381,
+            "source_coverage": 0.7857142857142857
+          },
+          "context_bytes_total": 5132,
+          "isolation_violations": 0
+        },
+        "score_diversity": {
+          "latency": {
+            "samples": 8,
+            "p50_ms": 0.137,
+            "p95_ms": 0.259,
+            "p100_ms": 0.259
+          },
+          "candidates": {
+            "recall": 1.0,
+            "precision": 0.29985119047619047,
+            "mrr": 0.875,
+            "source_coverage": 1.0
+          },
+          "context": {
+            "recall": 0.9285714285714286,
+            "precision": 0.35714285714285715,
+            "mrr": 0.880952380952381,
+            "source_coverage": 1.0
+          },
+          "context_bytes_total": 5070,
+          "isolation_violations": 0
+        }
+      },
+      "cases": [
+        {
+          "id": "paraphrase",
+          "arms": {
+            "current": {
+              "candidates": {
+                "ids": [
+                  "shop",
+                  "filler-1",
+                  "filler-2",
+                  "filler-3",
+                  "filler-4",
+                  "filler-5",
+                  "vendor"
+                ],
+                "recall": 1.0,
+                "precision": 0.2857142857142857,
+                "mrr": 1.0,
+                "source_coverage": 1.0
+              },
+              "context": {
+                "ids": [
+                  "shop",
+                  "filler-1",
+                  "filler-2",
+                  "filler-3",
+                  "filler-4",
+                  "filler-5"
+                ],
+                "recall": 0.5,
+                "precision": 0.16666666666666666,
+                "mrr": 1.0,
+                "source_coverage": 0.5
+              },
+              "context_bytes": 841,
+              "exact_ids_requested": [],
+              "exact_ids_in_context": [],
+              "isolation_violations": [],
+              "latency_ms": 25.224,
+              "searches": 2
+            },
+            "dense_score": {
+              "candidates": {
+                "ids": [
+                  "shop",
+                  "filler-1",
+                  "filler-2",
+                  "filler-3",
+                  "filler-4",
+                  "filler-5",
+                  "vendor"
+                ],
+                "recall": 1.0,
+                "precision": 0.2857142857142857,
+                "mrr": 1.0,
+                "source_coverage": 1.0
+              },
+              "context": {
+                "ids": [
+                  "shop",
+                  "filler-1",
+                  "filler-2",
+                  "filler-3",
+                  "filler-4",
+                  "filler-5"
+                ],
+                "recall": 0.5,
+                "precision": 0.16666666666666666,
+                "mrr": 1.0,
+                "source_coverage": 0.5
+              },
+              "context_bytes": 841,
+              "exact_ids_requested": [],
+              "exact_ids_in_context": [],
+              "isolation_violations": [],
+              "latency_ms": 0.119
+            },
+            "score_diversity": {
+              "candidates": {
+                "ids": [
+                  "shop",
+                  "filler-1",
+                  "filler-2",
+                  "filler-3",
+                  "filler-4",
+                  "filler-5",
+                  "vendor"
+                ],
+                "recall": 1.0,
+                "precision": 0.2857142857142857,
+                "mrr": 1.0,
+                "source_coverage": 1.0
+              },
+              "context": {
+                "ids": [
+                  "shop",
+                  "filler-1",
+                  "filler-2",
+                  "filler-3",
+                  "filler-4",
+                  "vendor"
+                ],
+                "recall": 1.0,
+                "precision": 0.3333333333333333,
+                "mrr": 1.0,
+                "source_coverage": 1.0
+              },
+              "context_bytes": 831,
+              "exact_ids_requested": [],
+              "exact_ids_in_context": [],
+              "isolation_violations": [],
+              "latency_ms": 0.208
+            }
+          },
+          "embedding_ms": 0.002,
+          "context_limit": 6,
+          "context_budget_bytes": 12000,
+          "common_searches": 2,
+          "common_pool_build_ms": 17.912,
+          "common_pool_sha256": "f674f8eb3e930c464505e2fe95064671014ddb208b3cf9b9829e784fd7e2d657",
+          "query_vector_sha256": "738ca73546b0da9bed824e8dbe27729677ef9890716c2bdfb9a49d830791b698",
+          "positive_owner_controls": {
+            "other-user": true,
+            "other-kb": true
+          },
+          "engine": {
+            "engine": "atlas-local-vectorSearch",
+            "mongodb": "7.0.48",
+            "index": {
+              "fields": [
+                {
+                  "type": "vector",
+                  "path": "embedding",
+                  "numDimensions": 768,
+                  "similarity": "cosine"
+                },
+                {
+                  "type": "filter",
+                  "path": "user_id"
+                },
+                {
+                  "type": "filter",
+                  "path": "kb_id"
+                },
+                {
+                  "type": "filter",
+                  "path": "doc_id"
+                },
+                {
+                  "type": "filter",
+                  "path": "filename"
+                },
+                {
+                  "type": "filter",
+                  "path": "embedding_provider"
+                },
+                {
+                  "type": "filter",
+                  "path": "embedding_model"
+                },
+                {
+                  "type": "filter",
+                  "path": "embedding_dimensions"
+                }
+              ]
+            },
+            "indexed_chunks": 18
+          }
+        },
+        {
+          "id": "lexical-distractor",
+          "arms": {
+            "current": {
+              "candidates": {
+                "ids": [
+                  "shop",
+                  "filler-1",
+                  "filler-2",
+                  "filler-3",
+                  "filler-4",
+                  "filler-5",
+                  "vendor",
+                  "index"
+                ],
+                "recall": 1.0,
+                "precision": 0.25,
+                "mrr": 1.0,
+                "source_coverage": 1.0
+              },
+              "context": {
+                "ids": [
+                  "shop",
+                  "filler-1",
+                  "filler-2",
+                  "filler-3",
+                  "filler-4",
+                  "index"
+                ],
+                "recall": 0.5,
+                "precision": 0.16666666666666666,
+                "mrr": 1.0,
+                "source_coverage": 0.5
+              },
+              "context_bytes": 845,
+              "exact_ids_requested": [],
+              "exact_ids_in_context": [],
+              "isolation_violations": [],
+              "latency_ms": 22.412,
+              "searches": 2
+            },
+            "dense_score": {
+              "candidates": {
+                "ids": [
+                  "shop",
+                  "filler-1",
+                  "filler-2",
+                  "filler-3",
+                  "filler-4",
+                  "filler-5",
+                  "vendor",
+                  "index"
+                ],
+                "recall": 1.0,
+                "precision": 0.25,
+                "mrr": 1.0,
+                "source_coverage": 1.0
+              },
+              "context": {
+                "ids": [
+                  "shop",
+                  "filler-1",
+                  "filler-2",
+                  "filler-3",
+                  "filler-4",
+                  "filler-5"
+                ],
+                "recall": 0.5,
+                "precision": 0.16666666666666666,
+                "mrr": 1.0,
+                "source_coverage": 0.5
+              },
+              "context_bytes": 841,
+              "exact_ids_requested": [],
+              "exact_ids_in_context": [],
+              "isolation_violations": [],
+              "latency_ms": 0.167
+            },
+            "score_diversity": {
+              "candidates": {
+                "ids": [
+                  "shop",
+                  "filler-1",
+                  "filler-2",
+                  "filler-3",
+                  "filler-4",
+                  "filler-5",
+                  "vendor",
+                  "index"
+                ],
+                "recall": 1.0,
+                "precision": 0.25,
+                "mrr": 1.0,
+                "source_coverage": 1.0
+              },
+              "context": {
+                "ids": [
+                  "shop",
+                  "filler-1",
+                  "filler-2",
+                  "filler-3",
+                  "filler-4",
+                  "vendor"
+                ],
+                "recall": 1.0,
+                "precision": 0.3333333333333333,
+                "mrr": 1.0,
+                "source_coverage": 1.0
+              },
+              "context_bytes": 822,
+              "exact_ids_requested": [],
+              "exact_ids_in_context": [],
+              "isolation_violations": [],
+              "latency_ms": 0.184
+            }
+          },
+          "embedding_ms": 0.005,
+          "context_limit": 6,
+          "context_budget_bytes": 12000,
+          "common_searches": 2,
+          "common_pool_build_ms": 16.565,
+          "common_pool_sha256": "c485e69c76a2b0f1295413bb44c7e8332f2f89ffbe7d54200d4cb5087b1e0c1e",
+          "query_vector_sha256": "738ca73546b0da9bed824e8dbe27729677ef9890716c2bdfb9a49d830791b698",
+          "positive_owner_controls": {
+            "other-user": true,
+            "other-kb": true
+          },
+          "engine": {
+            "engine": "atlas-local-vectorSearch",
+            "mongodb": "7.0.48",
+            "index": {
+              "fields": [
+                {
+                  "type": "vector",
+                  "path": "embedding",
+                  "numDimensions": 768,
+                  "similarity": "cosine"
+                },
+                {
+                  "type": "filter",
+                  "path": "user_id"
+                },
+                {
+                  "type": "filter",
+                  "path": "kb_id"
+                },
+                {
+                  "type": "filter",
+                  "path": "doc_id"
+                },
+                {
+                  "type": "filter",
+                  "path": "filename"
+                },
+                {
+                  "type": "filter",
+                  "path": "embedding_provider"
+                },
+                {
+                  "type": "filter",
+                  "path": "embedding_model"
+                },
+                {
+                  "type": "filter",
+                  "path": "embedding_dimensions"
+                }
+              ]
+            },
+            "indexed_chunks": 19
+          }
+        },
+        {
+          "id": "short-comparison",
+          "arms": {
+            "current": {
+              "candidates": {
+                "ids": [
+                  "shop",
+                  "filler-1",
+                  "filler-2",
+                  "filler-3",
+                  "filler-4",
+                  "filler-5"
+                ],
+                "recall": 0.5,
+                "precision": 0.16666666666666666,
+                "mrr": 1.0,
+                "source_coverage": 0.5
+              },
+              "context": {
+                "ids": [
+                  "shop",
+                  "filler-1",
+                  "filler-2",
+                  "filler-3",
+                  "filler-4",
+                  "filler-5"
+                ],
+                "recall": 0.5,
+                "precision": 0.16666666666666666,
+                "mrr": 1.0,
+                "source_coverage": 0.5
+              },
+              "context_bytes": 792,
+              "exact_ids_requested": [],
+              "exact_ids_in_context": [],
+              "isolation_violations": [],
+              "latency_ms": 9.097,
+              "searches": 1
+            },
+            "dense_score": {
+              "candidates": {
+                "ids": [
+                  "shop",
+                  "filler-1",
+                  "filler-2",
+                  "filler-3",
+                  "filler-4",
+                  "filler-5",
+                  "vendor"
+                ],
+                "recall": 1.0,
+                "precision": 0.2857142857142857,
+                "mrr": 1.0,
+                "source_coverage": 1.0
+              },
+              "context": {
+                "ids": [
+                  "shop",
+                  "filler-1",
+                  "filler-2",
+                  "filler-3",
+                  "filler-4",
+                  "filler-5"
+                ],
+                "recall": 0.5,
+                "precision": 0.16666666666666666,
+                "mrr": 1.0,
+                "source_coverage": 0.5
+              },
+              "context_bytes": 792,
+              "exact_ids_requested": [],
+              "exact_ids_in_context": [],
+              "isolation_violations": [],
+              "latency_ms": 0.137
+            },
+            "score_diversity": {
+              "candidates": {
+                "ids": [
+                  "shop",
+                  "filler-1",
+                  "filler-2",
+                  "filler-3",
+                  "filler-4",
+                  "filler-5",
+                  "vendor"
+                ],
+                "recall": 1.0,
+                "precision": 0.2857142857142857,
+                "mrr": 1.0,
+                "source_coverage": 1.0
+              },
+              "context": {
+                "ids": [
+                  "shop",
+                  "filler-1",
+                  "filler-2",
+                  "filler-3",
+                  "filler-4",
+                  "vendor"
+                ],
+                "recall": 1.0,
+                "precision": 0.3333333333333333,
+                "mrr": 1.0,
+                "source_coverage": 1.0
+              },
+              "context_bytes": 770,
+              "exact_ids_requested": [],
+              "exact_ids_in_context": [],
+              "isolation_violations": [],
+              "latency_ms": 0.127
+            }
+          },
+          "embedding_ms": 0.002,
+          "context_limit": 6,
+          "context_budget_bytes": 12000,
+          "common_searches": 2,
+          "common_pool_build_ms": 15.009,
+          "common_pool_sha256": "f674f8eb3e930c464505e2fe95064671014ddb208b3cf9b9829e784fd7e2d657",
+          "query_vector_sha256": "738ca73546b0da9bed824e8dbe27729677ef9890716c2bdfb9a49d830791b698",
+          "positive_owner_controls": {
+            "other-user": true,
+            "other-kb": true
+          },
+          "engine": {
+            "engine": "atlas-local-vectorSearch",
+            "mongodb": "7.0.48",
+            "index": {
+              "fields": [
+                {
+                  "type": "vector",
+                  "path": "embedding",
+                  "numDimensions": 768,
+                  "similarity": "cosine"
+                },
+                {
+                  "type": "filter",
+                  "path": "user_id"
+                },
+                {
+                  "type": "filter",
+                  "path": "kb_id"
+                },
+                {
+                  "type": "filter",
+                  "path": "doc_id"
+                },
+                {
+                  "type": "filter",
+                  "path": "filename"
+                },
+                {
+                  "type": "filter",
+                  "path": "embedding_provider"
+                },
+                {
+                  "type": "filter",
+                  "path": "embedding_model"
+                },
+                {
+                  "type": "filter",
+                  "path": "embedding_dimensions"
+                }
+              ]
+            },
+            "indexed_chunks": 18
+          }
+        },
+        {
+          "id": "same-document",
+          "arms": {
+            "current": {
+              "candidates": {
+                "ids": [
+                  "rule-a",
+                  "filler-1",
+                  "filler-2",
+                  "filler-3",
+                  "filler-4",
+                  "rule-b",
+                  "inspection"
+                ],
+                "recall": 1.0,
+                "precision": 0.2857142857142857,
+                "mrr": 1.0,
+                "source_coverage": 1.0
+              },
+              "context": {
+                "ids": [
+                  "rule-a",
+                  "filler-1",
+                  "filler-2",
+                  "filler-3",
+                  "filler-4",
+                  "rule-b"
+                ],
+                "recall": 1.0,
+                "precision": 0.3333333333333333,
+                "mrr": 1.0,
+                "source_coverage": 1.0
+              },
+              "context_bytes": 821,
+              "exact_ids_requested": [],
+              "exact_ids_in_context": [],
+              "isolation_violations": [],
+              "latency_ms": 20.175,
+              "searches": 2
+            },
+            "dense_score": {
+              "candidates": {
+                "ids": [
+                  "rule-a",
+                  "filler-1",
+                  "filler-2",
+                  "filler-3",
+                  "filler-4",
+                  "rule-b",
+                  "inspection"
+                ],
+                "recall": 1.0,
+                "precision": 0.2857142857142857,
+                "mrr": 1.0,
+                "source_coverage": 1.0
+              },
+              "context": {
+                "ids": [
+                  "rule-a",
+                  "filler-1",
+                  "filler-2",
+                  "filler-3",
+                  "filler-4",
+                  "rule-b"
+                ],
+                "recall": 1.0,
+                "precision": 0.3333333333333333,
+                "mrr": 1.0,
+                "source_coverage": 1.0
+              },
+              "context_bytes": 821,
+              "exact_ids_requested": [],
+              "exact_ids_in_context": [],
+              "isolation_violations": [],
+              "latency_ms": 0.157
+            },
+            "score_diversity": {
+              "candidates": {
+                "ids": [
+                  "rule-a",
+                  "filler-1",
+                  "filler-2",
+                  "filler-3",
+                  "filler-4",
+                  "rule-b",
+                  "inspection"
+                ],
+                "recall": 1.0,
+                "precision": 0.2857142857142857,
+                "mrr": 1.0,
+                "source_coverage": 1.0
+              },
+              "context": {
+                "ids": [
+                  "rule-a",
+                  "filler-1",
+                  "filler-2",
+                  "filler-3",
+                  "filler-4",
+                  "inspection"
+                ],
+                "recall": 0.5,
+                "precision": 0.16666666666666666,
+                "mrr": 1.0,
+                "source_coverage": 1.0
+              },
+              "context_bytes": 810,
+              "exact_ids_requested": [],
+              "exact_ids_in_context": [],
+              "isolation_violations": [],
+              "latency_ms": 0.137
+            }
+          },
+          "embedding_ms": 0.004,
+          "context_limit": 6,
+          "context_budget_bytes": 12000,
+          "common_searches": 2,
+          "common_pool_build_ms": 22.803,
+          "common_pool_sha256": "08e8689ab60ee484d4e53abf7fb7dce07822c21c2883368e4486f0686acc13ff",
+          "query_vector_sha256": "738ca73546b0da9bed824e8dbe27729677ef9890716c2bdfb9a49d830791b698",
+          "positive_owner_controls": {
+            "other-user": true,
+            "other-kb": true
+          },
+          "engine": {
+            "engine": "atlas-local-vectorSearch",
+            "mongodb": "7.0.48",
+            "index": {
+              "fields": [
+                {
+                  "type": "vector",
+                  "path": "embedding",
+                  "numDimensions": 768,
+                  "similarity": "cosine"
+                },
+                {
+                  "type": "filter",
+                  "path": "user_id"
+                },
+                {
+                  "type": "filter",
+                  "path": "kb_id"
+                },
+                {
+                  "type": "filter",
+                  "path": "doc_id"
+                },
+                {
+                  "type": "filter",
+                  "path": "filename"
+                },
+                {
+                  "type": "filter",
+                  "path": "embedding_provider"
+                },
+                {
+                  "type": "filter",
+                  "path": "embedding_model"
+                },
+                {
+                  "type": "filter",
+                  "path": "embedding_dimensions"
+                }
+              ]
+            },
+            "indexed_chunks": 18
+          }
+        },
+        {
+          "id": "named-sources",
+          "arms": {
+            "current": {
+              "candidates": {
+                "ids": [
+                  "river",
+                  "hill"
+                ],
+                "recall": 1.0,
+                "precision": 1.0,
+                "mrr": 1.0,
+                "source_coverage": 1.0
+              },
+              "context": {
+                "ids": [
+                  "river",
+                  "hill"
+                ],
+                "recall": 1.0,
+                "precision": 1.0,
+                "mrr": 1.0,
+                "source_coverage": 1.0
+              },
+              "context_bytes": 223,
+              "exact_ids_requested": [],
+              "exact_ids_in_context": [],
+              "isolation_violations": [],
+              "latency_ms": 6.948,
+              "searches": 1
+            },
+            "dense_score": {
+              "candidates": {
+                "ids": [
+                  "river",
+                  "hill"
+                ],
+                "recall": 1.0,
+                "precision": 1.0,
+                "mrr": 1.0,
+                "source_coverage": 1.0
+              },
+              "context": {
+                "ids": [
+                  "river",
+                  "hill"
+                ],
+                "recall": 1.0,
+                "precision": 1.0,
+                "mrr": 1.0,
+                "source_coverage": 1.0
+              },
+              "context_bytes": 223,
+              "exact_ids_requested": [],
+              "exact_ids_in_context": [],
+              "isolation_violations": [],
+              "latency_ms": 0.068
+            },
+            "score_diversity": {
+              "candidates": {
+                "ids": [
+                  "river",
+                  "hill"
+                ],
+                "recall": 1.0,
+                "precision": 1.0,
+                "mrr": 1.0,
+                "source_coverage": 1.0
+              },
+              "context": {
+                "ids": [
+                  "river",
+                  "hill"
+                ],
+                "recall": 1.0,
+                "precision": 1.0,
+                "mrr": 1.0,
+                "source_coverage": 1.0
+              },
+              "context_bytes": 223,
+              "exact_ids_requested": [],
+              "exact_ids_in_context": [],
+              "isolation_violations": [],
+              "latency_ms": 0.037
+            }
+          },
+          "embedding_ms": 0.003,
+          "context_limit": 12,
+          "context_budget_bytes": 12000,
+          "common_searches": 2,
+          "common_pool_build_ms": 9.347,
+          "common_pool_sha256": "9b91b0549d209e4bf7f52b0129c4b8dd7b837a51bd2182e7517eed3b12c0dca8",
+          "query_vector_sha256": "738ca73546b0da9bed824e8dbe27729677ef9890716c2bdfb9a49d830791b698",
+          "positive_owner_controls": {
+            "other-user": true,
+            "other-kb": true
+          },
+          "engine": {
+            "engine": "atlas-local-vectorSearch",
+            "mongodb": "7.0.48",
+            "index": {
+              "fields": [
+                {
+                  "type": "vector",
+                  "path": "embedding",
+                  "numDimensions": 768,
+                  "similarity": "cosine"
+                },
+                {
+                  "type": "filter",
+                  "path": "user_id"
+                },
+                {
+                  "type": "filter",
+                  "path": "kb_id"
+                },
+                {
+                  "type": "filter",
+                  "path": "doc_id"
+                },
+                {
+                  "type": "filter",
+                  "path": "filename"
+                },
+                {
+                  "type": "filter",
+                  "path": "embedding_provider"
+                },
+                {
+                  "type": "filter",
+                  "path": "embedding_model"
+                },
+                {
+                  "type": "filter",
+                  "path": "embedding_dimensions"
+                }
+              ]
+            },
+            "indexed_chunks": 14
+          }
+        },
+        {
+          "id": "exact-id",
+          "arms": {
+            "current": {
+              "candidates": {
+                "ids": [
+                  "prefix-only",
+                  "filler-1",
+                  "filler-2",
+                  "filler-3",
+                  "filler-4",
+                  "filler-5",
+                  "stock",
+                  "exact"
+                ],
+                "recall": 1.0,
+                "precision": 0.125,
+                "mrr": 0.125,
+                "source_coverage": 1.0
+              },
+              "context": {
+                "ids": [
+                  "prefix-only",
+                  "filler-1",
+                  "filler-2",
+                  "filler-3",
+                  "filler-4",
+                  "exact"
+                ],
+                "recall": 1.0,
+                "precision": 0.16666666666666666,
+                "mrr": 0.16666666666666666,
+                "source_coverage": 1.0
+              },
+              "context_bytes": 782,
+              "exact_ids_requested": [
+                "gh-281"
+              ],
+              "exact_ids_in_context": [
+                "gh-281"
+              ],
+              "isolation_violations": [],
+              "latency_ms": 14.738,
+              "searches": 2
+            },
+            "dense_score": {
+              "candidates": {
+                "ids": [
+                  "prefix-only",
+                  "filler-1",
+                  "filler-2",
+                  "filler-3",
+                  "filler-4",
+                  "filler-5",
+                  "stock",
+                  "exact"
+                ],
+                "recall": 1.0,
+                "precision": 0.125,
+                "mrr": 0.125,
+                "source_coverage": 1.0
+              },
+              "context": {
+                "ids": [
+                  "prefix-only",
+                  "filler-1",
+                  "filler-2",
+                  "filler-3",
+                  "filler-4",
+                  "exact"
+                ],
+                "recall": 1.0,
+                "precision": 0.16666666666666666,
+                "mrr": 0.16666666666666666,
+                "source_coverage": 1.0
+              },
+              "context_bytes": 782,
+              "exact_ids_requested": [
+                "gh-281"
+              ],
+              "exact_ids_in_context": [
+                "gh-281"
+              ],
+              "isolation_violations": [],
+              "latency_ms": 0.326
+            },
+            "score_diversity": {
+              "candidates": {
+                "ids": [
+                  "prefix-only",
+                  "filler-1",
+                  "filler-2",
+                  "filler-3",
+                  "filler-4",
+                  "filler-5",
+                  "stock",
+                  "exact"
+                ],
+                "recall": 1.0,
+                "precision": 0.125,
+                "mrr": 0.125,
+                "source_coverage": 1.0
+              },
+              "context": {
+                "ids": [
+                  "prefix-only",
+                  "filler-1",
+                  "filler-2",
+                  "filler-3",
+                  "filler-4",
+                  "exact"
+                ],
+                "recall": 1.0,
+                "precision": 0.16666666666666666,
+                "mrr": 0.16666666666666666,
+                "source_coverage": 1.0
+              },
+              "context_bytes": 782,
+              "exact_ids_requested": [
+                "gh-281"
+              ],
+              "exact_ids_in_context": [
+                "gh-281"
+              ],
+              "isolation_violations": [],
+              "latency_ms": 0.259
+            }
+          },
+          "embedding_ms": 0.004,
+          "context_limit": 6,
+          "context_budget_bytes": 12000,
+          "common_searches": 2,
+          "common_pool_build_ms": 13.513,
+          "common_pool_sha256": "de630012bfc7c1fbba5412dd4b679dbaffbc280016e927625787c14091103f86",
+          "query_vector_sha256": "738ca73546b0da9bed824e8dbe27729677ef9890716c2bdfb9a49d830791b698",
+          "positive_owner_controls": {
+            "other-user": true,
+            "other-kb": true
+          },
+          "engine": {
+            "engine": "atlas-local-vectorSearch",
+            "mongodb": "7.0.48",
+            "index": {
+              "fields": [
+                {
+                  "type": "vector",
+                  "path": "embedding",
+                  "numDimensions": 768,
+                  "similarity": "cosine"
+                },
+                {
+                  "type": "filter",
+                  "path": "user_id"
+                },
+                {
+                  "type": "filter",
+                  "path": "kb_id"
+                },
+                {
+                  "type": "filter",
+                  "path": "doc_id"
+                },
+                {
+                  "type": "filter",
+                  "path": "filename"
+                },
+                {
+                  "type": "filter",
+                  "path": "embedding_provider"
+                },
+                {
+                  "type": "filter",
+                  "path": "embedding_model"
+                },
+                {
+                  "type": "filter",
+                  "path": "embedding_dimensions"
+                }
+              ]
+            },
+            "indexed_chunks": 19
+          }
+        },
+        {
+          "id": "missing-id",
+          "arms": {
+            "current": {
+              "candidates": {
+                "ids": [
+                  "near-code",
+                  "filler-1",
+                  "filler-2",
+                  "filler-3",
+                  "filler-4",
+                  "filler-5",
+                  "variant"
+                ],
+                "recall": null,
+                "precision": 0.0,
+                "mrr": null,
+                "source_coverage": null
+              },
+              "context": {
+                "ids": [],
+                "recall": null,
+                "precision": null,
+                "mrr": null,
+                "source_coverage": null
+              },
+              "context_bytes": 2,
+              "exact_ids_requested": [
+                "nm-919"
+              ],
+              "exact_ids_in_context": [],
+              "isolation_violations": [],
+              "latency_ms": 12.851,
+              "searches": 2
+            },
+            "dense_score": {
+              "candidates": {
+                "ids": [
+                  "near-code",
+                  "filler-1",
+                  "filler-2",
+                  "filler-3",
+                  "filler-4",
+                  "filler-5",
+                  "variant"
+                ],
+                "recall": null,
+                "precision": 0.0,
+                "mrr": null,
+                "source_coverage": null
+              },
+              "context": {
+                "ids": [],
+                "recall": null,
+                "precision": null,
+                "mrr": null,
+                "source_coverage": null
+              },
+              "context_bytes": 2,
+              "exact_ids_requested": [
+                "nm-919"
+              ],
+              "exact_ids_in_context": [],
+              "isolation_violations": [],
+              "latency_ms": 0.247
+            },
+            "score_diversity": {
+              "candidates": {
+                "ids": [
+                  "near-code",
+                  "filler-1",
+                  "filler-2",
+                  "filler-3",
+                  "filler-4",
+                  "filler-5",
+                  "variant"
+                ],
+                "recall": null,
+                "precision": 0.0,
+                "mrr": null,
+                "source_coverage": null
+              },
+              "context": {
+                "ids": [],
+                "recall": null,
+                "precision": null,
+                "mrr": null,
+                "source_coverage": null
+              },
+              "context_bytes": 2,
+              "exact_ids_requested": [
+                "nm-919"
+              ],
+              "exact_ids_in_context": [],
+              "isolation_violations": [],
+              "latency_ms": 0.22
+            }
+          },
+          "embedding_ms": 0.003,
+          "context_limit": 6,
+          "context_budget_bytes": 12000,
+          "common_searches": 2,
+          "common_pool_build_ms": 11.982,
+          "common_pool_sha256": "15cc86541ec18fff25ebc19793db5fad5430a6c4600122f0a8e444930f189428",
+          "query_vector_sha256": "738ca73546b0da9bed824e8dbe27729677ef9890716c2bdfb9a49d830791b698",
+          "positive_owner_controls": {
+            "other-user": true,
+            "other-kb": true
+          },
+          "engine": {
+            "engine": "atlas-local-vectorSearch",
+            "mongodb": "7.0.48",
+            "index": {
+              "fields": [
+                {
+                  "type": "vector",
+                  "path": "embedding",
+                  "numDimensions": 768,
+                  "similarity": "cosine"
+                },
+                {
+                  "type": "filter",
+                  "path": "user_id"
+                },
+                {
+                  "type": "filter",
+                  "path": "kb_id"
+                },
+                {
+                  "type": "filter",
+                  "path": "doc_id"
+                },
+                {
+                  "type": "filter",
+                  "path": "filename"
+                },
+                {
+                  "type": "filter",
+                  "path": "embedding_provider"
+                },
+                {
+                  "type": "filter",
+                  "path": "embedding_model"
+                },
+                {
+                  "type": "filter",
+                  "path": "embedding_dimensions"
+                }
+              ]
+            },
+            "indexed_chunks": 18
+          }
+        },
+        {
+          "id": "lookup-control",
+          "arms": {
+            "current": {
+              "candidates": {
+                "ids": [
+                  "opening",
+                  "filler-1",
+                  "filler-2",
+                  "filler-3",
+                  "filler-4",
+                  "filler-5"
+                ],
+                "recall": 1.0,
+                "precision": 0.16666666666666666,
+                "mrr": 1.0,
+                "source_coverage": 1.0
+              },
+              "context": {
+                "ids": [
+                  "opening",
+                  "filler-1",
+                  "filler-2",
+                  "filler-3",
+                  "filler-4",
+                  "filler-5"
+                ],
+                "recall": 1.0,
+                "precision": 0.16666666666666666,
+                "mrr": 1.0,
+                "source_coverage": 1.0
+              },
+              "context_bytes": 830,
+              "exact_ids_requested": [],
+              "exact_ids_in_context": [],
+              "isolation_violations": [],
+              "latency_ms": 6.483,
+              "searches": 1
+            },
+            "dense_score": {
+              "candidates": {
+                "ids": [
+                  "opening",
+                  "filler-1",
+                  "filler-2",
+                  "filler-3",
+                  "filler-4",
+                  "filler-5"
+                ],
+                "recall": 1.0,
+                "precision": 0.16666666666666666,
+                "mrr": 1.0,
+                "source_coverage": 1.0
+              },
+              "context": {
+                "ids": [
+                  "opening",
+                  "filler-1",
+                  "filler-2",
+                  "filler-3",
+                  "filler-4",
+                  "filler-5"
+                ],
+                "recall": 1.0,
+                "precision": 0.16666666666666666,
+                "mrr": 1.0,
+                "source_coverage": 1.0
+              },
+              "context_bytes": 830,
+              "exact_ids_requested": [],
+              "exact_ids_in_context": [],
+              "isolation_violations": [],
+              "latency_ms": 0.094
+            },
+            "score_diversity": {
+              "candidates": {
+                "ids": [
+                  "opening",
+                  "filler-1",
+                  "filler-2",
+                  "filler-3",
+                  "filler-4",
+                  "filler-5"
+                ],
+                "recall": 1.0,
+                "precision": 0.16666666666666666,
+                "mrr": 1.0,
+                "source_coverage": 1.0
+              },
+              "context": {
+                "ids": [
+                  "opening",
+                  "filler-1",
+                  "filler-2",
+                  "filler-3",
+                  "filler-4",
+                  "filler-5"
+                ],
+                "recall": 1.0,
+                "precision": 0.16666666666666666,
+                "mrr": 1.0,
+                "source_coverage": 1.0
+              },
+              "context_bytes": 830,
+              "exact_ids_requested": [],
+              "exact_ids_in_context": [],
+              "isolation_violations": [],
+              "latency_ms": 0.058
+            }
+          },
+          "embedding_ms": 0.003,
+          "context_limit": 6,
+          "context_budget_bytes": 12000,
+          "common_searches": 1,
+          "common_pool_build_ms": 5.054,
+          "common_pool_sha256": "ce69a4e06c046dde236a994b04c892d405da4af8c6f02c2354f3c6d0b95d8a32",
+          "query_vector_sha256": "738ca73546b0da9bed824e8dbe27729677ef9890716c2bdfb9a49d830791b698",
+          "positive_owner_controls": {
+            "other-user": true,
+            "other-kb": true
+          },
+          "engine": {
+            "engine": "atlas-local-vectorSearch",
+            "mongodb": "7.0.48",
+            "index": {
+              "fields": [
+                {
+                  "type": "vector",
+                  "path": "embedding",
+                  "numDimensions": 768,
+                  "similarity": "cosine"
+                },
+                {
+                  "type": "filter",
+                  "path": "user_id"
+                },
+                {
+                  "type": "filter",
+                  "path": "kb_id"
+                },
+                {
+                  "type": "filter",
+                  "path": "doc_id"
+                },
+                {
+                  "type": "filter",
+                  "path": "filename"
+                },
+                {
+                  "type": "filter",
+                  "path": "embedding_provider"
+                },
+                {
+                  "type": "filter",
+                  "path": "embedding_model"
+                },
+                {
+                  "type": "filter",
+                  "path": "embedding_dimensions"
+                }
+              ]
+            },
+            "indexed_chunks": 18
+          }
+        }
+      ]
+    }
+  },
+  "frozen": {
+    "offline": {
+      "v1": {
+        "deterministic_sha256": "0efaea96e5889092fcebe925e0309f2fcbd506abe4ea4a741ef07ca66baa0e2b",
+        "frozen_failure_count": 127,
+        "frozen_failures_match_comparison_review": true,
+        "isolation_failures": 0
+      },
+      "v2": {
+        "deterministic_sha256": "defa522c836d949f510c96fc2ec432e0c89215564e7d9f666fbb1390016b1d55",
+        "frozen_failure_count": 11,
+        "frozen_failures_match_comparison_review": true,
+        "isolation_failures": 0
+      }
+    },
+    "atlas": {
+      "v1": {
+        "deterministic_sha256": "e059238f0dc67849f8a23f6dc9d817612e0cadfb2d71208f8d220aa8df9ecd45",
+        "frozen_failure_count": 127,
+        "frozen_failures_match_comparison_review": true,
+        "isolation_failures": 0
+      },
+      "v2": {
+        "deterministic_sha256": "4928d64f145a5fe8e4035d557add30c5eccca641967d42a1457061d9aab38c8b",
+        "frozen_failure_count": 11,
+        "frozen_failures_match_comparison_review": true,
+        "isolation_failures": 0
+      }
+    }
+  },
+  "protected_sha256": {
+    "backend/tests/evals/corpus/v1.json": "93c9de3757d7fba1b28b64064fbf49caa35a4f70e1fb0c1e6c2cc5a15e1f82c1",
+    "docs/remediation/M-07/baseline-offline.json": "f971efcd672a3317a57d1722c606f2b93a8c10957c56269f788c2648f9f6d659",
+    "docs/remediation/M-07/baseline-atlas.json": "24c93f48c164b00118066d42051a9fb6801ddf14e72c7e541ee722357a6c218c",
+    "docs/remediation/M-08/M-08R1.patch": "abd1c954fc39c61e8a2b2825030500b6a9f3efc02b8dfe21fbad821376493f67",
+    "docs/remediation/M-08/chunking-scorecard.json": "3e45c8cc765ee2388a5830408b838f87fcd9b50018f3c0b97560c77a31286c03",
+    "docs/remediation/M-09/M-08-M-09R1.patch": "5fe2376ec45a03ac6046d1f53a921ae95b74d00dcfda194efbc0b57ab1ab32ce",
+    "docs/remediation/M-09/scorecards-r1.json": "6866d1375160dec3ffbb79ec79f9ab52d3ce9a62644307f1baa679aefdfd75b0",
+    "docs/remediation/M-09V/REPORT.md": "0247d4c323289368ec9ce2b54beb95611451c0dda6e84725b144c885ede06839",
+    "docs/remediation/M-09V/scorecards.json": "36942097755333f92ccd663c132cbd21c86c29cf9566ac4191406a8318a48f7f",
+    "docs/remediation/M-09V/claim-review.jsonl": "107f4d61f04c9d0c0d4b86f45824627c21fd0e5c6316ca3169c96410dc175137",
+    "docs/remediation/M-09V/M-08-M-09V.patch": "94c49a9b7573feee70b075136e09a2b8c5783cdfc7459dac0efc253656435057",
+    "docs/remediation/M-09V/R1/REPORT.md": "790d70f66a61af7a6a7c5d51699a83d97b4522d337bdf85aa0fccc70203c0130",
+    "docs/remediation/M-09V/R1/scorecards.json": "06570ed29b1aef0d7a3bf1565e540bc6d176b18d5f57961702e319703c919922",
+    "docs/remediation/M-09V/R1/claim-review.jsonl": "3a511b9d18adce4c89fddce24ed764464d32d951fd4a24d52e807beb8340ca3b",
+    "docs/remediation/M-09V/R1/checkpoint.json": "70c6c50677d78fe1a7c8a6ac4d550207c6b831b115182328da098513b0ef7714",
+    "docs/remediation/M-09V/R1/M-08-M-09VR1.patch": "567319f7df7564d5b17e788ff3c2f4ab86a2255e82c9a595f9857f9d5b90515f"
+  },
+  "real_embeddings_executed": false,
+  "independently_reviewed_acceptance_fixtures": false,
+  "targeted_tests_passed": 106
+}

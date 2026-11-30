@@ -47,6 +47,10 @@ class IdentityService:
                 detail="Authentication unavailable: mandatory identity and schema index verification not ready.",
             )
 
+    def require_approved_account(self, user_id):
+        if not self.security.settings.beta.permits_account(user_id):
+            raise HTTPException(403, "This beta workspace requires an approved account.")
+
     async def _create_persisted_session(self, user_id: str, sid: str, expires_delta: timedelta | None = None) -> None:
         if not isinstance(user_id, str) or not user_id.strip():
             raise ValueError("user_id is required for session creation")
@@ -97,6 +101,7 @@ class IdentityService:
             raise HTTPException(status_code=401, detail="Invalid token")
 
         user_id = creds["sub"]
+        self.require_approved_account(user_id)
         session_id = str(creds.get("session_id") or "")
         if not await self._is_session_active(session_id, user_id):
             raise HTTPException(status_code=401, detail="Session expired or revoked")
@@ -175,6 +180,8 @@ class IdentityService:
         Resolve an OAuth user strictly by stable provider identity.
         Never performs email-only linking, provider-subject reassignment, or ambiguous mixed-auth login.
         """
+        if self.security.settings.beta.enabled:
+            return None, "Use an approved beta account to sign in."
         canonical_email = email.strip().lower()
         user = await self.mongo.users_collection.find_one({f"oauth_providers.{provider}": provider_id})
         if user:

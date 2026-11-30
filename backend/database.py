@@ -25,6 +25,8 @@ class MongoStore:
     """Own the MongoDB client, collection handles and index readiness for an app."""
 
     def __init__(self, settings: MongoSettings):
+        if settings.collection_name == "freellm_quota":
+            raise ValueError("The chunk collection cannot be named freellm_quota.")
         if settings.collection_name == "document_registry":
             raise ValueError("The chunk collection cannot be named document_registry.")
         self.settings = settings

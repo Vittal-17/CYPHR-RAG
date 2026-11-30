@@ -11,6 +11,8 @@ import httpx
 import pytest
 
 from app.domains import ingestion
+from app.domains.chat_answers import ANSWER_INSTRUCTIONS_V2
+from tests.evals.protocol import response_json
 
 GEMINI = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
 GROQ = "https://api.groq.com/openai/v1/chat/completions"
@@ -41,7 +43,10 @@ def providers(monkeypatch):
                 text='data: {"choices":[{"index":0,"delta":{"content":"synthetic-stream"}}]}\n\ndata: [DONE]\n\n',
                 headers={"Content-Type": "text/event-stream"},
             )
-        return httpx.Response(200, json={"choices": [{"message": {"content": "Synthetic answer"}}]})
+        answer = "Synthetic answer"
+        if body["messages"][0]["content"] == ANSWER_INSTRUCTIONS_V2:
+            answer = response_json(answer)
+        return httpx.Response(200, json={"choices": [{"message": {"content": answer}}]})
 
     outcome = {"reply": successful_response}
 
@@ -135,7 +140,10 @@ def chat_api(providers, monkeypatch):
     monkeypatch.setattr(runtime.mongo, "collection", MagicMock(
         distinct=AsyncMock(return_value=["synthetic.pdf"]),
         aggregate=MagicMock(return_value=MagicMock(
-            to_list=AsyncMock(return_value=[{"filename": "synthetic.pdf", "text": CHUNK}])
+            to_list=AsyncMock(return_value=[{
+                "user_id": "synthetic-user-id", "kb_id": "synthetic-kb-id", "doc_id": "synthetic-doc",
+                "chunk_id": "synthetic-chunk", "filename": "synthetic.pdf", "page": 1, "text": CHUNK, "score": 0.8,
+            }])
         )),
     ))
     client = TestClient(app, client=(f"127.0.0.{next(CLIENT_ADDRESSES)}", 50000))
@@ -240,9 +248,11 @@ def test_allowed_rag_routes_sensitive_data_and_only_its_own_credential(chat_api,
     monkeypatch.setenv("OPENAI_PROJECT_ID", "synthetic-unrelated-project")
     monkeypatch.setenv("OPENAI_CUSTOM_HEADERS", "Cookie: synthetic-session\nAuthorization: Bearer other-key\nHost: synthetic-override.invalid")
 
-    response = chat_api.post("/chat", json={"message": QUERY, "chat_id": "synthetic-chat", "provider": "gemini"})
+    followup = f"What about it? {QUERY}"
+    response = chat_api.post("/chat", json={"message": followup, "chat_id": "synthetic-chat", "provider": "gemini"})
     assert response.status_code == 200
-    assert response.json()["response"].startswith("Synthetic answer")
+    assert response.json()["response"] == "Synthetic answer [C1]"
+    assert response.json()["citations"][0]["chunk_id"] == "synthetic-chunk"
     assert embeddings.get_embedding_provider().client.trust_env is False
     assert llm_providers.get_provider_client("gemini")[0]._client.trust_env is False
     requests = providers[0]
@@ -253,7 +263,7 @@ def test_allowed_rag_routes_sensitive_data_and_only_its_own_credential(chat_api,
     ]
     assert all(set(request.headers) == {"host", "authorization", "content-type", "content-length", "accept"}
                and request.headers["host"] == request.url.host for request in requests)
-    assert QUERY.encode() in requests[0].content and HISTORY.encode() in requests[0].content
+    assert followup.encode() in requests[0].content and HISTORY.encode() in requests[0].content
     assert json.loads(requests[1].content)["input"] == "Synthetic answer"
     assert all(value.encode() in requests[2].content for value in (QUERY, HISTORY, CHUNK))
     assert QUERY.encode() in requests[3].content and CHUNK.encode() not in requests[3].content

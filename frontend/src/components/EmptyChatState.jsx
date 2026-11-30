@@ -15,7 +15,7 @@ const PROMPTS = [
  * are grounded, and gives one obvious next step — which differs depending on
  * whether anything has been indexed yet.
  */
-const EmptyChatState = ({ documentCount = 0, onOpenKnowledgeBase, onSelectPrompt }) => {
+const EmptyChatState = ({ documentCount = 0, onOpenKnowledgeBase, onSelectPrompt, beta = false }) => {
   const hasDocuments = documentCount > 0;
 
   return (
@@ -25,14 +25,18 @@ const EmptyChatState = ({ documentCount = 0, onOpenKnowledgeBase, onSelectPrompt
       </div>
 
       <h2 className="animate-rise text-title font-semibold tracking-tight text-ink">
-        Ask your documents anything
+        {beta ? 'Try your approved beta corpus' : 'Ask your documents anything'}
       </h2>
       <p className="mt-2.5 max-w-md animate-rise text-sub leading-relaxed text-ink-dim">
-        CYPHR searches the PDFs you have indexed, answers from the passages it retrieves, and cites
-        the file and page each answer came from.
+        {beta ? 'Use a test question from your invitation. FreeLLM receives the question and approved passages.'
+          : 'CYPHR searches the PDFs you have indexed, answers from the passages it retrieves, and cites the file and page each answer came from.'}
       </p>
 
-      {hasDocuments ? (
+      {beta ? (
+        <button type="button" onClick={onOpenKnowledgeBase} className="btn btn-secondary mt-normal">
+          View approved documents
+        </button>
+      ) : hasDocuments ? (
         <>
           <ul className="mt-comfortable grid w-full max-w-lg gap-2">
             {PROMPTS.map(({ icon: Icon, text }) => (

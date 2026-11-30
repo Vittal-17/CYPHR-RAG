@@ -70,6 +70,9 @@ const ChatBox = ({
   modelId,
   modelLabel,
   modelAvailable = true,
+  beta = false,
+  usage,
+  onGenerationSettled,
   documentCount = 0,
   onOpenKnowledgeBase,
   onDocumentUploaded,
@@ -152,7 +155,7 @@ const ChatBox = ({
 
   const handleSend = useCallback(async () => {
     const question = input.trim();
-    if (!question || isLoading || !modelAvailable) return;
+    if (!question || isLoading || !modelAvailable || (providerId === 'freellm' && inFlightRef.current)) return;
 
     const chatIdAtSend = activeChatId;
     const entry = { chatId: chatIdAtSend, valid: true };
@@ -199,10 +202,14 @@ const ChatBox = ({
           id: `asst-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
           role: 'assistant',
           content: res.data?.response ?? '',
+          citations: res.data?.citations,
         },
       ]);
     } catch (error) {
       if (!entry.valid || !mountedRef.current) return;
+      if (providerId === 'freellm' && [429, 503].includes(error.response?.status)) {
+        setInput((draft) => draft || input);
+      }
       const detail = errorDetail(error, '');
       toast.error(detail || 'That question could not be answered.');
       setMessages((prev) => [
@@ -215,10 +222,11 @@ const ChatBox = ({
         },
       ]);
     } finally {
+      if (providerId === 'freellm' && mountedRef.current) onGenerationSettled?.();
       if (inFlightRef.current === entry) inFlightRef.current = null;
       if (entry.valid && mountedRef.current) setIsLoading(false);
     }
-  }, [input, isLoading, activeChatId, providerId, modelId, modelAvailable, reduceMotion, onChatCreated, onChatRenamed]);
+  }, [input, isLoading, activeChatId, providerId, modelId, modelAvailable, reduceMotion, onChatCreated, onChatRenamed, onGenerationSettled]);
 
   const handleCopy = useCallback(async (index, content) => {
     if (!navigator.clipboard?.writeText) {
@@ -293,6 +301,7 @@ const ChatBox = ({
             documentCount={documentCount}
             onOpenKnowledgeBase={onOpenKnowledgeBase}
             onSelectPrompt={handleSelectPrompt}
+            beta={beta}
           />
         )}
 
@@ -319,6 +328,7 @@ const ChatBox = ({
                 index={index}
                 role={message.role}
                 content={message.content}
+                citations={message.citations}
                 error={Boolean(message.error)}
                 copied={copiedIndex === index}
                 onCopy={handleCopy}
@@ -340,6 +350,8 @@ const ChatBox = ({
         documentCount={documentCount}
         modelLabel={modelLabel}
         modelAvailable={modelAvailable}
+        beta={beta}
+        usage={usage}
         onOpenKnowledgeBase={onOpenKnowledgeBase}
         onDocumentUploaded={onDocumentUploaded}
       />

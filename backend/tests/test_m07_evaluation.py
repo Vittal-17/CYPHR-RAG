@@ -107,7 +107,9 @@ def test_comparison_rejects_regressions_and_incompatible_modes(offline_report):
     cases = {case["id"]: case for case in different["cases"]}
     assert cases["cite-02"]["routed_filename"] == "Tern Station Operations.pdf"
     assert cases["cite-02"]["correct_route"] is True
-    assert cases["compare-01"]["correct_route"] == (cases["compare-01"]["routed_filename"] is None)
+    comparison = cases["compare-01"]
+    assert set(comparison["routed_filenames"]) == {"Tern Station Operations.pdf", "Field Handbook.pdf"}
+    assert comparison["correct_route"] is False  # The frozen annotation expects an unrestricted search.
     different["categories"]["held-out"]["citation-page"]["metrics"]["recall@6"] = 0
     different["summary"]["held-out"]["metrics"]["citation_precision"] = 0
     different["cases"][0]["scores"]["forbidden"] = ["injected text"]
@@ -224,21 +226,22 @@ def test_local_model_pinning_and_rubric_without_network(tmp_path):
     async def scenario():
         requests = []
         responses = iter([{"facts": [True], "abstain": False, "clarifies": False},
-                          {"claims": [{"text": "The sky is yellow", "entailed": False}]},
-                          {"facts": ["true"], "abstain": False, "clarifies": False}, {"claims": []}])
+                          {"assertions": [{"text": "The sky is yellow", "entailed": False}]},
+                          {"facts": ["true"], "abstain": False, "clarifies": False}])
 
         def handler(request):
             assert str(request.url) == "http://127.0.0.1:7901/v1/chat/completions"
             assert "authorization" not in request.headers
             body = json.loads(request.content)
             requests.append(body)
-            return httpx.Response(200, json={"model": "pinned-model" if len(requests) < 5 else "different",
+            return httpx.Response(200, json={"model": "pinned-model" if len(requests) < 4 else "different",
                                              "choices": [{"message": {"content": json.dumps(next(responses, {}))}}]})
 
         async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
             judge = LocalModel(http, config["judge"])
             case = {"question": "What color?", "facts": ["yellow"], "behavior": "answer"}
-            result = await local_rubric(judge, case, "The sky is yellow", ["The sky is blue"])
+            result = await local_rubric(judge, case, "The sky is yellow",
+                                        [{"text": "The sky is yellow", "passages": ["The sky is blue"]}])
             assert result["facts"] == [True] and result["claims"] == [False]
             assert all((body["temperature"], body["seed"], body["model"]) == (0.0, 42, "pinned-model") for body in requests)
             assert "The sky is blue" in requests[1]["messages"][1]["content"]

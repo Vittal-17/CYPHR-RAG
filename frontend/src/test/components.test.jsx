@@ -245,6 +245,31 @@ describe('components/ChatMessage', () => {
     expect(document.querySelector('img[src*="relay.invalid"]')).toBeNull();
   });
 
+  it('renders structured citation IDs and cross-page spans from the response', () => {
+    const citations = [
+      { id: 'C2', doc_id: 'doc-1', filename: 'guide.pdf', page_start: 3, page_end: 4 },
+      { id: 'C3', doc_id: 'doc-1', filename: 'guide.pdf', page_start: 10, page_end: 10 },
+      { id: 'C4', doc_id: 'doc-2', filename: 'guide.pdf', page_start: 10, page_end: 10 },
+    ];
+    render(<ChatMessage role="assistant" content="Valve instructions. [C2] [C3] [C4]" citations={citations} />);
+    expect(screen.getByText('Valve instructions. [C2] [C3] [C4]')).toBeInTheDocument();
+    expect(screen.getByText('[C2]').closest('li')).toHaveTextContent('pp. 3–4');
+    expect(screen.getByText('[C3]').closest('li')).toHaveTextContent('p. 10');
+    expect(screen.getByText('[C4]').closest('li')).toHaveTextContent('p. 10');
+    expect(screen.getAllByText('guide')).toHaveLength(3);
+  });
+
+  it('keeps prose Sources headings and never falls back for structured responses', () => {
+    const content = 'Text.\n\n### Sources:\n- **guide.pdf** (Page 3)';
+    const { rerender } = render(
+      <ChatMessage role="assistant" content={'Text.\n\n### Sources:\n- A print index'} />
+    );
+    expect(screen.getByRole('heading', { name: 'Sources:' })).toBeInTheDocument();
+    expect(screen.queryByLabelText('Sources')).not.toBeInTheDocument();
+    rerender(<ChatMessage role="assistant" content={content} citations={[]} />);
+    expect(screen.queryByLabelText('Sources')).not.toBeInTheDocument();
+  });
+
   it('renders user message cleanly', () => {
     render(<ChatMessage role="user" content="What is CYPHR?" />);
     expect(screen.getByLabelText('Your message')).toBeInTheDocument();

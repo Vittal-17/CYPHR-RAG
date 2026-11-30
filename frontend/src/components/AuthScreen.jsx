@@ -56,8 +56,9 @@ const CAPABILITIES = [
  * complexity rules, so this screen invents none — the single extra check is the
  * register-time confirmation, which exists purely to catch typing mistakes.
  */
-const AuthScreen = ({ onAuthSuccess }) => {
-  const [isLogin, setIsLogin] = useState(true);
+const AuthScreen = ({ onAuthSuccess, inviteOnly = false }) => {
+  const [loginMode, setLoginMode] = useState(true);
+  const isLogin = inviteOnly || loginMode;
   const [form, setForm] = useState(EMPTY_FORM);
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -99,7 +100,7 @@ const AuthScreen = ({ onAuthSuccess }) => {
   }, []);
 
   const switchMode = useCallback((login) => {
-    setIsLogin(login);
+    setLoginMode(login);
     setError(null);
     setShowPassword(false);
     setForm((prev) => ({ ...prev, password: '', confirmPassword: '' }));
@@ -258,12 +259,12 @@ const AuthScreen = ({ onAuthSuccess }) => {
                 {isLogin ? 'Sign in' : 'Create your account'}
               </h2>
               <p className="mt-1 text-cap leading-relaxed text-ink-dim">
-                {isLogin
+                {inviteOnly ? 'Sign in with your approved beta account.' : isLogin
                   ? 'Pick up where you left off.'
                   : 'A workspace of your own, for your own documents.'}
               </p>
 
-              <div
+              {!inviteOnly && <div
                 className="mt-comfortable grid grid-cols-2 gap-1 rounded-lg border border-line-subtle bg-surface-1/70 p-1"
                 role="group"
                 aria-label="Choose sign in or register"
@@ -287,7 +288,7 @@ const AuthScreen = ({ onAuthSuccess }) => {
                     {label}
                   </button>
                 ))}
-              </div>
+              </div>}
 
               <form onSubmit={handleSubmit} className="mt-comfortable space-y-normal" noValidate>
                 {!isLogin && (
@@ -403,6 +404,7 @@ const AuthScreen = ({ onAuthSuccess }) => {
                 </button>
               </form>
 
+              {!inviteOnly && <>
               <div className="mt-comfortable flex items-center gap-3">
                 <span className="divider flex-1" aria-hidden="true" />
                 <span className="eyebrow">or</span>
@@ -450,6 +452,7 @@ const AuthScreen = ({ onAuthSuccess }) => {
                   {isLogin ? 'Sign in with GitHub' : 'Sign up with GitHub'}
                 </button>
               </div>
+              </>}
 
               <div className="mt-comfortable border-t border-line-subtle pt-3 text-center">
                 <a

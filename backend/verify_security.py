@@ -1,4 +1,5 @@
 from dataclasses import replace
+import json
 import unittest
 from unittest.mock import patch, MagicMock, AsyncMock, ANY
 from fastapi.testclient import TestClient
@@ -15,6 +16,8 @@ from config import Settings
 from app.core.security import RequestSecurity
 from app.api import authentication
 from tests.app_support import make_test_app
+from tests.evals.protocol import completion, response_json
+from app.domains.chat_answers import ABSTENTION, ANSWER_INSTRUCTIONS_V2
 
 app = make_test_app()
 runtime = app.state.runtime
@@ -24,6 +27,14 @@ from services import generate_chat_response, generate_auto_title
 
 TEST_USER_ID = "uid-test-user"
 TEST_KB_ID = "kb-test-default"
+
+def _retrieval_row(filename, text, page=1):
+    row = {"user_id": TEST_USER_ID, "kb_id": TEST_KB_ID, "filename": filename, "text": text,
+           "doc_id": f"doc-{filename}", "chunk_id": f"{filename}-{page}", "score": 0.8}
+    if page is not None:
+        row["page"] = page
+    return row
+
 
 def _set_embedding_provider(name):
     for clients in (embeddings.standalone_clients(), runtime.embeddings):
@@ -170,7 +181,9 @@ class TestCYPHRSecurityAndRAG(RegistryIsolatedTestCase):
         mock_client.chat.completions.create.assert_called_once()
         kwargs = mock_client.chat.completions.create.call_args.kwargs
         self.assertEqual(kwargs["model"], "openai/gpt-oss-20b")
-        self.assertTrue("hello world" in kwargs["messages"][0]["content"])
+        self.assertNotIn("hello world", kwargs["messages"][0]["content"])
+        self.assertEqual(json.loads(kwargs["messages"][1]["content"])["question"], "hello world")
+        self.assertEqual(kwargs["reasoning_effort"], "low")
 
     @patch.object(runtime.mongo.knowledge_bases_collection, "find_one", new_callable=AsyncMock)
     @patch.object(runtime.mongo.chats_collection, "insert_one", new_callable=AsyncMock)
@@ -205,7 +218,7 @@ class TestCYPHRSecurityAndRAG(RegistryIsolatedTestCase):
             self.assertEqual(response.status_code, 200)
 
             # 1. Answer model follows user selection
-            mock_generate_chat.assert_called_once_with("Test message", TEST_USER_ID, TEST_KB_ID, provider_id=prov, model_id=mod)
+            mock_generate_chat.assert_called_once_with("Test message", TEST_USER_ID, TEST_KB_ID, provider_id=prov, model_id=mod, structured=True)
 
             # 2. Title generation NEVER receives the user's provider/model
             mock_auto_title.assert_called_once_with("Test message")
@@ -362,7 +375,7 @@ print("SET_COOKIE:", set_cookie)
         mock_collection.distinct = AsyncMock(return_value=["doc.pdf"])
         mock_cursor = AsyncMock()
         mock_cursor.to_list = AsyncMock(return_value=[
-            {"filename": "doc.pdf", "text": "Missing page chunk"}
+            _retrieval_row("doc.pdf", "Missing page chunk", page=None)
         ])
         mock_collection.aggregate.return_value = mock_cursor
 
@@ -376,8 +389,8 @@ print("SET_COOKIE:", set_cookie)
 
         answer = await generate_chat_response("query", TEST_USER_ID, TEST_KB_ID)
 
-        self.assertIn("- **doc.pdf** (Page 1)", answer)
-        self.assertNotIn("(Page ?)", answer)
+        self.assertEqual(answer, ABSTENTION)
+        mock_client.chat.completions.create.assert_not_awaited()
 
     @patch.object(database.standalone_store(), "collection")
     @patch("embeddings.JinaEmbeddingProvider.embed_query", new_callable=AsyncMock)
@@ -388,14 +401,13 @@ print("SET_COOKIE:", set_cookie)
         mock_collection.distinct = AsyncMock(return_value=["file1.pdf", "file2.pdf", "file3.pdf"])
         mock_cursor = AsyncMock()
         mock_cursor.to_list = AsyncMock(return_value=[
-            {"filename": "file1.pdf", "page": 1, "text": "Top match"},
-            {"filename": "file2.pdf", "page": 5, "text": "Random context"},
-            {"filename": "file3.pdf", "page": 2, "text": "Context for file3"}
+            _retrieval_row("file1.pdf", "Top match", 1),
+            _retrieval_row("file2.pdf", "Random context", 5),
+            _retrieval_row("file3.pdf", "Context for file3", 2)
         ])
         mock_collection.aggregate.return_value = mock_cursor
 
-        mock_llm_response = MagicMock()
-        mock_llm_response.choices = [MagicMock(message=MagicMock(content="Based on file3.pdf, here is the result."))]
+        mock_llm_response = completion(response_json("Context for file3.", ("C3",)))
         mock_client = MagicMock()
 
         mock_client.chat.completions.create = AsyncMock(return_value=mock_llm_response)
@@ -404,11 +416,7 @@ print("SET_COOKIE:", set_cookie)
 
         answer = await generate_chat_response("query", TEST_USER_ID, TEST_KB_ID)
 
-        self.assertIn("- **file1.pdf** (Page 1)", answer)
-        self.assertIn("- **file3.pdf** (Page 2)", answer)
-
-        sources_block = answer.split("### 📚 Sources:")[1] if "### 📚 Sources:" in answer else ""
-        self.assertNotIn("file2.pdf", sources_block)
+        self.assertEqual(answer, "Context for file3. [C3]")
 
     @patch.object(runtime.mongo.knowledge_bases_collection, "find_one", new_callable=AsyncMock)
     @patch.object(runtime.mongo.chats_collection, "insert_one", new_callable=AsyncMock)
@@ -462,7 +470,8 @@ print("SET_COOKIE:", set_cookie)
             TEST_USER_ID,
             TEST_KB_ID,
             provider_id="groq",
-            model_id="openai/gpt-oss-120b"
+            model_id="openai/gpt-oss-120b",
+            structured=True,
         )
         mock_auto_title.assert_called_once_with("Hello")
 
@@ -480,7 +489,8 @@ print("SET_COOKIE:", set_cookie)
             TEST_USER_ID,
             TEST_KB_ID,
             provider_id=None,
-            model_id=None
+            model_id=None,
+            structured=True,
         )
         mock_auto_title.assert_called_with("Hello2")
         app.dependency_overrides = {}
@@ -1189,8 +1199,7 @@ print(ACCESS_TOKEN_EXPIRE_MINUTES * 60)
         """PATCH 7B: Verify async embedding and chat completion APIs are used"""
         from services import generate_chat_response, generate_auto_title
         mock_embed.return_value = [0.9]*768
-        mock_provider_response = MagicMock()
-        mock_provider_response.choices = [MagicMock(message=MagicMock(content="Async response"))]
+        mock_provider_response = completion(response_json("Async response."))
         mock_client = MagicMock()
 
         mock_client.chat.completions.create = AsyncMock(return_value=mock_provider_response)
@@ -1199,7 +1208,7 @@ print(ACCESS_TOKEN_EXPIRE_MINUTES * 60)
         with patch.object(database.standalone_store().collection, "distinct", new_callable=AsyncMock, return_value=["test.pdf"]), \
              patch.object(database.standalone_store().collection, "aggregate") as mock_aggregate:
             mock_cursor = AsyncMock()
-            mock_cursor.to_list = AsyncMock(return_value=[{"filename": "test.pdf", "page": 1, "text": "async data"}])
+            mock_cursor.to_list = AsyncMock(return_value=[_retrieval_row("test.pdf", "async data", 1)])
             mock_aggregate.return_value = mock_cursor
             result = await generate_chat_response("test query", TEST_USER_ID, TEST_KB_ID)
 
@@ -1228,9 +1237,9 @@ print(ACCESS_TOKEN_EXPIRE_MINUTES * 60)
         with patch("app.domains.ingestion._read_pdf") as mock_extract:
             # We return 3 pages, each will be 1 chunk if we just provide small text
             mock_extract.return_value = ([
-                {"page": 1, "text": "Chunk 1 text"},
-                {"page": 2, "text": "Chunk 2 text"},
-                {"page": 3, "text": "Chunk 3 text"}
+                {"page": 1, "text": "Chunk 1 text."},
+                {"page": 2, "text": "Chunk 2 text."},
+                {"page": 3, "text": "Chunk 3 text."}
             ], 3)
 
             # Temporary override EMBEDDING_BATCH_SIZE to 2 to test batching across 3 chunks
@@ -1257,11 +1266,11 @@ print(ACCESS_TOKEN_EXPIRE_MINUTES * 60)
                 self.assertEqual(len(inserted_docs), 3)
 
                 # Check order and metadata
-                self.assertEqual(inserted_docs[0]["text"], "Chunk 1 text")
+                self.assertEqual(inserted_docs[0]["text"], "Chunk 1 text.")
                 self.assertEqual(inserted_docs[0]["embedding"], [0.1]*768)
-                self.assertEqual(inserted_docs[1]["text"], "Chunk 2 text")
+                self.assertEqual(inserted_docs[1]["text"], "Chunk 2 text.")
                 self.assertEqual(inserted_docs[1]["embedding"], [0.2]*768)
-                self.assertEqual(inserted_docs[2]["text"], "Chunk 3 text")
+                self.assertEqual(inserted_docs[2]["text"], "Chunk 3 text.")
                 self.assertEqual(inserted_docs[2]["embedding"], [0.3]*768)
 
                 # TEST D: Mismatch fails safely
@@ -1410,7 +1419,7 @@ class TestCYPHRPatch8A(RegistryIsolatedTestCase):
             mock_provider.return_value = (mock_client, 'gemini', 'gemini-2.5-flash')
 
             mock_cursor = AsyncMock()
-            mock_cursor.to_list = AsyncMock(return_value=[{"filename": "test.pdf", "page": 1, "text": "async data"}])
+            mock_cursor.to_list = AsyncMock(return_value=[_retrieval_row("test.pdf", "async data", 1)])
             mock_aggregate.return_value = mock_cursor
 
             await generate_chat_response("query", TEST_USER_ID, TEST_KB_ID)
@@ -2493,6 +2502,7 @@ class TestRuntimeRouting(RegistryIsolatedTestCase):
     @patch.object(database.standalone_store().collection, "aggregate")
     @patch("llm_providers.AsyncOpenAI")
     async def test_runtime_routing_gemini(self, mock_openai_cls, mock_agg, mock_distinct, mock_jina):
+        mock_jina.return_value.configure_mock(provider_id="jina", model_id="jina-embeddings-v3", dimensions=768)
         mock_jina.return_value.embed_query = AsyncMock(return_value=[0.1]*768)
         import llm_providers
         llm_providers.standalone_clients().client_cache.clear()
@@ -2500,11 +2510,10 @@ class TestRuntimeRouting(RegistryIsolatedTestCase):
         mock_instance = MagicMock()
         mock_openai_cls.return_value = mock_instance
 
-        mock_response = MagicMock()
-        mock_response.choices = [MagicMock(message=MagicMock(content="Gorouter Response"))]
+        mock_response = completion(response_json("Gorouter Response."))
         mock_instance.chat.completions.create = AsyncMock(return_value=mock_response)
 
-        mock_agg.return_value.to_list = AsyncMock(return_value=[{"filename": "test.pdf", "page": 1, "text": "hello"}])
+        mock_agg.return_value.to_list = AsyncMock(return_value=[_retrieval_row("test.pdf", "hello", 1)])
         mock_distinct.return_value = ["test.pdf"]; mock_distinct.side_effect = AsyncMock(return_value=["test.pdf"])
 
         with patch.dict(os.environ, {"LLM_GEMINI_ENABLED": "true", "GEMINI_API_KEY": "fake"}, clear=False):
@@ -2525,6 +2534,7 @@ class TestRuntimeRouting(RegistryIsolatedTestCase):
     @patch.object(database.standalone_store().collection, "aggregate")
     @patch("llm_providers.AsyncOpenAI")
     async def test_runtime_routing_groq_120b(self, mock_openai_cls, mock_agg, mock_distinct, mock_jina):
+        mock_jina.return_value.configure_mock(provider_id="jina", model_id="jina-embeddings-v3", dimensions=768)
         mock_jina.return_value.embed_query = AsyncMock(return_value=[0.1]*768)
         import llm_providers
         llm_providers.standalone_clients().client_cache.clear()
@@ -2532,11 +2542,10 @@ class TestRuntimeRouting(RegistryIsolatedTestCase):
         mock_instance = MagicMock()
         mock_openai_cls.return_value = mock_instance
 
-        mock_response = MagicMock()
-        mock_response.choices = [MagicMock(message=MagicMock(content="Groq Response"))]
+        mock_response = completion(response_json("Groq Response."))
         mock_instance.chat.completions.create = AsyncMock(return_value=mock_response)
 
-        mock_agg.return_value.to_list = AsyncMock(return_value=[])
+        mock_agg.return_value.to_list = AsyncMock(return_value=[_retrieval_row("test.pdf", "hello")])
         mock_distinct.side_effect = AsyncMock(return_value=[])
 
         with patch.dict(os.environ, {"LLM_GROQ_ENABLED": "true", "GROQ_API_KEY": "fake_groq"}, clear=False):
@@ -2556,6 +2565,7 @@ class TestRuntimeRouting(RegistryIsolatedTestCase):
     @patch.object(database.standalone_store().collection, "aggregate")
     @patch("llm_providers.AsyncOpenAI")
     async def test_runtime_routing_groq_20b(self, mock_openai_cls, mock_agg, mock_distinct, mock_jina):
+        mock_jina.return_value.configure_mock(provider_id="jina", model_id="jina-embeddings-v3", dimensions=768)
         mock_jina.return_value.embed_query = AsyncMock(return_value=[0.1]*768)
         import llm_providers
         llm_providers.standalone_clients().client_cache.clear()
@@ -2563,11 +2573,10 @@ class TestRuntimeRouting(RegistryIsolatedTestCase):
         mock_instance = MagicMock()
         mock_openai_cls.return_value = mock_instance
 
-        mock_response = MagicMock()
-        mock_response.choices = [MagicMock(message=MagicMock(content="Groq Response"))]
+        mock_response = completion(response_json("Groq Response."))
         mock_instance.chat.completions.create = AsyncMock(return_value=mock_response)
 
-        mock_agg.return_value.to_list = AsyncMock(return_value=[])
+        mock_agg.return_value.to_list = AsyncMock(return_value=[_retrieval_row("test.pdf", "hello")])
         mock_distinct.side_effect = AsyncMock(return_value=[])
 
         with patch.dict(os.environ, {"LLM_GROQ_ENABLED": "true", "GROQ_API_KEY": "fake_groq"}, clear=False):
@@ -3405,7 +3414,7 @@ class TestDynamicDualAuthAndMultiDomain(RegistryIsolatedTestCase):
         mock_coll.distinct = AsyncMock(return_value=["sample.pdf"])
         mock_cursor = AsyncMock()
         mock_cursor.to_list = AsyncMock(return_value=[
-            {"filename": "sample.pdf", "page": 1, "text": "Confidential financial data."}
+            _retrieval_row("sample.pdf", "Confidential financial data.", 1)
         ])
         mock_coll.aggregate.return_value = mock_cursor
 
@@ -3425,10 +3434,11 @@ class TestDynamicDualAuthAndMultiDomain(RegistryIsolatedTestCase):
         await generate_chat_response("What is the financial data?", TEST_USER_ID, TEST_KB_ID)
 
         system_msg = next((m["content"] for m in captured_messages if m["role"] == "system"), "")
-        self.assertIn("<context>", system_msg)
-        self.assertIn("</context>", system_msg)
-        self.assertIn("untrusted reference data", system_msg)
-        self.assertIn("Confidential financial data.", system_msg)
+        self.assertEqual(system_msg, ANSWER_INSTRUCTIONS_V2)
+        self.assertNotIn("Confidential financial data.", system_msg)
+        user_payload = json.loads(captured_messages[1]["content"])
+        self.assertEqual(user_payload["evidence"][0]["text"], "Confidential financial data.")
+        self.assertEqual(user_payload["question"], "What is the financial data?")
 
     def test_one_year_domain_fallback_vercel_mirror_resilience(self):
         from auth import create_access_token
@@ -3533,7 +3543,7 @@ class TestDynamicDualAuthAndMultiDomain(RegistryIsolatedTestCase):
         mock_coll.distinct = AsyncMock(return_value=["Vittal_JG_Resume.pdf"])
         mock_cursor = AsyncMock()
         mock_cursor.to_list = AsyncMock(return_value=[
-            {"filename": "Vittal_JG_Resume.pdf", "page": 1, "text": "Project CYPHR and EazyShop."}
+            _retrieval_row("Vittal_JG_Resume.pdf", "Project CYPHR and EazyShop.", 1)
         ])
         mock_coll.aggregate.return_value = mock_cursor
 
@@ -3562,10 +3572,13 @@ class TestDynamicDualAuthAndMultiDomain(RegistryIsolatedTestCase):
         )
 
         roles = [m["role"] for m in captured_messages]
-        self.assertEqual(roles, ["system", "user", "assistant", "user"])
-        self.assertEqual(captured_messages[1]["content"], "List my projects")
-        self.assertEqual(captured_messages[2]["content"], "Found CYPHR and EazyShop.")
-        self.assertEqual(captured_messages[3]["content"], "Why did not you list these 3 projects earlier?")
+        self.assertEqual(roles, ["system", "user"])
+        payload = json.loads(captured_messages[1]["content"])
+        self.assertEqual(payload["history"], [
+            {"speaker": "user", "text": "List my projects"},
+            {"speaker": "assistant", "text": "Found CYPHR and EazyShop."},
+        ])
+        self.assertEqual(payload["question"], "Why did not you list these 3 projects earlier?")
 
     async def test_enterprise_rag_query_condensation_free_tier_safeguards(self):
         """Verify query condensation strictly avoids LLM calls on Turn 1 and has bounded token limits."""
@@ -3603,7 +3616,7 @@ class TestDynamicDualAuthAndMultiDomain(RegistryIsolatedTestCase):
             self.assertEqual(fallback_res, "Only 2 projects ??")
 
     def test_enterprise_rag_smart_document_routing_and_affinity(self):
-        """Verify alias detection and conversational document affinity prevent cross-document bleed."""
+        """Verify explicit routing and that follow-up history cannot narrow document scope."""
         from services import match_target_document
         filenames = ["Vittal_JG_Resume.pdf", "09_project_management_playbook.pdf"]
 
@@ -3618,18 +3631,18 @@ class TestDynamicDualAuthAndMultiDomain(RegistryIsolatedTestCase):
         self.assertEqual(match_target_document("Review my cv", filenames), "Vittal_JG_Resume.pdf")
         self.assertEqual(match_target_document("Show me the playbook", filenames), "09_project_management_playbook.pdf")
 
-        # Conversational affinity: ambiguous follow-up inherits active document from history
+        # A prior file mention must not constrain the current turn.
         history = [
             {"role": "user", "content": "What projects are on my resume?"},
             {"role": "assistant", "content": "Found in Vittal_JG_Resume.pdf: CYPHR and EazyShop."}
         ]
-        # Follow-up query "Only 2 projects ??" without document name retains Vittal_JG_Resume.pdf
+        # A referential follow-up stays in KB scope.
         matched = match_target_document("Only 2 projects ??", filenames, chat_history=history)
-        self.assertEqual(matched, "Vittal_JG_Resume.pdf")
+        self.assertIsNone(matched)
 
-        # Follow-up query "What about KRYPTON?" retains Vittal_JG_Resume.pdf (never bleeds into playbook!)
+        # The new topic also stays in KB scope.
         matched_krypton = match_target_document("What about KRYPTON?", filenames, chat_history=history)
-        self.assertEqual(matched_krypton, "Vittal_JG_Resume.pdf")
+        self.assertIsNone(matched_krypton)
 
     @patch("app.domains.ingestion._read_pdf")
     @patch.object(database.standalone_store().collection, "insert_many", new_callable=AsyncMock)
@@ -3725,7 +3738,7 @@ class TestDynamicDualAuthAndMultiDomain(RegistryIsolatedTestCase):
                     {"index": 1, "embedding": [0.2] * 768}
                 ]
             }
-            await provider.embed_documents(["Chunk 1 text", "Chunk 2 text"])
+            await provider.embed_documents(["Chunk 1 text.", "Chunk 2 text."])
             self.assertEqual(mock_post.call_count, 1)
             await provider.close()
 
@@ -3765,17 +3778,17 @@ class TestDynamicDualAuthAndMultiDomain(RegistryIsolatedTestCase):
             {"role": "assistant", "content": "CYPHR and AI Estimator involved ML; CYPHR and EazyShop involved security."}
         ]
 
-        await generate_chat_response(
+        answer = await generate_chat_response(
             "What was my first question in this conversation?",
             TEST_USER_ID,
             TEST_KB_ID,
             chat_history=history_5_turns
         )
 
-        # Confirm Turn 1 user query is in captured_messages
-        user_queries = [m["content"] for m in captured_messages if m["role"] == "user"]
-        self.assertIn("List my projects, all of them", user_queries)
-        self.assertIn("What was my first question in this conversation?", user_queries)
+        self.assertIn("List my projects, all of them", answer)
+        self.assertNotIn("Which of those projects", answer)
+        self.assertEqual(captured_messages, [])
+        mock_embed.assert_not_awaited()
 
     @patch.object(database.standalone_store(), "collection")
     @patch("embeddings.JinaEmbeddingProvider.embed_query", new_callable=AsyncMock)
@@ -3787,21 +3800,22 @@ class TestDynamicDualAuthAndMultiDomain(RegistryIsolatedTestCase):
         mock_coll.distinct = AsyncMock(return_value=["Vittal_JG_Resume.pdf"])
         mock_cursor = AsyncMock()
         mock_cursor.to_list = AsyncMock(return_value=[
-            {"filename": "Vittal_JG_Resume.pdf", "page": 1, "text": "CYPHR and EazyShop platform architecture."},
-            {"filename": "Vittal_JG_Resume.pdf", "page": 2, "text": "AI House Price Estimator and KRYPTON and Developer Portfolio."}
+            _retrieval_row("Vittal_JG_Resume.pdf", "CYPHR and EazyShop platform architecture.", 1),
+            _retrieval_row("Vittal_JG_Resume.pdf", "AI House Price Estimator and KRYPTON and Developer Portfolio.", 2)
         ])
         mock_coll.aggregate.return_value = mock_cursor
 
         # Case 1: Multi-page answer utilizing both Page 1 and Page 2 chunks
-        mock_llm_response = MagicMock()
-        mock_llm_response.choices = [MagicMock(message=MagicMock(content="Here are the projects: CYPHR, EazyShop, AI House Price Estimator, and KRYPTON."))]
+        mock_llm_response = completion(response_json(
+            "Here are the projects: CYPHR, EazyShop, AI House Price Estimator, and KRYPTON.", ("C1", "C2"),
+        ))
         mock_client = MagicMock()
         mock_client.chat.completions.create = AsyncMock(return_value=mock_llm_response)
         mock_provider.return_value = (mock_client, 'gemini', 'gemini-2.5-flash')
 
         answer_multipage = await generate_chat_response("List my projects, all of them", TEST_USER_ID, TEST_KB_ID)
-        self.assertIn("- **Vittal_JG_Resume.pdf** (Page 1)", answer_multipage)
-        self.assertIn("- **Vittal_JG_Resume.pdf** (Page 2)", answer_multipage)
+        self.assertIn(" [C1] [C2]", answer_multipage)
+        self.assertNotIn("### 📚 Sources:", answer_multipage)
 
         # Case 2: Pure conversational meta-query suppresses document citations
         mock_llm_response.choices = [MagicMock(message=MagicMock(content="Your first question was: List my projects, all of them."))]

@@ -612,12 +612,14 @@ def test_services_vector_search_enforces_user_kb_and_target_doc_filters():
         mock_coll.distinct = AsyncMock(return_value=["alpha.pdf", "beta.pdf"])
         mock_cursor = AsyncMock()
         mock_cursor.to_list = AsyncMock(
-            return_value=[{"filename": "alpha.pdf", "doc_id": "doc-alpha", "page": 1, "text": "Alpha project details."}]
+            return_value=[{"user_id": "usr-alice", "kb_id": "kb-work", "chunk_id": "alpha-chunk",
+                           "filename": "alpha.pdf", "doc_id": "doc-alpha", "page": 1,
+                           "text": "Alpha project details.", "score": 0.8}]
         )
         mock_coll.aggregate.return_value = mock_cursor
 
-        mock_llm_resp = MagicMock()
-        mock_llm_resp.choices = [MagicMock(message=MagicMock(content="Alpha project uses CYPHR."))]
+        from tests.evals.protocol import completion, response_json
+        mock_llm_resp = completion(response_json("Alpha project details."))
         mock_client = MagicMock()
         mock_client.chat.completions.create = AsyncMock(return_value=mock_llm_resp)
 
@@ -633,10 +635,10 @@ def test_services_vector_search_enforces_user_kb_and_target_doc_filters():
                 "Summarize alpha",
                 "usr-alice",
                 "kb-work",
-                target_doc_id="doc-alpha",
+                target_doc_id="doc-alpha", structured=True,
             )
 
-        assert "alpha.pdf" in ans
+        assert [citation.filename for citation in ans.citations] == ["alpha.pdf"]
         mock_coll.distinct.assert_awaited_once_with(
             "filename", {"user_id": "usr-alice", "kb_id": "kb-work", "registry_managed": {"$ne": True}},
         )

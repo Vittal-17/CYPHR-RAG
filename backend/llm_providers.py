@@ -9,6 +9,10 @@ from provider_privacy import (
 )
 from openai import AsyncOpenAI, AsyncStream, DEFAULT_TIMEOUT
 
+FREELLM_PROVIDER = "freellm"
+FREELLM_MODEL = "free-ai"
+
+
 class ModelDefinition(BaseModel):
     id: str
     name: str
@@ -33,6 +37,14 @@ def _build_registry(settings: LLMSettings) -> dict[str, ProviderDefinition]:
                 ModelDefinition(id="gemini-2.5-flash", name="Gemini 2.5 Flash"),
                 ModelDefinition(id="gemini-3.5-flash-lite", name="Gemini 3.5 Flash-Lite"),
             ]
+        ),
+        FREELLM_PROVIDER: ProviderDefinition(
+            id=FREELLM_PROVIDER,
+            name="FreeLLM",
+            enabled=settings.freellm_enabled,
+            base_url=DESTINATIONS[FREELLM_PROVIDER].endpoint.removesuffix("chat/completions"),
+            default_model=FREELLM_MODEL,
+            models=[ModelDefinition(id=FREELLM_MODEL, name="Free AI")],
         ),
         "groq": ProviderDefinition(
             id="groq",
@@ -106,13 +118,16 @@ class ProviderClients:
         self.default_model = settings.default_model
         self.client_cache = {}
 
-    def resolve_provider(self, provider_id: str | None = None, model_id: str | None = None) -> tuple[str, str]:
+    def resolve_provider(self, provider_id: str | None = None, model_id: str | None = None, *, beta=False) -> tuple[str, str]:
         if provider_id is None and model_id is not None:
             raise ProviderSelectionError("Select a provider together with the model.")
 
         use_defaults = provider_id is None
         if use_defaults:
             provider_id, model_id = self.default_provider, self.default_model
+
+        if (provider_id == FREELLM_PROVIDER) != beta:
+            raise ProviderPolicyError("This provider is unavailable in this workspace.")
 
         try:
             destination, _ = require_provider("llm", provider_id)
@@ -146,11 +161,11 @@ class ProviderClients:
             )
         return self.client_cache[provider_id], provider_id, model_id
 
-    def get_public_provider_catalog(self) -> dict:
+    def get_public_provider_catalog(self, *, beta=False) -> dict:
         providers = []
         for provider_id, provider in self.registry.items():
             try:
-                self.resolve_provider(provider_id)
+                self.resolve_provider(provider_id, beta=beta)
             except ProviderPolicyError:
                 continue
             providers.append({
@@ -159,7 +174,7 @@ class ProviderClients:
                 "models": [{"id": model.id, "name": model.name} for model in provider.models],
             })
         try:
-            default_provider, default_model = self.resolve_provider()
+            default_provider, default_model = self.resolve_provider(FREELLM_PROVIDER if beta else None, beta=beta)
         except ProviderPolicyError:
             default_provider = default_model = None
         return {"providers": providers, "default_provider": default_provider, "default_model": default_model}

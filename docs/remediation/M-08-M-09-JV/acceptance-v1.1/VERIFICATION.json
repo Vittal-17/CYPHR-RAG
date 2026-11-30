@@ -1,0 +1,107 @@
+{
+  "active_cache_manifest_sha256": "0dd952e52bef8c62fc59cc499cf3b8839fd191cb34dad2d3b5601dd4b54b7a20",
+  "approval_scope": "Owner approved independent review methodology and unseen fixture specification on 2026-11-30.",
+  "atlas_local_historical_exit": 1,
+  "cache_vectors_verified": 146,
+  "calibration_examples": 17,
+  "calibration_in_acceptance_denominators": 0,
+  "complete_prior_local_regressions": 736,
+  "current_workflow_unit_tests": 14,
+  "frozen": {
+    "atlas": {
+      "v1": {
+        "deterministic_sha256": "e059238f0dc67849f8a23f6dc9d817612e0cadfb2d71208f8d220aa8df9ecd45",
+        "frozen_failure_count": 127,
+        "target_failures": {
+          "citation_precision": {
+            "actual": null,
+            "target": 0.92
+          }
+        }
+      },
+      "v2": {
+        "deterministic_sha256": "4928d64f145a5fe8e4035d557add30c5eccca641967d42a1457061d9aab38c8b",
+        "frozen_failure_count": 11,
+        "target_failures": {
+          "abstention_recall": {
+            "actual": 0.5,
+            "target": 0.95
+          },
+          "citation_precision": {
+            "actual": 0.85,
+            "target": 0.92
+          }
+        }
+      }
+    },
+    "offline": {
+      "v1": {
+        "deterministic_sha256": "0efaea96e5889092fcebe925e0309f2fcbd506abe4ea4a741ef07ca66baa0e2b",
+        "frozen_failure_count": 127,
+        "target_failures": {
+          "citation_precision": {
+            "actual": null,
+            "target": 0.92
+          }
+        }
+      },
+      "v2": {
+        "deterministic_sha256": "defa522c836d949f510c96fc2ec432e0c89215564e7d9f666fbb1390016b1d55",
+        "frozen_failure_count": 11,
+        "target_failures": {
+          "abstention_recall": {
+            "actual": 0.5,
+            "target": 0.95
+          },
+          "citation_precision": {
+            "actual": 0.85,
+            "target": 0.92
+          }
+        }
+      }
+    }
+  },
+  "joint_finalized_checkpoint_sha256": "07644ff631f0b4e60a73867657ead0e35bd757ab3e7741534b70845bbb87d393",
+  "joint_public_artifacts_verified": 6,
+  "offline_comparator_current_exit": 1,
+  "previous_acceptance_artifacts_sha256": {
+    "ACCEPTANCE-SUPPLEMENT.md": "f73be17250c9cc27276b1384020659b1fa329c23a5344c19629f723bd4d0ab31",
+    "M-08-M-09-ACCEPTANCE-v1.patch": "374e364e54e60e07107764f3e6e68d08e13f51a21e94e0b7753caf1246c84f35",
+    "acceptance-v1/FROZEN-GATES.json": "f3cb2b9ec076b0ec3be5b7c674c962dfb2e6d59c7b010a667d93ef8b673ef05e",
+    "acceptance-v1/INTEGRITY.json": "c4b9ffbde171681b0f617379d689cde0a173e0c03a7095b0059cac8b7d273a2d"
+  },
+  "protected_artifacts_verified": 26,
+  "schema": "cyphr-review-workflow-verification-v1.1",
+  "standalone_bundles": {
+    "00-calibration.zip": {
+      "files": {
+        "CALIBRATION.md": "2427a7a875b6539ed676ca9cb751e87172ed12705f15468f1c072f0c9a02bf81",
+        "calibration-examples.jsonl": "17c2b83c824fb2f05673694aa90aaa8bf50eaa7b2ad11342644cc81be6e911f6",
+        "calibration-key.jsonl": "0bf40b47bd0e6bee0c91d43109a45d7d35ace3755c03e87091a7e2b6817d059f"
+      },
+      "sha256": "88cc8118cd53d7357a041109adab9bae8c7e42ff457a5cc095e3b9df5433b6c4"
+    },
+    "01-blinded-review.zip": {
+      "files": {
+        "INSTRUCTIONS.md": "e07fbca1d78b506c94fa1d409aa3dd353823b50a4a4dd7db7c28bf8e32273798",
+        "QUICKSTART.md": "f82db3796efb30df65bffe7c0e7f3847c9d0b530bc7e1e2b97eb3b0fbdf9d5d9",
+        "claim-packet.jsonl": "8ee6b3381c445fe0dde3497b32fec3f56600b85907d71cf1099e8dcc3af280ef",
+        "question-packet.jsonl": "83e91091424d94a1e1aa5eebc1d2fd42b545f61513b0e52d8405991789a5c2c0",
+        "review_forms.py": "f606645bad9473eb2fa66ceb11004b056ff766f9b05805f736f2d31c99eeb775"
+      },
+      "sha256": "84a88680cb4429f39097e3c3dd41f7d47b3ccae1462f2438d38d7cb8068fec29"
+    },
+    "02-staged-source.zip": {
+      "files": {
+        "source-library.jsonl": "1b19c6d801c67c997cce0a1258f680b57de2d10e4816e1a4e6f57599ea4e44da"
+      },
+      "sha256": "b6920830c88956a862cc7e1e19bc3b114ba179b757194ad3c356c48c8e1bb2fe"
+    }
+  },
+  "standalone_form_records": {
+    "claim": 106,
+    "question": 108
+  },
+  "standalone_smoke": "Form generation from the extracted bundle outside the checkout.",
+  "test_ratings": "Synthetic unit test inputs only."
+}

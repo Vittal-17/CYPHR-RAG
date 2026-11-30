@@ -20,6 +20,7 @@ from database import ensure_chat_turn_index
 from main import create_app
 from migrations.m05_conversation_versions import migrate_conversations
 from provider_privacy import ProviderRequestError
+from tests.evals.protocol import completion as model_completion, response_json
 from tests.test_m04_ingestion import ATLAS_URI, ORIGIN, SCOPE, VECTOR, fake_provider, local_store, settings  # noqa: F401
 
 
@@ -371,7 +372,7 @@ def test_atlas_ready_citation_is_committed_and_replayed(settings):
                 identity = {**SCOPE, "doc_id": f"doc-{label}", "filename": f"{label}.pdf"}
                 await store.document_registry.insert_one({**identity, "status": status, "published_attempt": "a"})
                 await store.collection.insert_one({
-                    **identity, "chunk_id": f"chunk-{label}", "page": 2, "text": f"synthetic {label} marker",
+                    **identity, "chunk_id": f"chunk-{label}", "page": 2, "page_start": 2, "page_end": 3, "text": f"synthetic {label} marker",
                     "registry_managed": True, "ingestion_attempt": "a", "embedding": VECTOR,
                     "embedding_provider": "jina", "embedding_model": "jina-embeddings-v3", "embedding_dimensions": 768,
                 })
@@ -387,7 +388,7 @@ def test_atlas_ready_citation_is_committed_and_replayed(settings):
                     await asyncio.sleep(0.25)
 
             runtime = Runtime(settings, store)
-            completion = SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content="Synthetic answer"))])
+            completion = model_completion(response_json("Synthetic ready marker."))
             complete = AsyncMock(return_value=completion)
             llm = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=complete)))
             question = "Find relevant evidence"
@@ -398,18 +399,24 @@ def test_atlas_ready_citation_is_committed_and_replayed(settings):
             ):
                 for _ in range(20):
                     answer = await runtime.retrieval.generate_chat_response(question, **SCOPE)
-                    if "ready.pdf" in answer:
+                    if "[C1]" in answer:
                         break
                     await asyncio.sleep(0.25)
-                assert "ready.pdf" in answer
+                assert "[C1]" in answer
                 request = {"chat_id": None, "message": question, "provider": None, "model": None,
                            "expected_version": 0, "idempotency_key": "atlas-turn", "check_providers": lambda: None}
                 saved = await runtime.conversations.generate(SCOPE, **request)
-                prompt = complete.call_args.kwargs["messages"][0]["content"]
+                prompt = complete.call_args.kwargs["messages"][1]["content"]
                 assert "synthetic ready marker" in prompt and "synthetic failed marker" not in prompt
-                assert "- **ready.pdf** (Page 2)" in saved["response"] and "failed.pdf" not in saved["response"]
+                assert saved["response"] == "Synthetic ready marker. [C1]" and saved["state"] == "answer"
+                assert saved["citations"] == [{
+                    "id": "C1", "doc_id": "doc-ready", "chunk_id": "chunk-ready", "filename": "ready.pdf",
+                    "page_start": 2, "page_end": 3, "snippet": "synthetic ready marker",
+                }]
                 chat = await runtime.conversations.get(SCOPE, saved["chat_id"])
                 assert chat["messages"][1]["content"] == saved["response"]
+                assert chat["messages"][1]["citations"] == saved["citations"]
+                await store.collection.delete_one({**SCOPE, "chunk_id": "chunk-ready"})
                 complete.reset_mock()
                 assert await runtime.conversations.generate(SCOPE, **request) == saved
                 complete.assert_not_awaited()

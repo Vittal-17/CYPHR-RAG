@@ -25,6 +25,8 @@ async def list_knowledge_bases(request: Request, current_user: dict = Depends(ge
 
 async def create_knowledge_base(request: Request, body_req: CreateKBRequest, current_user: dict = Depends(get_current_user)):
     runtime = get_runtime(request)
+    if runtime.settings.beta.enabled:
+        raise HTTPException(403, "Approved beta knowledge bases are read-only.")
     user_id = current_user["user_id"]
     await ensure_default_kb(user_id, kbs_col=runtime.mongo.knowledge_bases_collection)
     clean_name = body_req.name
@@ -67,6 +69,8 @@ async def get_knowledge_base(request: Request, kb_id: str, current_user: dict = 
 
 async def update_knowledge_base(request: Request, kb_id: str, body_req: UpdateKBRequest, current_user: dict = Depends(get_current_user)):
     runtime = get_runtime(request)
+    if runtime.settings.beta.enabled:
+        raise HTTPException(403, "Approved beta knowledge bases are read-only.")
     user_id = current_user["user_id"]
     kb = await runtime.kbs.resolve_user_kb(user_id, kb_id)
     if kb.get("is_default"):
@@ -98,7 +102,10 @@ async def update_knowledge_base(request: Request, kb_id: str, body_req: UpdateKB
 
 
 async def delete_knowledge_base(request: Request, kb_id: str, current_user: dict = Depends(get_current_user)):
-    return await get_runtime(request).kbs.delete_knowledge_base(kb_id, current_user["user_id"])
+    runtime = get_runtime(request)
+    if runtime.settings.beta.enabled:
+        raise HTTPException(403, "Approved beta knowledge bases are read-only.")
+    return await runtime.kbs.delete_knowledge_base(kb_id, current_user["user_id"])
 
 
 def build_router(limit) -> APIRouter:

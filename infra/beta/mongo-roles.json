@@ -1,0 +1,25 @@
+{
+  "cyphr_beta_runtime": {
+    "users": ["find", "createIndex"],
+    "knowledge_bases": ["find", "update", "createIndex"],
+    "sessions": ["find", "insert", "update", "createIndex"],
+    "oauth_exchanges": ["find", "insert", "update", "createIndex"],
+    "chats": ["find", "insert", "update", "remove", "createIndex"],
+    "documents": ["find", "createIndex"],
+    "document_registry": ["find", "createIndex"],
+    "migration_state": ["find"],
+    "freellm_quota": ["find", "update"]
+  },
+  "cyphr_beta_provisioner": {
+    "users": ["find", "insert"],
+    "knowledge_bases": ["find", "insert"],
+    "documents": ["find", "insert", "remove"],
+    "document_registry": ["find", "insert", "update"]
+  },
+  "cyphr_beta_search_admin": {
+    "documents": ["find", "listSearchIndexes", "createSearchIndexes"]
+  },
+  "cyphr_beta_quota_operator": {
+    "freellm_quota": ["find", "insert", "update"]
+  }
+}

@@ -19,6 +19,8 @@ CUTOFFS = (6, 12)
 ABSTENTION = "I do not have enough information."
 SOURCES = "\n\n### 📚 Sources:\n"
 CITATION = re.compile(r"- \*\*(.+?)\*\* \(Page ([1-9][0-9]*)\)")
+SUPPORT_LEVELS = ("supported", "partial", "unsupported")
+EVIDENCE_ABSTENTIONS = ("retrieval_insufficiency", "model_abstention")
 
 
 def digest(data):
@@ -146,6 +148,46 @@ def fixture_rubric(case, answer, texts):
     claims = [piece for piece in sentences(answer) if not abstain and not clarify]
     grounding = [any(normalize(claim) == normalize(piece) for text in texts for piece in sentences(text)) for claim in claims]
     return {"facts": facts, "claims": grounding, "abstain": abstain, "clarifies": clarify}
+
+
+def fixture_claim_support(text, passages):
+    """Exact normalized sentence support, separate from semantic entailment."""
+    claim_sentences = {normalize(piece) for piece in sentences(text)}
+    available = {normalize(piece) for passage in passages for piece in sentences(passage)}
+    matched = claim_sentences & available
+    if not matched:
+        return "unsupported"
+    return "supported" if matched == claim_sentences else "partial"
+
+
+def summarize_attribution(rows):
+    claims = [claim for row in rows for claim in row["claim_attribution"]]
+    references = [ref for claim in claims for ref in claim["references"]]
+    valid = sum(ref["valid"] for ref in references)
+    relevant = sum(ref["valid"] and ref["relevance_grade"] > 0 for ref in references)
+    support = dict.fromkeys(SUPPORT_LEVELS, 0)
+    for claim in claims:
+        support[claim["support"]] += 1
+    return {
+        "claims": len(claims), "support_counts": support,
+        "claim_support_rate": support["supported"] / len(claims) if claims else None,
+        "references": len(references),
+        "reference_validity": valid / len(references) if references else None,
+        "question_relevance_among_valid_references": relevant / valid if valid else None,
+    }
+
+
+def summarize_abstention_reasons(rows):
+    reasons = Counter(row["abstention_reason"] for row in rows if row["abstention_reason"])
+    expected = sum(row["scores"]["expected_abstention"] for row in rows)
+    evidence = [row for row in rows if row["abstention_reason"] in EVIDENCE_ABSTENTIONS and not row["citations"]]
+    correct = sum(row["scores"]["expected_abstention"] for row in evidence)
+    return {
+        "reason_counts": dict(sorted(reasons.items())), "expected": expected,
+        "evidence_abstention_true_positives": correct, "evidence_abstention_false_positives": len(evidence) - correct,
+        "evidence_abstention_recall": correct / expected if expected else None,
+        "evidence_abstention_precision": correct / len(evidence) if evidence else None,
+    }
 
 
 def score_case(case, ranked, answer, citations, assessment, evidence):

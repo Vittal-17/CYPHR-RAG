@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "documents": {
+    "paper-moon-workshop.pdf": [
+      "The fictional Paper Moon Workshop opens at 10:15 on Saturday.",
+      "Its practice display uses seven blue paper moons."
+    ],
+    "tin-kite-workshop.pdf": [
+      "The fictional Tin Kite Workshop opens at 11:45 on Saturday.",
+      "Its practice display uses four yellow paper kites."
+    ]
+  },
+  "questions": [
+    "When does the fictional Paper Moon Workshop open on Saturday?",
+    "Which workshop opens earlier on Saturday, and what time does each open?",
+    "What are the Sunday opening hours for both workshops?"
+  ]
+}

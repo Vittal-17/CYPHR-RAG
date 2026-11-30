@@ -265,14 +265,15 @@ describe('App Integration', () => {
     await waitFor(() => {
       expect(screen.getByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
     });
-    expect(axios.get).not.toHaveBeenCalled();
+    expect(axios.get.mock.calls.map(([url]) => url)).toEqual(['/api/auth/policy']);
     expect(getAccessToken()).toBeNull();
     unmount();
 
     // 2. Malformed /api/me on reload fails closed
     vi.clearAllMocks();
     resetAuthBootstrapForTest();
-    axios.get.mockResolvedValueOnce({ data: { user: { fullname: 'No Email' } } });
+    axios.get.mockImplementation((url) => Promise.resolve(url === '/api/me'
+      ? { data: { user: { fullname: 'No Email' } } } : { data: { invite_only: false } }));
     const { unmount: u2 } = render(<App />);
     await waitFor(() => {
       expect(screen.getByRole('heading', { name: 'Sign in' })).toBeInTheDocument();

@@ -28,7 +28,7 @@ FILE_INPUT = "[role=dialog] input[type=file]"
 ROWS = "document.querySelectorAll('[role=dialog] li [title=\"sample.PDF\"]')"
 
 
-def serve(name, backend_port, frontend_port, *, extra_env=None):
+def serve(name, backend_port, frontend_port, *, extra_env=None, embed_query=None):
     if not re.fullmatch(r"cyphr_m04_browser_[a-f0-9]{20}", name):
         raise ValueError("Expected a disposable M-04 browser database name")
     token = os.environ["E2E_INSTANCE_TOKEN"]
@@ -53,6 +53,7 @@ def serve(name, backend_port, frontend_port, *, extra_env=None):
 
     provider = SimpleNamespace(
         provider_id="jina", model_id="jina-embeddings-v3", dimensions=768, embed_documents=embed_documents,
+        embed_query=embed_query,
     )
 
     @app.get("/stub-idp/health")
@@ -199,7 +200,7 @@ async def exercise(ws, backend_origin, frontend_origin, db, root):
     assert not blocked, blocked
 
 
-async def run(*, scenario=exercise, server_module=MODULE):
+async def run(*, scenario=exercise, server_module=MODULE, mongo_uri=MONGO_URI):
     backend_port = cdp.allocate_ephemeral_port()
     frontend_port = cdp.allocate_ephemeral_port()
     backend_origin = f"http://localhost:{backend_port}"
@@ -210,7 +211,7 @@ async def run(*, scenario=exercise, server_module=MODULE):
     owned = []
     with (
         tempfile.TemporaryDirectory(prefix="cyphr-m04-browser-") as temporary,
-        MongoClient(MONGO_URI, serverSelectionTimeoutMS=3000) as mongo,
+        MongoClient(mongo_uri, serverSelectionTimeoutMS=3000) as mongo,
     ):
         mongo.admin.command("ping")
         try:

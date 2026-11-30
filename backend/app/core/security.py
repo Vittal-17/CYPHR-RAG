@@ -212,6 +212,8 @@ class RequestSecurity:
         - If request comes from configured *.vercel.app (or external production origin): returns 'none'.
         - If COOKIE_SAMESITE is explicitly configured to 'strict' or modified by tests, preserve it.
         """
+        if self.settings.is_production and self.settings.beta.enabled:
+            return "lax"
         if self.settings.cookie_samesite == "strict":
             return "strict"
         if request:
@@ -225,6 +227,8 @@ class RequestSecurity:
         return self.settings.cookie_samesite
 
     def get_allowed_origins(self) -> list[str]:
+        if self.settings.beta.enabled:
+            return [self.settings.frontend_url]
         origins = {
             self.settings.frontend_url,
             "https://cyphr.cfd",

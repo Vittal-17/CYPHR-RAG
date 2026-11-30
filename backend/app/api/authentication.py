@@ -84,8 +84,19 @@ async def _issue_password_session(
     }
 
 
+def require_public_auth(runtime):
+    if runtime.settings.beta.enabled:
+        raise HTTPException(403, "This beta workspace requires an invitation.")
+
+
+async def auth_policy(request: Request, response: Response):
+    set_no_store_headers(response)
+    return {"invite_only": get_runtime(request).settings.beta.enabled}
+
+
 async def register(request: Request, body_req: RegisterRequest, response: Response):
     runtime = get_runtime(request)
+    require_public_auth(runtime)
     runtime.identity._require_indexes_ready()
     canonical_email = str(body_req.email).strip().lower()
     existing_user = await runtime.mongo.users_collection.find_one({"email": canonical_email})
@@ -145,6 +156,7 @@ async def login(request: Request, body_req: LoginRequest, response: Response):
     if not isinstance(user_id, str) or not user_id.strip():
         raise HTTPException(status_code=403, detail="Account migration required before sign-in.")
     user_id = user_id.strip()
+    runtime.identity.require_approved_account(user_id)
     default_kb = await ensure_default_kb(user_id, kbs_col=runtime.mongo.knowledge_bases_collection)
 
     return await _issue_password_session(
@@ -159,6 +171,7 @@ async def login(request: Request, body_req: LoginRequest, response: Response):
 
 async def google_login(request: Request, return_to: str = None, redirect_uri: str = None, tx_challenge: str = None):
     runtime = get_runtime(request)
+    require_public_auth(runtime)
     runtime.identity._require_indexes_ready()
     frontend_return_url = runtime.security.resolve_frontend_return_url(request, return_to)
     canonical_redirect_uri = f"{runtime.security.get_canonical_backend_url(request)}/api/auth/google/callback"
@@ -205,6 +218,7 @@ async def google_login(request: Request, return_to: str = None, redirect_uri: st
 
 async def google_callback(request: Request, response: Response, state: str | None = None, code: str | None = None, error: str | None = None):
     runtime = get_runtime(request)
+    require_public_auth(runtime)
     runtime.identity._require_indexes_ready()
     raw_return_to = request.cookies.get("google_oauth_return_to")
     frontend_return_url = runtime.security.resolve_frontend_return_url(request, raw_return_to)
@@ -316,6 +330,7 @@ async def google_callback(request: Request, response: Response, state: str | Non
 
 async def github_login(request: Request, return_to: str = None, redirect_uri: str = None, tx_challenge: str = None):
     runtime = get_runtime(request)
+    require_public_auth(runtime)
     runtime.identity._require_indexes_ready()
     frontend_return_url = runtime.security.resolve_frontend_return_url(request, return_to)
     canonical_redirect_uri = f"{runtime.security.get_canonical_backend_url(request)}/api/auth/github/callback"
@@ -359,6 +374,7 @@ async def github_login(request: Request, return_to: str = None, redirect_uri: st
 
 async def github_callback(request: Request, response: Response, state: str | None = None, code: str | None = None, error: str | None = None):
     runtime = get_runtime(request)
+    require_public_auth(runtime)
     runtime.identity._require_indexes_ready()
     raw_return_to = request.cookies.get("github_oauth_return_to")
     frontend_return_url = runtime.security.resolve_frontend_return_url(request, raw_return_to)
@@ -490,6 +506,7 @@ async def github_callback(request: Request, response: Response, state: str | Non
 async def exchange_oauth_code(request: Request, body_req: OAuthExchangeRequest, response: Response):
     """Atomically exchange a single-use OAuth code for a persisted session and HttpOnly cookie."""
     runtime = get_runtime(request)
+    require_public_auth(runtime)
     runtime.identity._require_indexes_ready()
     req_origin = _extract_request_origin(request)
     if not req_origin or not runtime.security.is_origin_allowed(req_origin):
@@ -612,6 +629,7 @@ async def issue_bearer_fallback(request: Request, body_req: BearerFallbackReques
     if not isinstance(user_id, str) or not user_id.strip():
         raise HTTPException(status_code=401, detail="User not found")
     user_id = user_id.strip()
+    runtime.identity.require_approved_account(user_id)
     session_id = str(proof_doc["sid"])
     if not await runtime.identity._is_session_active(session_id, user_id):
         raise HTTPException(status_code=401, detail="Session expired or revoked")
@@ -670,6 +688,7 @@ def build_router(limit) -> APIRouter:
     router = APIRouter()
     router.post("/api/register")(limit("register")(register))
     router.post("/api/login")(limit("login")(login))
+    router.get("/api/auth/policy")(limit("general")(auth_policy))
     router.get("/api/auth/google/login")(google_login)
     router.get("/api/auth/google/callback")(google_callback)
     router.get("/api/auth/github/login")(github_login)

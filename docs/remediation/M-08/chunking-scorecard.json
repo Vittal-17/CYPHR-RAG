@@ -1,0 +1,177 @@
+{
+  "baseline_commit": "47ca1d6f602cd65c456d13846ad8cf26fa312d42",
+  "baseline_source_sha256": "3bede1071ce76d04d23ac387193191a80d7f6013c7f6a1b1cb846dd32cac1fb4",
+  "candidate_source_sha256": "15ced25b18f13a0ef6061dd9a0e8af40e86eba23b7bd55a0681c9b8b1a5c3520",
+  "baseline": [
+    {
+      "id": "paragraph-across-pages",
+      "pdf_sha256": "ab8a3f83d2c6a8cada2f73a46af73605ac034f4d99eeab48c4f68d5004577b1b",
+      "pdf_pages": 2,
+      "chunks": 2,
+      "max_chunk_characters": 42,
+      "sections": [],
+      "relevant_page_spans": [],
+      "expected_page_span": [
+        1,
+        2
+      ],
+      "correct_page_span_found": false,
+      "recall@3": 0.0
+    },
+    {
+      "id": "codes-inside-a-section",
+      "pdf_sha256": "eec0597fd10f2a734491da7af40f9c53bad6bec04874e59b3a751dd2b55a18ef",
+      "pdf_pages": 1,
+      "chunks": 4,
+      "max_chunk_characters": 69,
+      "sections": [
+        "API KEY",
+        "HTTP 500",
+        "OVERVIEW",
+        "Q1 2025"
+      ],
+      "relevant_page_spans": [
+        [
+          1,
+          1
+        ]
+      ],
+      "expected_page_span": [
+        1,
+        1
+      ],
+      "correct_page_span_found": true,
+      "recall@3": 1.0
+    },
+    {
+      "id": "distinct-sections",
+      "pdf_sha256": "d68c9ace9f8d2d6f0cc1f7915596125185dd331c98c4d91d045d5b4ff37e9b36",
+      "pdf_pages": 2,
+      "chunks": 2,
+      "max_chunk_characters": 68,
+      "sections": [
+        "PROJECTS",
+        "WORK EXPERIENCE"
+      ],
+      "relevant_page_spans": [
+        [
+          2,
+          2
+        ]
+      ],
+      "expected_page_span": [
+        2,
+        2
+      ],
+      "correct_page_span_found": true,
+      "recall@3": 1.0
+    },
+    {
+      "id": "long-paragraph-with-overlap",
+      "pdf_sha256": "689274813f5269add34626649ff0df00e7e8828fea653894d4ca82f244cd88c2",
+      "pdf_pages": 1,
+      "chunks": 2,
+      "max_chunk_characters": 987,
+      "sections": [],
+      "relevant_page_spans": [
+        [
+          1,
+          1
+        ]
+      ],
+      "expected_page_span": [
+        1,
+        1
+      ],
+      "correct_page_span_found": true,
+      "recall@3": 1.0
+    }
+  ],
+  "m08": [
+    {
+      "id": "paragraph-across-pages",
+      "pdf_sha256": "ab8a3f83d2c6a8cada2f73a46af73605ac034f4d99eeab48c4f68d5004577b1b",
+      "pdf_pages": 2,
+      "chunks": 1,
+      "max_chunk_characters": 81,
+      "sections": [],
+      "relevant_page_spans": [
+        [
+          1,
+          2
+        ]
+      ],
+      "expected_page_span": [
+        1,
+        2
+      ],
+      "correct_page_span_found": true,
+      "recall@3": 1.0
+    },
+    {
+      "id": "codes-inside-a-section",
+      "pdf_sha256": "eec0597fd10f2a734491da7af40f9c53bad6bec04874e59b3a751dd2b55a18ef",
+      "pdf_pages": 1,
+      "chunks": 1,
+      "max_chunk_characters": 132,
+      "sections": [
+        "OVERVIEW"
+      ],
+      "relevant_page_spans": [
+        [
+          1,
+          1
+        ]
+      ],
+      "expected_page_span": [
+        1,
+        1
+      ],
+      "correct_page_span_found": true,
+      "recall@3": 1.0
+    },
+    {
+      "id": "distinct-sections",
+      "pdf_sha256": "d68c9ace9f8d2d6f0cc1f7915596125185dd331c98c4d91d045d5b4ff37e9b36",
+      "pdf_pages": 2,
+      "chunks": 2,
+      "max_chunk_characters": 68,
+      "sections": [
+        "PROJECTS",
+        "WORK EXPERIENCE"
+      ],
+      "relevant_page_spans": [
+        [
+          2,
+          2
+        ]
+      ],
+      "expected_page_span": [
+        2,
+        2
+      ],
+      "correct_page_span_found": true,
+      "recall@3": 1.0
+    },
+    {
+      "id": "long-paragraph-with-overlap",
+      "pdf_sha256": "689274813f5269add34626649ff0df00e7e8828fea653894d4ca82f244cd88c2",
+      "pdf_pages": 1,
+      "chunks": 2,
+      "max_chunk_characters": 986,
+      "sections": [],
+      "relevant_page_spans": [
+        [
+          1,
+          1
+        ]
+      ],
+      "expected_page_span": [
+        1,
+        1
+      ],
+      "correct_page_span_found": true,
+      "recall@3": 1.0
+    }
+  ]
+}

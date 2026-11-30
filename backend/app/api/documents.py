@@ -29,6 +29,8 @@ class UploadRoute(APIRoute):
 
         async def bounded_upload(request):
             runtime = get_runtime(request)
+            if runtime.settings.beta.enabled:
+                raise HTTPException(403, "Approved beta documents are read-only.")
             admission = runtime.ingestion.admission
             if admission.locked():
                 raise HTTPException(503, "Upload capacity is busy. Retry shortly.")
@@ -76,11 +78,22 @@ async def get_documents(
     runtime = get_runtime(request)
     user_id = current_user["user_id"]
     kb = await runtime.kbs.resolve_user_kb(user_id, kb_id)
-    return await runtime.ingestion.registry.list_ready({"user_id": user_id, "kb_id": kb["kb_id"]}, limit=limit, offset=offset)
+    scope = {"user_id": user_id, "kb_id": kb["kb_id"]}
+    if runtime.settings.beta.enabled:
+        corpus = runtime.beta.accounts.get(user_id)
+        if corpus is None or corpus.kb_id != scope["kb_id"]:
+            return []
+        count = limit or (50 if offset else len(corpus.documents))
+        fields = {"_id": 0, "doc_id": 1, "filename": 1, "kb_id": 1, "status": 1, "page_count": 1}
+        cursor = runtime.mongo.document_registry.find({**scope, **corpus.publication_filter(corpus.documents)}, fields)
+        return await cursor.sort([("filename", 1), ("doc_id", 1)]).skip(offset).limit(count).to_list(length=count)
+    return await runtime.ingestion.registry.list_ready(scope, limit=limit, offset=offset)
 
 
 async def delete_document(request: Request, doc_ref: str, kb_id: str | None = None, current_user: dict = Depends(get_current_user)):
     runtime = get_runtime(request)
+    if runtime.settings.beta.enabled:
+        raise HTTPException(403, "Approved beta documents are read-only.")
     user_id = current_user["user_id"]
     kb = await runtime.kbs.resolve_user_kb(user_id, kb_id)
     target_kb_id = kb["kb_id"]

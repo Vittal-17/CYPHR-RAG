@@ -9,6 +9,11 @@ from urllib.parse import urlparse
 import dotenv
 
 
+BETA_FRONTEND_ORIGIN = "https://beta.cyphr.cfd"
+BETA_API_HOST = "api.beta.cyphr.cfd"
+BETA_BACKEND_ORIGIN = f"https://{BETA_API_HOST}"
+
+
 def load_environment() -> None:
     dotenv.load_dotenv()
 
@@ -103,6 +108,8 @@ class Settings:
     llm: LLMSettings
     embedding: EmbeddingSettings
     ingestion: IngestionSettings
+    retrieval_min_score: float = 0.5
+    beta: BetaSettings = field(default_factory=lambda: BetaSettings())
 
     @property
     def max_pdf_size_bytes(self) -> int:
@@ -139,6 +146,8 @@ class Settings:
             llm=LLMSettings.from_env(),
             embedding=EmbeddingSettings.from_env(),
             ingestion=IngestionSettings.from_env(),
+            retrieval_min_score=retrieval_min_score(),
+            beta=BetaSettings.from_env(),
             rate_limits={
                 "login": os.getenv("RATE_LIMIT_LOGIN", "10/minute"),
                 "register": os.getenv("RATE_LIMIT_REGISTER", "5/hour"),
@@ -149,12 +158,36 @@ class Settings:
         )
 
     def validate_startup(self) -> None:
-        if int(os.getenv("WEB_CONCURRENCY", "1") or "1") > 1:
+        workers = int(os.getenv("WEB_CONCURRENCY", "1") or "1")
+        if workers > 1:
             raise RuntimeError(
                 "FATAL: WEB_CONCURRENCY > 1 is not supported with process-local OAuth state store. "
                 "Run single-worker uvicorn."
             )
+        if self.llm.freellm_enabled and not self.beta.enabled:
+            raise ValueError("FreeLLM requires invite-only beta mode.")
+        beta_origins = self.frontend_url == BETA_FRONTEND_ORIGIN or self.backend_url == BETA_BACKEND_ORIGIN
+        beta_database = self.mongo.db_name.startswith("cyphr_beta_")
+        if (beta_origins or beta_database) and not self.is_production:
+            raise ValueError("Beta origins and databases require production HTTPS settings.")
         if self.is_production:
+            if not self.beta.enabled and (beta_origins or beta_database):
+                raise ValueError("Beta origins and databases require invite-only beta mode.")
+            if self.beta.enabled:
+                if self.frontend_url != BETA_FRONTEND_ORIGIN or self.backend_url != BETA_BACKEND_ORIGIN:
+                    raise ValueError("Beta mode requires the dedicated frontend and API origins.")
+                if not beta_database or self.mongo.db_name == "cyphr_beta_":
+                    raise ValueError("Beta mode requires a dedicated cyphr_beta_ MongoDB database.")
+                if self.mongo.collection_name != "documents":
+                    raise ValueError("Beta mode requires the isolated documents collection.")
+                if workers != 1 or self.cookie_samesite != "lax":
+                    raise ValueError("Beta mode requires one worker and SameSite=lax.")
+                if not self.beta.users or not self.beta.manifest_path:
+                    raise ValueError("Beta mode requires invited accounts and a matching manifest.")
+                if (self.embedding.provider, self.embedding.dimensions, jina_embedding_model()) != (
+                    "jina", 768, "jina-embeddings-v3",
+                ):
+                    raise ValueError("Beta mode requires the approved Jina model and dimensions.")
             validate_production_backend_url(self.backend_url)
             validate_production_origin_url(self.frontend_url, "FRONTEND_URL")
             if self.google_client_id and not self.google_client_secret:
@@ -167,8 +200,52 @@ def is_maintenance_mode() -> bool:
     return os.getenv("MAINTENANCE_MODE", "").strip().lower() in ("1", "true", "yes", "on")
 
 
+def retrieval_min_score() -> float:
+    score = float(os.getenv("RETRIEVAL_MIN_SCORE", "0.5"))
+    if not 0.5 <= score <= 1:
+        raise ValueError("RETRIEVAL_MIN_SCORE must be between 0.5 and 1.")
+    return score
+
+
 def additional_allowed_origins() -> str:
     return os.getenv("ADDITIONAL_ALLOWED_ORIGINS", "")
+
+
+@dataclass(frozen=True)
+class BetaSettings:
+    enabled: bool = False
+    users: frozenset[str] = frozenset()
+    manifest_path: str = ""
+    user_tokens: int = 1_000_000
+    user_requests: int = 1_000
+    deployment_tokens: int = 8_000_000
+    deployment_requests: int = 8_000
+
+    def __post_init__(self):
+        if len(self.users) > 10:
+            raise ValueError("Beta mode allows at most ten approved accounts.")
+        if any(not 1 <= limit <= 2**31 - 1 for limit in (
+            self.user_tokens, self.user_requests, self.deployment_tokens, self.deployment_requests,
+        )):
+            raise ValueError("FreeLLM quota limits are out of range.")
+
+    @classmethod
+    def from_env(cls):
+        mode = os.getenv("BETA_MODE", "false").lower()
+        if mode not in {"true", "false"}:
+            raise ValueError("BETA_MODE must be true or false.")
+        return cls(
+            mode == "true",
+            frozenset(item.strip() for item in os.getenv("BETA_ALLOWED_USER_IDS", "").split(",") if item.strip()),
+            os.getenv("BETA_TEST_MANIFEST_PATH", ""),
+            _positive_int("FREELLM_USER_TOKENS_PER_DAY", 1_000_000),
+            _positive_int("FREELLM_USER_REQUESTS_PER_DAY", 1_000),
+            _positive_int("FREELLM_DEPLOYMENT_TOKENS_PER_DAY", 8_000_000),
+            _positive_int("FREELLM_DEPLOYMENT_REQUESTS_PER_DAY", 8_000),
+        )
+
+    def permits_account(self, user_id: str) -> bool:
+        return not self.enabled or user_id in self.users
 
 
 @dataclass(frozen=True)
@@ -177,6 +254,7 @@ class LLMSettings:
     default_model: str
     gemini_enabled: bool
     groq_enabled: bool
+    freellm_enabled: bool = False
 
     @classmethod
     def from_env(cls):
@@ -185,6 +263,7 @@ class LLMSettings:
             os.getenv("LLM_DEFAULT_MODEL", "openai/gpt-oss-20b"),
             os.getenv("LLM_GEMINI_ENABLED", "false").lower() == "true",
             os.getenv("LLM_GROQ_ENABLED", "false").lower() == "true",
+            os.getenv("LLM_FREELLM_ENABLED", "false").lower() == "true",
         )
 
 

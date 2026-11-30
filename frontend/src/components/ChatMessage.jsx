@@ -12,19 +12,20 @@ import { splitSources } from '../lib/citations';
  *
  * The user's turn is a compact right-aligned card; the assistant's answer is
  * set as running text rather than being boxed, so long answers read like a
- * document instead of a stack of panels. The retrieved citations the backend
- * appends to the answer body are lifted out and rendered as source chips.
+ * document instead of a stack of panels. Validated citations render as source chips.
  *
  * Copy reports the message index back to the thread instead of taking a bound
  * handler: that keeps every prop stable, so `memo` holds and typing in the
  * composer does not re-parse every answer in the conversation.
  */
-const ChatMessage = ({ index = 0, role, content, error = false, copied = false, onCopy }) => {
+const ChatMessage = ({ index = 0, role, content, citations, error = false, copied = false, onCopy }) => {
   const isUser = role === 'user';
-  const { body, sources } = useMemo(
-    () => (isUser ? { body: content, sources: [] } : splitSources(content)),
-    [content, isUser]
-  );
+  const structured = Array.isArray(citations);
+  const { body, sources } = useMemo(() => {
+    if (isUser) return { body: content, sources: [] };
+    if (structured) return { body: content, sources: citations };
+    return splitSources(content);
+  }, [citations, content, isUser, structured]);
 
   if (isUser) {
     return (
@@ -51,7 +52,9 @@ const ChatMessage = ({ index = 0, role, content, error = false, copied = false, 
 
       <div className={clsx('md', error && 'text-ink-dim')}>
         {/* Model output can contain URLs assembled from private context. */}
-        <ReactMarkdown remarkPlugins={[remarkGfm]} disallowedElements={['img']}>{body}</ReactMarkdown>
+        {structured
+          ? <p className="whitespace-pre-wrap break-words">{body}</p>
+          : <ReactMarkdown remarkPlugins={[remarkGfm]} disallowedElements={['img']}>{body}</ReactMarkdown>}
       </div>
 
       <SourceList sources={sources} />
