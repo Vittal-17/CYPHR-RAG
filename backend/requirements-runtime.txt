@@ -1,0 +1,22 @@
+fastapi
+uvicorn
+motor
+pypdf>=6.21.4
+python-dotenv
+python-multipart
+bcrypt
+PyJWT>=2.15.0
+openai
+google-auth
+requests
+httpx
+slowapi
+email-validator
+
+# Security floors for transitives. The OCI release pins the full closure.
+certifi>=2026.10.18
+cryptography>=50.0.2
+dnspython>=2.9.2
+pyasn1>=0.6.5
+pymongo>=4.18.3,<5
+urllib3>=2.8.0

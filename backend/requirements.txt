@@ -1,15 +1,3 @@
-fastapi
-uvicorn
-motor
-pypdf
-python-dotenv
-python-multipart
-passlib[bcrypt]
-PyJWT
-openai
-google-auth
+-r requirements-runtime.txt
 pytest
-requests
-httpx
-slowapi
-email-validator
+websockets

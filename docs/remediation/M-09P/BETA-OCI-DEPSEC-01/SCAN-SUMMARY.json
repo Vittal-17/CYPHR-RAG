@@ -1,0 +1,352 @@
+{
+  "scope": "squashed actual local AMD64 image archive",
+  "image_id": "sha256:77fa1382a2576d4785518e0ea5ae72662a2a67e882c1cbc75538142436dc6128",
+  "amd64_platform_manifest": "sha256:1eff6c82384b10a53dc3f1ffc979bc61a374584cf0a4634010f9eec61d985436",
+  "image_archive_sha256": "162536e266c027f6ca85627868ffc03a20cbd274be56074df7def9243f40a3d3",
+  "syft": "1.57.2",
+  "grype": "0.122.1",
+  "scanner_release_sha256": {
+    "syft_linux_amd64_tar_gz": "ad92bd3ec1b94a3df01d4d0aec199afa9c42b72e86da436ff5f837914d32706b",
+    "grype_linux_amd64_tar_gz": "f1ba7e2917ee1395618de20a98da0aa7c0fb1788927797651047c50502a37538"
+  },
+  "grype_database": {
+    "schemaVersion": "v6.1.10",
+    "from": "https://grype.anchore.io/databases/v6/vulnerability-db_v6.1.10_2026-11-30T00:25:42Z_1796020194.tar.zst?checksum=sha256%3Ac9a56ab96bee5486a9eedb395cc92fe0e29d7487d1d07baac00d94d2daa9de3b",
+    "built": "2026-11-30T06:29:54Z",
+    "valid": true
+  },
+  "sbom_components": {
+    "deb": 105,
+    "python": 45,
+    "binary": 1
+  },
+  "matches": 386,
+  "unique_ids": 174,
+  "matches_by_severity": {
+    "Negligible": 91,
+    "High": 91,
+    "Critical": 3,
+    "Medium": 152,
+    "Unknown": 28,
+    "Low": 21
+  },
+  "ignored_matches": 0,
+  "python_distribution_matches": 0,
+  "critical_image_findings": [
+    {
+      "package": "libc-bin",
+      "version": "2.36-9+deb12u14",
+      "id": "CVE-2026-5450",
+      "severity": "Critical",
+      "fix_state": "wont-fix",
+      "fixed_versions": [],
+      "source": "https://security-tracker.debian.org/tracker/CVE-2026-5450"
+    },
+    {
+      "package": "libc6",
+      "version": "2.36-9+deb12u14",
+      "id": "CVE-2026-5450",
+      "severity": "Critical",
+      "fix_state": "wont-fix",
+      "fixed_versions": [],
+      "source": "https://security-tracker.debian.org/tracker/CVE-2026-5450"
+    },
+    {
+      "package": "libsqlite3-0",
+      "version": "3.40.1-2+deb12u2",
+      "id": "CVE-2025-7458",
+      "severity": "Critical",
+      "fix_state": "wont-fix",
+      "fixed_versions": [],
+      "source": "https://security-tracker.debian.org/tracker/CVE-2025-7458"
+    }
+  ],
+  "bookworm_published_fixes_in_scan": [
+    {
+      "package": "zlib1g",
+      "version": "1:1.2.13.dfsg-1",
+      "id": "CVE-2026-85091",
+      "severity": "High",
+      "fix_state": "fixed",
+      "fixed_versions": [
+        "1:1.2.13.dfsg-1+deb12u1"
+      ],
+      "source": "https://security-tracker.debian.org/tracker/CVE-2026-85091"
+    },
+    {
+      "package": "libpam-modules",
+      "version": "1.5.2-6+deb12u2",
+      "id": "CVE-2025-6020",
+      "severity": "High",
+      "fix_state": "fixed",
+      "fixed_versions": [
+        "1.5.2-6+deb12u3"
+      ],
+      "source": "https://security-tracker.debian.org/tracker/CVE-2025-6020"
+    },
+    {
+      "package": "libpam-modules-bin",
+      "version": "1.5.2-6+deb12u2",
+      "id": "CVE-2025-6020",
+      "severity": "High",
+      "fix_state": "fixed",
+      "fixed_versions": [
+        "1.5.2-6+deb12u3"
+      ],
+      "source": "https://security-tracker.debian.org/tracker/CVE-2025-6020"
+    },
+    {
+      "package": "libpam-runtime",
+      "version": "1.5.2-6+deb12u2",
+      "id": "CVE-2025-6020",
+      "severity": "High",
+      "fix_state": "fixed",
+      "fixed_versions": [
+        "1.5.2-6+deb12u3"
+      ],
+      "source": "https://security-tracker.debian.org/tracker/CVE-2025-6020"
+    },
+    {
+      "package": "libpam0g",
+      "version": "1.5.2-6+deb12u2",
+      "id": "CVE-2025-6020",
+      "severity": "High",
+      "fix_state": "fixed",
+      "fixed_versions": [
+        "1.5.2-6+deb12u3"
+      ],
+      "source": "https://security-tracker.debian.org/tracker/CVE-2025-6020"
+    },
+    {
+      "package": "libpam-modules",
+      "version": "1.5.2-6+deb12u2",
+      "id": "CVE-2024-22365",
+      "severity": "Medium",
+      "fix_state": "fixed",
+      "fixed_versions": [
+        "1.5.2-6+deb12u3"
+      ],
+      "source": "https://security-tracker.debian.org/tracker/CVE-2024-22365"
+    },
+    {
+      "package": "libpam-modules-bin",
+      "version": "1.5.2-6+deb12u2",
+      "id": "CVE-2024-22365",
+      "severity": "Medium",
+      "fix_state": "fixed",
+      "fixed_versions": [
+        "1.5.2-6+deb12u3"
+      ],
+      "source": "https://security-tracker.debian.org/tracker/CVE-2024-22365"
+    },
+    {
+      "package": "libpam-runtime",
+      "version": "1.5.2-6+deb12u2",
+      "id": "CVE-2024-22365",
+      "severity": "Medium",
+      "fix_state": "fixed",
+      "fixed_versions": [
+        "1.5.2-6+deb12u3"
+      ],
+      "source": "https://security-tracker.debian.org/tracker/CVE-2024-22365"
+    },
+    {
+      "package": "libpam0g",
+      "version": "1.5.2-6+deb12u2",
+      "id": "CVE-2024-22365",
+      "severity": "Medium",
+      "fix_state": "fixed",
+      "fixed_versions": [
+        "1.5.2-6+deb12u3"
+      ],
+      "source": "https://security-tracker.debian.org/tracker/CVE-2024-22365"
+    },
+    {
+      "package": "libzstd1",
+      "version": "1.5.4+dfsg2-5",
+      "id": "CVE-2026-124851",
+      "severity": "Unknown",
+      "fix_state": "fixed",
+      "fixed_versions": [
+        "1.5.4+dfsg2-5+deb12u1"
+      ],
+      "source": "https://security-tracker.debian.org/tracker/CVE-2026-124851"
+    },
+    {
+      "package": "zlib1g",
+      "version": "1:1.2.13.dfsg-1",
+      "id": "CVE-2026-27171",
+      "severity": "Medium",
+      "fix_state": "fixed",
+      "fixed_versions": [
+        "1:1.2.13.dfsg-1+deb12u1"
+      ],
+      "source": "https://security-tracker.debian.org/tracker/CVE-2026-27171"
+    }
+  ],
+  "cpython_cpe_matches": [
+    {
+      "package": "python",
+      "version": "3.12.16",
+      "id": "CVE-2025-12781",
+      "severity": "Medium",
+      "fix_state": "fixed",
+      "fixed_versions": [
+        "3.13.10",
+        "3.14.1",
+        "3.15.0a2"
+      ],
+      "source": "https://nvd.nist.gov/vuln/detail/CVE-2025-12781"
+    },
+    {
+      "package": "python",
+      "version": "3.12.16",
+      "id": "CVE-2025-15366",
+      "severity": "Medium",
+      "fix_state": "fixed",
+      "fixed_versions": [
+        "3.13.15",
+        "3.14.7",
+        "3.15.0a6"
+      ],
+      "source": "https://nvd.nist.gov/vuln/detail/CVE-2025-15366"
+    },
+    {
+      "package": "python",
+      "version": "3.12.16",
+      "id": "CVE-2025-15367",
+      "severity": "Medium",
+      "fix_state": "fixed",
+      "fixed_versions": [
+        "3.15.0a6"
+      ],
+      "source": "https://nvd.nist.gov/vuln/detail/CVE-2025-15367"
+    },
+    {
+      "package": "python",
+      "version": "3.12.16",
+      "id": "CVE-2026-6019",
+      "severity": "Medium",
+      "fix_state": "fixed",
+      "fixed_versions": [
+        "3.13.14",
+        "3.14.5rc1",
+        "3.15.0b1"
+      ],
+      "source": "https://nvd.nist.gov/vuln/detail/CVE-2026-6019"
+    },
+    {
+      "package": "python",
+      "version": "3.12.16",
+      "id": "CVE-2026-124249",
+      "severity": "Medium",
+      "fix_state": "fixed",
+      "fixed_versions": [
+        "3.16.0a2"
+      ],
+      "source": "https://nvd.nist.gov/vuln/detail/CVE-2026-124249"
+    },
+    {
+      "package": "python",
+      "version": "3.12.16",
+      "id": "CVE-2026-116566",
+      "severity": "Medium",
+      "fix_state": "fixed",
+      "fixed_versions": [
+        "3.16.0"
+      ],
+      "source": "https://nvd.nist.gov/vuln/detail/CVE-2026-116566"
+    },
+    {
+      "package": "python",
+      "version": "3.12.16",
+      "id": "CVE-2026-16052",
+      "severity": "Low",
+      "fix_state": "fixed",
+      "fixed_versions": [
+        "3.16.0"
+      ],
+      "source": "https://nvd.nist.gov/vuln/detail/CVE-2026-16052"
+    },
+    {
+      "package": "python",
+      "version": "3.12.16",
+      "id": "CVE-2026-3446",
+      "severity": "Medium",
+      "fix_state": "fixed",
+      "fixed_versions": [
+        "3.13.13",
+        "3.14.4",
+        "3.15.0a8"
+      ],
+      "source": "https://nvd.nist.gov/vuln/detail/CVE-2026-3446"
+    },
+    {
+      "package": "python",
+      "version": "3.12.16",
+      "id": "CVE-2026-103995",
+      "severity": "Low",
+      "fix_state": "fixed",
+      "fixed_versions": [
+        "3.16.0"
+      ],
+      "source": "https://nvd.nist.gov/vuln/detail/CVE-2026-103995"
+    },
+    {
+      "package": "python",
+      "version": "3.12.16",
+      "id": "CVE-2026-115559",
+      "severity": "Medium",
+      "fix_state": "fixed",
+      "fixed_versions": [
+        "3.16.0"
+      ],
+      "source": "https://nvd.nist.gov/vuln/detail/CVE-2026-115559"
+    },
+    {
+      "package": "python",
+      "version": "3.12.16",
+      "id": "CVE-2026-115791",
+      "severity": "Medium",
+      "fix_state": "fixed",
+      "fixed_versions": [
+        "3.16.0"
+      ],
+      "source": "https://nvd.nist.gov/vuln/detail/CVE-2026-115791"
+    },
+    {
+      "package": "python",
+      "version": "3.12.16",
+      "id": "CVE-2026-19552",
+      "severity": "Negligible",
+      "fix_state": "fixed",
+      "fixed_versions": [
+        "3.16.0a2"
+      ],
+      "source": "https://nvd.nist.gov/vuln/detail/CVE-2026-19552"
+    },
+    {
+      "package": "python",
+      "version": "3.12.16",
+      "id": "CVE-2026-3479",
+      "severity": "Negligible",
+      "fix_state": "fixed",
+      "fixed_versions": [
+        "3.13.13",
+        "3.14.4",
+        "3.15.0a8"
+      ],
+      "source": "https://nvd.nist.gov/vuln/detail/CVE-2026-3479"
+    }
+  ],
+  "native_runtime": {
+    "bundled_ssl": "OpenSSL 4.0.3 29 Sep 2026",
+    "platform": "x86_64",
+    "py": "3.12.16",
+    "sqlite": "3.40.1",
+    "ssl": "OpenSSL 3.0.22 25 Aug 2026",
+    "zlib": "1.2.13"
+  },
+  "license_notice_files": 173,
+  "arm64_native_runtime_verified": false
+}

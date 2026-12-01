@@ -1,0 +1,1032 @@
+{
+  "checked_at_utc": "2026-11-30T15:44:10+00:00",
+  "sources": [
+    "https://api.osv.dev/v1/querybatch",
+    "https://pypi.org/pypi/{package}/{version}/json"
+  ],
+  "packages": {
+    "annotated-doc": {
+      "version": "0.0.5",
+      "osv": [],
+      "pypi": []
+    },
+    "annotated-types": {
+      "version": "0.8.0",
+      "osv": [],
+      "pypi": []
+    },
+    "anyio": {
+      "version": "4.14.2",
+      "osv": [],
+      "pypi": []
+    },
+    "bcrypt": {
+      "version": "5.0.0",
+      "osv": [],
+      "pypi": []
+    },
+    "certifi": {
+      "version": "2026.7.22",
+      "osv": [
+        "GHSA-6q48-6c7w-9gw2",
+        "PYSEC-2026-4320"
+      ],
+      "pypi": [
+        "GHSA-6q48-6c7w-9gw2",
+        "PYSEC-2026-4320"
+      ]
+    },
+    "cffi": {
+      "version": "2.1.1",
+      "osv": [],
+      "pypi": []
+    },
+    "charset-normalizer": {
+      "version": "3.5.1",
+      "osv": [],
+      "pypi": []
+    },
+    "click": {
+      "version": "8.5.0",
+      "osv": [],
+      "pypi": []
+    },
+    "cryptography": {
+      "version": "50.0.1",
+      "osv": [],
+      "pypi": []
+    },
+    "deprecated": {
+      "version": "1.3.1",
+      "osv": [],
+      "pypi": []
+    },
+    "dnspython": {
+      "version": "2.8.0",
+      "osv": [
+        "GHSA-45c3-73f7-pv4m",
+        "GHSA-vvf4-9x63-8xvv"
+      ],
+      "pypi": [
+        "GHSA-45c3-73f7-pv4m",
+        "GHSA-vvf4-9x63-8xvv"
+      ]
+    },
+    "email-validator": {
+      "version": "2.3.0",
+      "osv": [],
+      "pypi": []
+    },
+    "fastapi": {
+      "version": "0.141.1",
+      "osv": [],
+      "pypi": []
+    },
+    "google-auth": {
+      "version": "2.57.0",
+      "osv": [],
+      "pypi": []
+    },
+    "h11": {
+      "version": "0.16.0",
+      "osv": [],
+      "pypi": []
+    },
+    "httpcore": {
+      "version": "1.0.9",
+      "osv": [],
+      "pypi": []
+    },
+    "httpcore2": {
+      "version": "2.12.0",
+      "osv": [],
+      "pypi": []
+    },
+    "httpx": {
+      "version": "0.28.1",
+      "osv": [],
+      "pypi": []
+    },
+    "httpx2": {
+      "version": "2.12.0",
+      "osv": [],
+      "pypi": []
+    },
+    "idna": {
+      "version": "3.19",
+      "osv": [],
+      "pypi": []
+    },
+    "iniconfig": {
+      "version": "2.3.0",
+      "osv": [],
+      "pypi": []
+    },
+    "jiter": {
+      "version": "0.16.0",
+      "osv": [],
+      "pypi": []
+    },
+    "limits": {
+      "version": "5.8.0",
+      "osv": [],
+      "pypi": []
+    },
+    "motor": {
+      "version": "3.7.1",
+      "osv": [],
+      "pypi": []
+    },
+    "openai": {
+      "version": "3.6.0",
+      "osv": [],
+      "pypi": []
+    },
+    "packaging": {
+      "version": "26.3",
+      "osv": [],
+      "pypi": []
+    },
+    "passlib": {
+      "version": "1.7.4",
+      "osv": [],
+      "pypi": []
+    },
+    "pluggy": {
+      "version": "1.6.0",
+      "osv": [],
+      "pypi": []
+    },
+    "pyasn1": {
+      "version": "0.6.4",
+      "osv": [
+        "GHSA-2qm8-x737-gmw5",
+        "GHSA-9m75-vc3g-4x39",
+        "GHSA-fm9c-5rcf-2q5p",
+        "GHSA-mm57-4v3p-rchx"
+      ],
+      "pypi": [
+        "GHSA-2qm8-x737-gmw5",
+        "GHSA-9m75-vc3g-4x39",
+        "GHSA-fm9c-5rcf-2q5p",
+        "GHSA-mm57-4v3p-rchx"
+      ]
+    },
+    "pyasn1-modules": {
+      "version": "0.4.2",
+      "osv": [],
+      "pypi": []
+    },
+    "pycparser": {
+      "version": "3.0",
+      "osv": [],
+      "pypi": []
+    },
+    "pydantic": {
+      "version": "2.13.5",
+      "osv": [],
+      "pypi": []
+    },
+    "pydantic-core": {
+      "version": "2.46.5",
+      "osv": [],
+      "pypi": []
+    },
+    "pygments": {
+      "version": "2.21.0",
+      "osv": [],
+      "pypi": []
+    },
+    "pyjwt": {
+      "version": "2.13.0",
+      "osv": [
+        "GHSA-2gx3-rcp4-g85q",
+        "GHSA-42vr-xj54-vc7v",
+        "GHSA-8wjv-2p76-3863",
+        "GHSA-9j54-fg26-wv3r",
+        "GHSA-9v7f-9g4p-ffgj",
+        "GHSA-ffc3-869f-jxw9",
+        "GHSA-gvp8-978c-rx2q",
+        "GHSA-hxm8-2xgr-2p9m",
+        "GHSA-jwrc-g2q2-pq5p",
+        "GHSA-p4g4-x82p-q773",
+        "GHSA-pxh4-856f-4h89",
+        "GHSA-r6x4-923q-g947",
+        "GHSA-w2cx-738m-mc7w",
+        "GHSA-w6j9-cwv2-h6wq",
+        "GHSA-x33g-cr3x-6449",
+        "PYSEC-2026-4140",
+        "PYSEC-2026-4141",
+        "PYSEC-2026-4142",
+        "PYSEC-2026-4143",
+        "PYSEC-2026-4144",
+        "PYSEC-2026-4145",
+        "PYSEC-2026-4146",
+        "PYSEC-2026-4147",
+        "PYSEC-2026-4148",
+        "PYSEC-2026-4149",
+        "PYSEC-2026-4150",
+        "PYSEC-2026-4151",
+        "PYSEC-2026-4152",
+        "PYSEC-2026-4183"
+      ],
+      "pypi": [
+        "GHSA-2gx3-rcp4-g85q",
+        "GHSA-42vr-xj54-vc7v",
+        "GHSA-8wjv-2p76-3863",
+        "GHSA-9j54-fg26-wv3r",
+        "GHSA-9v7f-9g4p-ffgj",
+        "GHSA-ffc3-869f-jxw9",
+        "GHSA-gvp8-978c-rx2q",
+        "GHSA-hxm8-2xgr-2p9m",
+        "GHSA-jwrc-g2q2-pq5p",
+        "GHSA-p4g4-x82p-q773",
+        "GHSA-pxh4-856f-4h89",
+        "GHSA-r6x4-923q-g947",
+        "GHSA-w2cx-738m-mc7w",
+        "GHSA-w6j9-cwv2-h6wq",
+        "GHSA-x33g-cr3x-6449",
+        "PYSEC-2026-4140",
+        "PYSEC-2026-4141",
+        "PYSEC-2026-4142",
+        "PYSEC-2026-4143",
+        "PYSEC-2026-4144",
+        "PYSEC-2026-4145",
+        "PYSEC-2026-4146",
+        "PYSEC-2026-4147",
+        "PYSEC-2026-4148",
+        "PYSEC-2026-4149",
+        "PYSEC-2026-4150",
+        "PYSEC-2026-4151",
+        "PYSEC-2026-4152",
+        "PYSEC-2026-4183"
+      ]
+    },
+    "pymongo": {
+      "version": "4.17.0",
+      "osv": [
+        "GHSA-8fvv-fgr5-f8ch",
+        "GHSA-98qm-wvgf-w4cf",
+        "GHSA-qx36-8mw2-4r3x",
+        "GHSA-v4x9-3549-crwv",
+        "GHSA-vp6j-j7w5-5xjj",
+        "PYSEC-2026-4294",
+        "PYSEC-2026-4295",
+        "PYSEC-2026-4296",
+        "PYSEC-2026-4297"
+      ],
+      "pypi": [
+        "GHSA-8fvv-fgr5-f8ch",
+        "GHSA-98qm-wvgf-w4cf",
+        "GHSA-qx36-8mw2-4r3x",
+        "GHSA-v4x9-3549-crwv",
+        "GHSA-vp6j-j7w5-5xjj",
+        "PYSEC-2026-4294",
+        "PYSEC-2026-4295",
+        "PYSEC-2026-4296",
+        "PYSEC-2026-4297"
+      ]
+    },
+    "pypdf": {
+      "version": "6.16.2",
+      "osv": [
+        "GHSA-39mj-jf6j-2qj3",
+        "GHSA-42gh-23hr-vphw",
+        "GHSA-4vqv-7265-gm2w",
+        "GHSA-5849-834g-hvw5",
+        "GHSA-5hx5-vpf9-5wcv",
+        "GHSA-5jq2-8x83-x246",
+        "GHSA-62m5-6wh8-28x7",
+        "GHSA-6c7f-9265-g8fw",
+        "GHSA-6vvc-x485-93v7",
+        "GHSA-7mh2-4gg2-979f",
+        "GHSA-9mx8-4j7g-633p",
+        "GHSA-cgf9-327m-v77c",
+        "GHSA-cggf-277g-3q54",
+        "GHSA-f54x-cmq8-qg57",
+        "GHSA-fp3h-c4fm-7vvf",
+        "GHSA-g9cg-prrw-2r8q",
+        "GHSA-gmh7-3g9r-mjh5",
+        "GHSA-jr96-gvgh-j3r4",
+        "GHSA-jw7q-gvrg-4vj3",
+        "GHSA-mfr5-77xh-9j7h",
+        "GHSA-php9-fj8v-98fj",
+        "GHSA-qfv9-64jg-mh7p",
+        "GHSA-qv6h-rv94-w285",
+        "GHSA-v247-6f48-mgcj",
+        "GHSA-w23x-9jrw-r45c",
+        "GHSA-x3rh-gjgm-fmqc",
+        "PYSEC-2026-4153",
+        "PYSEC-2026-4154",
+        "PYSEC-2026-4155",
+        "PYSEC-2026-4156",
+        "PYSEC-2026-4157",
+        "PYSEC-2026-4158",
+        "PYSEC-2026-4159",
+        "PYSEC-2026-4160"
+      ],
+      "pypi": [
+        "GHSA-39mj-jf6j-2qj3",
+        "GHSA-42gh-23hr-vphw",
+        "GHSA-4vqv-7265-gm2w",
+        "GHSA-5849-834g-hvw5",
+        "GHSA-5hx5-vpf9-5wcv",
+        "GHSA-5jq2-8x83-x246",
+        "GHSA-62m5-6wh8-28x7",
+        "GHSA-6c7f-9265-g8fw",
+        "GHSA-6vvc-x485-93v7",
+        "GHSA-7mh2-4gg2-979f",
+        "GHSA-9mx8-4j7g-633p",
+        "GHSA-cgf9-327m-v77c",
+        "GHSA-cggf-277g-3q54",
+        "GHSA-f54x-cmq8-qg57",
+        "GHSA-fp3h-c4fm-7vvf",
+        "GHSA-g9cg-prrw-2r8q",
+        "GHSA-gmh7-3g9r-mjh5",
+        "GHSA-jr96-gvgh-j3r4",
+        "GHSA-jw7q-gvrg-4vj3",
+        "GHSA-mfr5-77xh-9j7h",
+        "GHSA-php9-fj8v-98fj",
+        "GHSA-qfv9-64jg-mh7p",
+        "GHSA-qv6h-rv94-w285",
+        "GHSA-v247-6f48-mgcj",
+        "GHSA-w23x-9jrw-r45c",
+        "GHSA-x3rh-gjgm-fmqc",
+        "PYSEC-2026-4153",
+        "PYSEC-2026-4154",
+        "PYSEC-2026-4155",
+        "PYSEC-2026-4156",
+        "PYSEC-2026-4157",
+        "PYSEC-2026-4158",
+        "PYSEC-2026-4159",
+        "PYSEC-2026-4160"
+      ]
+    },
+    "pytest": {
+      "version": "9.1.1",
+      "osv": [],
+      "pypi": []
+    },
+    "python-dotenv": {
+      "version": "1.2.3",
+      "osv": [],
+      "pypi": []
+    },
+    "python-multipart": {
+      "version": "0.0.32",
+      "osv": [],
+      "pypi": []
+    },
+    "requests": {
+      "version": "2.34.2",
+      "osv": [],
+      "pypi": []
+    },
+    "slowapi": {
+      "version": "0.1.10",
+      "osv": [],
+      "pypi": []
+    },
+    "sniffio": {
+      "version": "1.3.1",
+      "osv": [],
+      "pypi": []
+    },
+    "starlette": {
+      "version": "1.6.0",
+      "osv": [],
+      "pypi": []
+    },
+    "truststore": {
+      "version": "0.10.4",
+      "osv": [],
+      "pypi": []
+    },
+    "typing-extensions": {
+      "version": "4.16.0",
+      "osv": [],
+      "pypi": []
+    },
+    "typing-inspection": {
+      "version": "0.4.4",
+      "osv": [],
+      "pypi": []
+    },
+    "urllib3": {
+      "version": "2.7.0",
+      "osv": [
+        "GHSA-8988-9cw3-xx77",
+        "GHSA-gh4c-6fx4-qh6g",
+        "GHSA-vxq7-64xx-v4gw",
+        "PYSEC-2026-4175",
+        "PYSEC-2026-4176",
+        "PYSEC-2026-4177"
+      ],
+      "pypi": [
+        "GHSA-8988-9cw3-xx77",
+        "GHSA-gh4c-6fx4-qh6g",
+        "GHSA-vxq7-64xx-v4gw",
+        "PYSEC-2026-4175",
+        "PYSEC-2026-4176",
+        "PYSEC-2026-4177"
+      ]
+    },
+    "uvicorn": {
+      "version": "0.52.4",
+      "osv": [],
+      "pypi": []
+    },
+    "wrapt": {
+      "version": "2.4.0",
+      "osv": [],
+      "pypi": []
+    }
+  },
+  "ghsa_details": {
+    "GHSA-6q48-6c7w-9gw2": {
+      "summary": "certifi bundles emSign root CAs with compromised intermediate CA keys",
+      "aliases": [
+        "PYSEC-2026-4320"
+      ],
+      "fixed_versions": [
+        "2026.10.18"
+      ],
+      "withdrawn": null
+    },
+    "GHSA-45c3-73f7-pv4m": {
+      "summary": "dnspython dns.name.from_wire_parser() excessive CPU use",
+      "aliases": [
+        "CVE-2026-114605"
+      ],
+      "fixed_versions": [
+        "2.9.0"
+      ],
+      "withdrawn": null
+    },
+    "GHSA-vvf4-9x63-8xvv": {
+      "summary": "dnspython has excessive memory and CPU use",
+      "aliases": [
+        "CVE-2026-128089"
+      ],
+      "fixed_versions": [
+        "2.9.2"
+      ],
+      "withdrawn": null
+    },
+    "GHSA-2qm8-x737-gmw5": {
+      "summary": "pyasn1 has quadratic CPU consumption in constructed BIT STRING decoding",
+      "aliases": [
+        "CVE-2026-119196"
+      ],
+      "fixed_versions": [
+        "0.6.5"
+      ],
+      "withdrawn": null
+    },
+    "GHSA-9m75-vc3g-4x39": {
+      "summary": "pyasn1 has quadratic-time denial of service in constructed string and indefinite-length ANY decoding",
+      "aliases": [
+        "CVE-2026-119195"
+      ],
+      "fixed_versions": [
+        "0.6.5"
+      ],
+      "withdrawn": null
+    },
+    "GHSA-fm9c-5rcf-2q5p": {
+      "summary": "pyasn1 has quadratic CPU use in schemaless BER/CER/DER container decoding",
+      "aliases": [
+        "CVE-2026-119194"
+      ],
+      "fixed_versions": [
+        "0.6.5"
+      ],
+      "withdrawn": null
+    },
+    "GHSA-mm57-4v3p-rchx": {
+      "summary": "pyasn1 has quadratic-complexity denial of service in binary REAL decoding",
+      "aliases": [
+        "CVE-2026-119197"
+      ],
+      "fixed_versions": [
+        "0.6.5"
+      ],
+      "withdrawn": null
+    },
+    "GHSA-2gx3-rcp4-g85q": {
+      "summary": "PyJWT: PyJWKClient still amplifies unauthenticated JWKS fetches on unknown kid values (incomplete fix of CVE-2026-48524)",
+      "aliases": [
+        "CVE-2026-101917",
+        "PYSEC-2026-4140"
+      ],
+      "fixed_versions": [
+        "2.14.0"
+      ],
+      "withdrawn": null
+    },
+    "GHSA-42vr-xj54-vc7v": {
+      "summary": "PyJWT: Unauthenticated RecursionError DoS in pre-verification payload parse (PyJWKClient.get_signing_key_from_jwt / verify_signature=False)",
+      "aliases": [
+        "CVE-2026-101918",
+        "PYSEC-2026-4141"
+      ],
+      "fixed_versions": [
+        "2.15.0"
+      ],
+      "withdrawn": null
+    },
+    "GHSA-8wjv-2p76-3863": {
+      "summary": "PyJWT: Uncaught RecursionError in jwt.decode() on deeply nested token header",
+      "aliases": [
+        "CVE-2026-102265",
+        "PYSEC-2026-4142"
+      ],
+      "fixed_versions": [
+        "2.14.0"
+      ],
+      "withdrawn": null
+    },
+    "GHSA-9j54-fg26-wv3r": {
+      "summary": "PyJWT: PyJWK accepts empty HMAC keys, bypassing PyJWT's empty-key validation",
+      "aliases": [
+        "CVE-2026-102266",
+        "PYSEC-2026-4143"
+      ],
+      "fixed_versions": [
+        "2.14.0"
+      ],
+      "withdrawn": null
+    },
+    "GHSA-9v7f-9g4p-ffgj": {
+      "summary": "PyJWT: PyJWKClient follows redirects when fetching JWKS",
+      "aliases": [
+        "CVE-2026-102267",
+        "PYSEC-2026-4144"
+      ],
+      "fixed_versions": [
+        "2.14.0"
+      ],
+      "withdrawn": null
+    },
+    "GHSA-ffc3-869f-jxw9": {
+      "summary": "PyJWT: Asymmetric-PEM detection bypass: whitespace/line-ending-mutated public keys skip the HS/asymmetric confusion guard",
+      "aliases": [
+        "CVE-2026-102268",
+        "PYSEC-2026-4145"
+      ],
+      "fixed_versions": [
+        "2.14.0"
+      ],
+      "withdrawn": null
+    },
+    "GHSA-gvp8-978c-rx2q": {
+      "summary": "PyJWT.decode() reintroduces options-dict mutation, enabling silent claim-verification bypass on dict reuse",
+      "aliases": [
+        "CVE-2026-103001",
+        "PYSEC-2026-4146"
+      ],
+      "fixed_versions": [],
+      "withdrawn": null
+    },
+    "GHSA-hxm8-2xgr-2p9m": {
+      "summary": "PyJWT: Non-canonical signature segments enable raw-token revocation bypass",
+      "aliases": [
+        "CVE-2026-102269",
+        "PYSEC-2026-4147"
+      ],
+      "fixed_versions": [
+        "2.14.0"
+      ],
+      "withdrawn": null
+    },
+    "GHSA-jwrc-g2q2-pq5p": {
+      "summary": "PyJWT: ReDoS vulnerability when calling the `is_pem_format` function.",
+      "aliases": [
+        "CVE-2026-102270",
+        "PYSEC-2026-4148"
+      ],
+      "fixed_versions": [
+        "2.14.0"
+      ],
+      "withdrawn": null
+    },
+    "GHSA-p4g4-x82p-q773": {
+      "summary": "PyJWT: Public keys in DER form are accepted as HMAC secrets, bypassing the CVE-2022-29217 guard",
+      "aliases": [
+        "CVE-2026-102271",
+        "PYSEC-2026-4149"
+      ],
+      "fixed_versions": [
+        "2.14.0"
+      ],
+      "withdrawn": null
+    },
+    "GHSA-pxh4-856f-4h89": {
+      "summary": "PyJWT: HS256/384/512 verify accepts empty HMAC key via oct JWK (PyJWK/PyJWKClient) enabling token forgery",
+      "aliases": [],
+      "fixed_versions": [
+        "2.14.0"
+      ],
+      "withdrawn": null
+    },
+    "GHSA-r6x4-923q-g947": {
+      "summary": "PyJWT BOM Bypass",
+      "aliases": [
+        "CVE-2026-102272",
+        "PYSEC-2026-4150"
+      ],
+      "fixed_versions": [
+        "2.14.0"
+      ],
+      "withdrawn": null
+    },
+    "GHSA-w2cx-738m-mc7w": {
+      "summary": "PyJWT accepts public JWK containers as HMAC secrets",
+      "aliases": [
+        "CVE-2026-102273",
+        "PYSEC-2026-4151"
+      ],
+      "fixed_versions": [
+        "2.14.0"
+      ],
+      "withdrawn": null
+    },
+    "GHSA-w6j9-cwv2-h6wq": {
+      "summary": "PyJWT: Malformed RSA JWK aborts parsing of an entire JWK Set",
+      "aliases": [
+        "CVE-2026-102274",
+        "PYSEC-2026-4152"
+      ],
+      "fixed_versions": [
+        "2.14.0"
+      ],
+      "withdrawn": null
+    },
+    "GHSA-x33g-cr3x-6449": {
+      "summary": "PyJWT accepts inconsistent OKP x/d JWKs, causing public/private key identity confusion",
+      "aliases": [
+        "CVE-2026-102275",
+        "PYSEC-2026-4183"
+      ],
+      "fixed_versions": [
+        "2.15.0"
+      ],
+      "withdrawn": null
+    },
+    "GHSA-8fvv-fgr5-f8ch": {
+      "summary": "pymongo: PYTHON-5994 Use exact match for file ID in GridFS delete methods",
+      "aliases": [
+        "CVE-2026-88029",
+        "PYSEC-2026-4294"
+      ],
+      "fixed_versions": [
+        "4.18.1"
+      ],
+      "withdrawn": null
+    },
+    "GHSA-98qm-wvgf-w4cf": {
+      "summary": "MongoDB Python Driver: Out-of-bounds read in BSON decoding via a malformed Regex element",
+      "aliases": [
+        "CVE-2026-106435"
+      ],
+      "fixed_versions": [
+        "4.18.3"
+      ],
+      "withdrawn": null
+    },
+    "GHSA-qx36-8mw2-4r3x": {
+      "summary": "PyMongo: PYTHON-5990 Forced Unix domain socket connection via a .sock KMS endpoint in client-side field level encryption",
+      "aliases": [
+        "CVE-2026-96747",
+        "PYSEC-2026-4295"
+      ],
+      "fixed_versions": [
+        "4.18.2"
+      ],
+      "withdrawn": null
+    },
+    "GHSA-v4x9-3549-crwv": {
+      "summary": "PyMongo: PYTHON-5996 Heap out-of-bounds write via signed size overflow in BSON document encoding",
+      "aliases": [
+        "CVE-2026-96749",
+        "PYSEC-2026-4296"
+      ],
+      "fixed_versions": [
+        "4.18.2"
+      ],
+      "withdrawn": null
+    },
+    "GHSA-vp6j-j7w5-5xjj": {
+      "summary": "PyMongo: PYTHON-5986 Host injection in PyMongo connection string parsing via percent-encoded delimiters",
+      "aliases": [
+        "CVE-2026-96748",
+        "PYSEC-2026-4297"
+      ],
+      "fixed_versions": [
+        "4.18.2"
+      ],
+      "withdrawn": null
+    },
+    "GHSA-39mj-jf6j-2qj3": {
+      "summary": "pypdf: Possible infinite loop when hitting EOF in standard xref table",
+      "aliases": [
+        "CVE-2026-113794"
+      ],
+      "fixed_versions": [
+        "6.20.0"
+      ],
+      "withdrawn": null
+    },
+    "GHSA-42gh-23hr-vphw": {
+      "summary": "pypdf has possible long runtimes when retrieving page labels",
+      "aliases": [
+        "CVE-2026-119206"
+      ],
+      "fixed_versions": [
+        "6.21.3"
+      ],
+      "withdrawn": null
+    },
+    "GHSA-4vqv-7265-gm2w": {
+      "summary": "pypdf has possible large memory usage for exceptions in strict mode",
+      "aliases": [
+        "CVE-2026-119207"
+      ],
+      "fixed_versions": [
+        "6.21.3"
+      ],
+      "withdrawn": null
+    },
+    "GHSA-5849-834g-hvw5": {
+      "summary": "pypdf has possible infinite loop when hitting EOF in standard xref table during trailer search",
+      "aliases": [
+        "CVE-2026-119203"
+      ],
+      "fixed_versions": [
+        "6.21.4"
+      ],
+      "withdrawn": null
+    },
+    "GHSA-5hx5-vpf9-5wcv": {
+      "summary": "pypdf: Unvalidated JPEG image data loading",
+      "aliases": [
+        "CVE-2026-113786"
+      ],
+      "fixed_versions": [
+        "6.21.1"
+      ],
+      "withdrawn": null
+    },
+    "GHSA-5jq2-8x83-x246": {
+      "summary": "pypdf: Possible long runtimes/large memory usage when parsing indirect objects",
+      "aliases": [
+        "CVE-2026-102994",
+        "PYSEC-2026-4153"
+      ],
+      "fixed_versions": [
+        "6.18.0"
+      ],
+      "withdrawn": null
+    },
+    "GHSA-62m5-6wh8-28x7": {
+      "summary": "pypdf has possible long runtimes/large memory usage for encrypted PDF files",
+      "aliases": [
+        "CVE-2026-119208"
+      ],
+      "fixed_versions": [
+        "6.21.3"
+      ],
+      "withdrawn": null
+    },
+    "GHSA-6c7f-9265-g8fw": {
+      "summary": "pypdf: Possible long runtimes for repeated references to the same missing object",
+      "aliases": [
+        "CVE-2026-115572"
+      ],
+      "fixed_versions": [
+        "6.21.2"
+      ],
+      "withdrawn": null
+    },
+    "GHSA-6vvc-x485-93v7": {
+      "summary": "pypdf: Possible long runtimes/large memory usage when retrieving form fields",
+      "aliases": [
+        "CVE-2026-113789"
+      ],
+      "fixed_versions": [
+        "6.21.0"
+      ],
+      "withdrawn": null
+    },
+    "GHSA-7mh2-4gg2-979f": {
+      "summary": "pypdf: Possible large memory usage for streams with multiple filters",
+      "aliases": [
+        "CVE-2026-113795"
+      ],
+      "fixed_versions": [
+        "6.20.0"
+      ],
+      "withdrawn": null
+    },
+    "GHSA-9mx8-4j7g-633p": {
+      "summary": "pypdf: Possible infinite loop when removing tree items",
+      "aliases": [
+        "CVE-2026-113793"
+      ],
+      "fixed_versions": [
+        "6.20.1"
+      ],
+      "withdrawn": null
+    },
+    "GHSA-cgf9-327m-v77c": {
+      "summary": "pypdf: Possible large memory usage when parsing content streams",
+      "aliases": [
+        "CVE-2026-113791"
+      ],
+      "fixed_versions": [
+        "6.21.0"
+      ],
+      "withdrawn": null
+    },
+    "GHSA-cggf-277g-3q54": {
+      "summary": "pypdf has possible large memory usage when parsing page tree",
+      "aliases": [
+        "CVE-2026-119204"
+      ],
+      "fixed_versions": [
+        "6.21.4"
+      ],
+      "withdrawn": null
+    },
+    "GHSA-f54x-cmq8-qg57": {
+      "summary": "pypdf: Possible large memory usage when parsing arrays and dictionaries",
+      "aliases": [
+        "CVE-2026-113790"
+      ],
+      "fixed_versions": [
+        "6.21.0"
+      ],
+      "withdrawn": null
+    },
+    "GHSA-fp3h-c4fm-7vvf": {
+      "summary": "pypdf: Possible large memory usage for large /ToUnicode streams (Follow-up 2)",
+      "aliases": [
+        "CVE-2026-102995",
+        "PYSEC-2026-4154"
+      ],
+      "fixed_versions": [
+        "6.18.1"
+      ],
+      "withdrawn": null
+    },
+    "GHSA-g9cg-prrw-2r8q": {
+      "summary": "pypdf: Possible large memory usage when parsing font data",
+      "aliases": [
+        "CVE-2026-102996",
+        "PYSEC-2026-4155"
+      ],
+      "fixed_versions": [
+        "6.18.1"
+      ],
+      "withdrawn": null
+    },
+    "GHSA-gmh7-3g9r-mjh5": {
+      "summary": "pypdf: Possible long runtimes for large xref table header limits",
+      "aliases": [
+        "CVE-2026-115580"
+      ],
+      "fixed_versions": [
+        "6.21.2"
+      ],
+      "withdrawn": null
+    },
+    "GHSA-jr96-gvgh-j3r4": {
+      "summary": "pypdf: Possible long runtimes for repeated malformed cross-reference entries (Follow-up)",
+      "aliases": [
+        "CVE-2026-115585"
+      ],
+      "fixed_versions": [
+        "6.21.2"
+      ],
+      "withdrawn": null
+    },
+    "GHSA-jw7q-gvrg-4vj3": {
+      "summary": "pypdf: Possible long runtimes for partially malformed FlateDecode streams (Follow-up)",
+      "aliases": [
+        "CVE-2026-102997",
+        "PYSEC-2026-4156"
+      ],
+      "fixed_versions": [
+        "6.18.1"
+      ],
+      "withdrawn": null
+    },
+    "GHSA-mfr5-77xh-9j7h": {
+      "summary": "pypdf has possible infinite loop when cloning dictionaries",
+      "aliases": [
+        "CVE-2026-119205"
+      ],
+      "fixed_versions": [
+        "6.21.4"
+      ],
+      "withdrawn": null
+    },
+    "GHSA-php9-fj8v-98fj": {
+      "summary": "pypdf: Possible long runtimes when generating appearance streams",
+      "aliases": [
+        "CVE-2026-102998",
+        "PYSEC-2026-4157"
+      ],
+      "fixed_versions": [
+        "6.19.0"
+      ],
+      "withdrawn": null
+    },
+    "GHSA-qfv9-64jg-mh7p": {
+      "summary": "pypdf: Possible infinite loop in PdfWriter.find_outline_item",
+      "aliases": [
+        "CVE-2026-113792"
+      ],
+      "fixed_versions": [
+        "6.20.1"
+      ],
+      "withdrawn": null
+    },
+    "GHSA-qv6h-rv94-w285": {
+      "summary": "pypdf: Possible large memory usage when retrieving Roman page labels",
+      "aliases": [
+        "CVE-2026-102993",
+        "PYSEC-2026-4158"
+      ],
+      "fixed_versions": [
+        "6.17.0"
+      ],
+      "withdrawn": null
+    },
+    "GHSA-v247-6f48-mgcj": {
+      "summary": "pypdf: Possible long runtimes with large amount of embedded files",
+      "aliases": [
+        "CVE-2026-102999",
+        "PYSEC-2026-4159"
+      ],
+      "fixed_versions": [
+        "6.19.0"
+      ],
+      "withdrawn": null
+    },
+    "GHSA-w23x-9jrw-r45c": {
+      "summary": "pypdf: Possible large memory usage when retrieving alphabetical page labels",
+      "aliases": [
+        "CVE-2026-103000",
+        "PYSEC-2026-4160"
+      ],
+      "fixed_versions": [
+        "6.19.0"
+      ],
+      "withdrawn": null
+    },
+    "GHSA-x3rh-gjgm-fmqc": {
+      "summary": "pypdf has possible large memory usage when parsing cross-reference streams",
+      "aliases": [
+        "CVE-2026-119209"
+      ],
+      "fixed_versions": [
+        "6.21.3"
+      ],
+      "withdrawn": null
+    },
+    "GHSA-8988-9cw3-xx77": {
+      "summary": "urllib3: HTTPS proxy TLS configuration may be ignored or overridden",
+      "aliases": [
+        "CVE-2026-97687",
+        "PYSEC-2026-4175"
+      ],
+      "fixed_versions": [
+        "2.8.0"
+      ],
+      "withdrawn": null
+    },
+    "GHSA-gh4c-6fx4-qh6g": {
+      "summary": "urllib3: Chunked Deflate streaming can enter an infinite loop",
+      "aliases": [
+        "CVE-2026-97688",
+        "PYSEC-2026-4176"
+      ],
+      "fixed_versions": [
+        "2.8.0"
+      ],
+      "withdrawn": null
+    },
+    "GHSA-vxq7-64xx-v4gw": {
+      "summary": "urllib3: HTTPResponse.stream()/read_chunked() buffers an unbounded chunk-size line into memory",
+      "aliases": [
+        "CVE-2026-97689",
+        "PYSEC-2026-4177"
+      ],
+      "fixed_versions": [
+        "2.8.0"
+      ],
+      "withdrawn": null
+    }
+  }
+}

@@ -1,6 +1,6 @@
 # JobPilot Caddy integration proposal
 
-The existing Caddy 2.8.4 service in container `jobpilot_frontend` remains the sole listener for host ports 80/443. On the owner’s next approved release, opt the service into the external, internal Docker bridge `cyphr_beta_ingress` using **only** address `172.30.241.2`. The beta API binds `172.30.241.3:8000` and Uvicorn trusts forwarding headers only from `172.30.241.2`. Caddy keeps its existing networks and Internet-facing default route. Beta joins none of the JobPilot networks for DB or application traffic.
+The existing JobPilot Compose service `caddy` runs Caddy 2.8.4 and owns host ports 80/443. `jobpilot_frontend` is its existing Docker network. The Compose project assigns the container name. Use the owner’s release invocation with `ps -q caddy` to identify the container. On the owner’s next approved release, opt the service into the external, internal Docker bridge `cyphr_beta_ingress` using **only** address `172.30.241.2`. The beta API binds `172.30.241.3:8000` and Uvicorn trusts forwarding headers only from `172.30.241.2`. Caddy keeps its existing networks and Internet-facing default route. Beta joins none of the JobPilot networks for DB or application traffic.
 
 ## Durable release integration
 
@@ -8,11 +8,11 @@ The JobPilot release owner should install a stopped-by-default, operator-maintai
 
 For each release or rollback, obtain the exact service key, config mount target and project invocation from that JobPilot release’s resolved Compose model. Generate a new complete Caddyfile **from that release’s** Caddyfile with a trailing newline and the API site appended once. Pin hashes of the originals, site and generated file. Retain any imports, their source paths and existing volume mappings. If the upstream config uses relative imports, verify that their container paths still resolve when the generated file replaces the original at the same in-container path. Validate on the installed Caddy version. Stop if the base already claims the beta hostname, the admin endpoint is publicly accessible, the existing catch-all would accept unintended beta traffic, or config/TLS/default route behavior changes outside the approved plan.
 
-Render an override using the actual Compose service key. The example assumes the current Caddyfile target is `/etc/caddy/Caddyfile`. Check the merged model for exactly one mount at that target and retention of all other existing mounts, networks and ports. The source is a stable release-specific path that stays available for the lifetime of the container.
+Render an override for the `caddy` service and confirm the key in the owner’s exact release. The example assumes the current Caddyfile target is `/etc/caddy/Caddyfile`. Check the merged model for exactly one mount at that target and retention of all other existing mounts, networks and ports. The source is a stable release-specific path that stays available for the lifetime of the container.
 
 ```yaml
 services:
-  ACTUAL_CADDY_SERVICE_KEY:
+  caddy:
     volumes:
       - type: bind
         source: /srv/jobpilot-ops/cyphr-beta/RELEASE_ID/Caddyfile

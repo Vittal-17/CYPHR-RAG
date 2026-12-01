@@ -1,0 +1,2252 @@
+{
+  "checked_at_utc": "2026-12-01T05:45:54+00:00",
+  "sources": [
+    "https://api.osv.dev/v1/querybatch",
+    "https://api.osv.dev/v1/vulns/{id}",
+    "https://pypi.org/pypi/{name}/{version}/json"
+  ],
+  "previous_audit_sha256": "a33cdeafc2b87704d62a7a8561d1b676bf8a175742d8d68e2fc49b9e522492be",
+  "baseline_pypi_ids": 86,
+  "baseline_osv_ids": 86,
+  "deduplicated_reviewed_advisories": 56,
+  "severity_totals": {
+    "CRITICAL": 2,
+    "HIGH": 35,
+    "LOW": 1,
+    "MODERATE": 18
+  },
+  "baseline_advisories": [
+    {
+      "package": "certifi",
+      "baseline": "2026.7.22",
+      "candidate": "2026.10.18",
+      "id": "GHSA-6q48-6c7w-9gw2",
+      "aliases": [
+        "PYSEC-2026-4320"
+      ],
+      "summary": "certifi bundles emSign root CAs with compromised intermediate CA keys",
+      "severity": "CRITICAL",
+      "cvss": [
+        {
+          "type": "CVSS_V4",
+          "score": "CVSS:4.0/AV:N/AC:H/AT:P/PR:N/UI:N/VC:H/VI:H/VA:N/SC:N/SI:N/SA:N"
+        }
+      ],
+      "affected_events": [
+        {
+          "introduced": "2019.03.09"
+        },
+        {
+          "fixed": "2026.10.18"
+        }
+      ],
+      "fixed_versions": [
+        "2026.10.18"
+      ],
+      "last_affected_versions": [],
+      "source": "https://github.com/advisories/GHSA-6q48-6c7w-9gw2",
+      "application_reachability_and_residual_risk": "TLS trust is consumed by HTTPX and Requests. Exploitation depends on endpoint/network or certificate trust conditions. OS TLS trust is tracked independently."
+    },
+    {
+      "package": "dnspython",
+      "baseline": "2.8.0",
+      "candidate": "2.9.2",
+      "id": "GHSA-45c3-73f7-pv4m",
+      "aliases": [
+        "CVE-2026-114605"
+      ],
+      "summary": "dnspython dns.name.from_wire_parser() excessive CPU use",
+      "severity": "HIGH",
+      "cvss": [
+        {
+          "type": "CVSS_V3",
+          "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H"
+        }
+      ],
+      "affected_events": [
+        {
+          "introduced": "0"
+        },
+        {
+          "fixed": "2.9.0"
+        }
+      ],
+      "fixed_versions": [
+        "2.9.0"
+      ],
+      "last_affected_versions": [],
+      "source": "https://github.com/advisories/GHSA-45c3-73f7-pv4m",
+      "application_reachability_and_residual_risk": "MongoDB SRV/TXT and non-beta email DNS depend on parsing resolver responses. Beta worker URIs are operator configured. Loopback fixtures do not verify managed DNS or TLS."
+    },
+    {
+      "package": "dnspython",
+      "baseline": "2.8.0",
+      "candidate": "2.9.2",
+      "id": "GHSA-vvf4-9x63-8xvv",
+      "aliases": [
+        "CVE-2026-128089"
+      ],
+      "summary": "dnspython has excessive memory and CPU use",
+      "severity": "HIGH",
+      "cvss": [
+        {
+          "type": "CVSS_V3",
+          "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H"
+        }
+      ],
+      "affected_events": [
+        {
+          "introduced": "0"
+        },
+        {
+          "fixed": "2.9.2"
+        }
+      ],
+      "fixed_versions": [
+        "2.9.2"
+      ],
+      "last_affected_versions": [],
+      "source": "https://github.com/advisories/GHSA-vvf4-9x63-8xvv",
+      "application_reachability_and_residual_risk": "MongoDB SRV/TXT and non-beta email DNS depend on parsing resolver responses. Beta worker URIs are operator configured. Loopback fixtures do not verify managed DNS or TLS."
+    },
+    {
+      "package": "pyasn1",
+      "baseline": "0.6.4",
+      "candidate": "0.6.5",
+      "id": "GHSA-2qm8-x737-gmw5",
+      "aliases": [
+        "CVE-2026-119196"
+      ],
+      "summary": "pyasn1 has quadratic CPU consumption in constructed BIT STRING decoding",
+      "severity": "HIGH",
+      "cvss": [
+        {
+          "type": "CVSS_V3",
+          "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H"
+        }
+      ],
+      "affected_events": [
+        {
+          "introduced": "0"
+        },
+        {
+          "fixed": "0.6.5"
+        }
+      ],
+      "fixed_versions": [
+        "0.6.5"
+      ],
+      "last_affected_versions": [],
+      "source": "https://github.com/advisories/GHSA-2qm8-x737-gmw5",
+      "application_reachability_and_residual_risk": "pyasn1 is transitive through google-auth/rsa. Local password sessions use PyJWT HMAC. Google certificate verification and key parsing warrant review outside the disabled beta OAuth path. Reachability of the individual ASN.1 codec depends on key/transport backend."
+    },
+    {
+      "package": "pyasn1",
+      "baseline": "0.6.4",
+      "candidate": "0.6.5",
+      "id": "GHSA-9m75-vc3g-4x39",
+      "aliases": [
+        "CVE-2026-119195"
+      ],
+      "summary": "pyasn1 has quadratic-time denial of service in constructed string and indefinite-length ANY decoding",
+      "severity": "HIGH",
+      "cvss": [
+        {
+          "type": "CVSS_V3",
+          "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H"
+        }
+      ],
+      "affected_events": [
+        {
+          "introduced": "0"
+        },
+        {
+          "fixed": "0.6.5"
+        }
+      ],
+      "fixed_versions": [
+        "0.6.5"
+      ],
+      "last_affected_versions": [],
+      "source": "https://github.com/advisories/GHSA-9m75-vc3g-4x39",
+      "application_reachability_and_residual_risk": "pyasn1 is transitive through google-auth/rsa. Local password sessions use PyJWT HMAC. Google certificate verification and key parsing warrant review outside the disabled beta OAuth path. Reachability of the individual ASN.1 codec depends on key/transport backend."
+    },
+    {
+      "package": "pyasn1",
+      "baseline": "0.6.4",
+      "candidate": "0.6.5",
+      "id": "GHSA-fm9c-5rcf-2q5p",
+      "aliases": [
+        "CVE-2026-119194"
+      ],
+      "summary": "pyasn1 has quadratic CPU use in schemaless BER/CER/DER container decoding",
+      "severity": "HIGH",
+      "cvss": [
+        {
+          "type": "CVSS_V3",
+          "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H"
+        }
+      ],
+      "affected_events": [
+        {
+          "introduced": "0.3.3"
+        },
+        {
+          "fixed": "0.6.5"
+        }
+      ],
+      "fixed_versions": [
+        "0.6.5"
+      ],
+      "last_affected_versions": [],
+      "source": "https://github.com/advisories/GHSA-fm9c-5rcf-2q5p",
+      "application_reachability_and_residual_risk": "pyasn1 is transitive through google-auth/rsa. Local password sessions use PyJWT HMAC. Google certificate verification and key parsing warrant review outside the disabled beta OAuth path. Reachability of the individual ASN.1 codec depends on key/transport backend."
+    },
+    {
+      "package": "pyasn1",
+      "baseline": "0.6.4",
+      "candidate": "0.6.5",
+      "id": "GHSA-mm57-4v3p-rchx",
+      "aliases": [
+        "CVE-2026-119197"
+      ],
+      "summary": "pyasn1 has quadratic-complexity denial of service in binary REAL decoding",
+      "severity": "HIGH",
+      "cvss": [
+        {
+          "type": "CVSS_V3",
+          "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H"
+        }
+      ],
+      "affected_events": [
+        {
+          "introduced": "0"
+        },
+        {
+          "fixed": "0.6.5"
+        }
+      ],
+      "fixed_versions": [
+        "0.6.5"
+      ],
+      "last_affected_versions": [],
+      "source": "https://github.com/advisories/GHSA-mm57-4v3p-rchx",
+      "application_reachability_and_residual_risk": "pyasn1 is transitive through google-auth/rsa. Local password sessions use PyJWT HMAC. Google certificate verification and key parsing warrant review outside the disabled beta OAuth path. Reachability of the individual ASN.1 codec depends on key/transport backend."
+    },
+    {
+      "package": "pyjwt",
+      "baseline": "2.13.0",
+      "candidate": "2.15.0",
+      "id": "GHSA-2gx3-rcp4-g85q",
+      "aliases": [
+        "CVE-2026-101917",
+        "PYSEC-2026-4140"
+      ],
+      "summary": "PyJWT: PyJWKClient still amplifies unauthenticated JWKS fetches on unknown kid values (incomplete fix of CVE-2026-48524)",
+      "severity": "MODERATE",
+      "cvss": [
+        {
+          "type": "CVSS_V3",
+          "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L"
+        }
+      ],
+      "affected_events": [
+        {
+          "introduced": "0"
+        },
+        {
+          "fixed": "2.14.0"
+        }
+      ],
+      "fixed_versions": [
+        "2.14.0"
+      ],
+      "last_affected_versions": [],
+      "source": "https://github.com/advisories/GHSA-2gx3-rcp4-g85q",
+      "application_reachability_and_residual_risk": "No CYPHR session path uses PyJWKClient, PyJWK objects, key-set parsing or unsigned PyJWT decoding. Google OAuth uses google-auth on its separately gated path."
+    },
+    {
+      "package": "pyjwt",
+      "baseline": "2.13.0",
+      "candidate": "2.15.0",
+      "id": "GHSA-42vr-xj54-vc7v",
+      "aliases": [
+        "CVE-2026-101918",
+        "PYSEC-2026-4141"
+      ],
+      "summary": "PyJWT: Unauthenticated RecursionError DoS in pre-verification payload parse (PyJWKClient.get_signing_key_from_jwt / verify_signature=False)",
+      "severity": "MODERATE",
+      "cvss": [
+        {
+          "type": "CVSS_V3",
+          "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L"
+        }
+      ],
+      "affected_events": [
+        {
+          "introduced": "2.0.0a1"
+        },
+        {
+          "fixed": "2.15.0"
+        }
+      ],
+      "fixed_versions": [
+        "2.15.0"
+      ],
+      "last_affected_versions": [],
+      "source": "https://github.com/advisories/GHSA-42vr-xj54-vc7v",
+      "application_reachability_and_residual_risk": "No CYPHR session path uses PyJWKClient, PyJWK objects, key-set parsing or unsigned PyJWT decoding. Google OAuth uses google-auth on its separately gated path."
+    },
+    {
+      "package": "pyjwt",
+      "baseline": "2.13.0",
+      "candidate": "2.15.0",
+      "id": "GHSA-8wjv-2p76-3863",
+      "aliases": [
+        "CVE-2026-102265",
+        "PYSEC-2026-4142"
+      ],
+      "summary": "PyJWT: Uncaught RecursionError in jwt.decode() on deeply nested token header",
+      "severity": "MODERATE",
+      "cvss": [
+        {
+          "type": "CVSS_V3",
+          "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L"
+        }
+      ],
+      "affected_events": [
+        {
+          "introduced": "2.13.0"
+        },
+        {
+          "fixed": "2.14.0"
+        }
+      ],
+      "fixed_versions": [
+        "2.14.0"
+      ],
+      "last_affected_versions": [],
+      "source": "https://github.com/advisories/GHSA-8wjv-2p76-3863",
+      "application_reachability_and_residual_risk": "The cookie/bearer session path passes externally supplied JWT headers to jwt.decode before authorization. The updated decoder and local malformed-input boundary are both exercised."
+    },
+    {
+      "package": "pyjwt",
+      "baseline": "2.13.0",
+      "candidate": "2.15.0",
+      "id": "GHSA-9j54-fg26-wv3r",
+      "aliases": [
+        "CVE-2026-102266",
+        "PYSEC-2026-4143"
+      ],
+      "summary": "PyJWT: PyJWK accepts empty HMAC keys, bypassing PyJWT's empty-key validation",
+      "severity": "HIGH",
+      "cvss": [
+        {
+          "type": "CVSS_V3",
+          "score": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:N"
+        }
+      ],
+      "affected_events": [
+        {
+          "introduced": "2.13.0"
+        },
+        {
+          "fixed": "2.14.0"
+        }
+      ],
+      "fixed_versions": [
+        "2.14.0"
+      ],
+      "last_affected_versions": [],
+      "source": "https://github.com/advisories/GHSA-9j54-fg26-wv3r",
+      "application_reachability_and_residual_risk": "No CYPHR session path uses PyJWKClient, PyJWK objects, key-set parsing or unsigned PyJWT decoding. Google OAuth uses google-auth on its separately gated path."
+    },
+    {
+      "package": "pyjwt",
+      "baseline": "2.13.0",
+      "candidate": "2.15.0",
+      "id": "GHSA-9v7f-9g4p-ffgj",
+      "aliases": [
+        "CVE-2026-102267",
+        "PYSEC-2026-4144"
+      ],
+      "summary": "PyJWT: PyJWKClient follows redirects when fetching JWKS",
+      "severity": "HIGH",
+      "cvss": [
+        {
+          "type": "CVSS_V3",
+          "score": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:N"
+        }
+      ],
+      "affected_events": [
+        {
+          "introduced": "0"
+        },
+        {
+          "fixed": "2.14.0"
+        }
+      ],
+      "fixed_versions": [
+        "2.14.0"
+      ],
+      "last_affected_versions": [],
+      "source": "https://github.com/advisories/GHSA-9v7f-9g4p-ffgj",
+      "application_reachability_and_residual_risk": "No CYPHR session path uses PyJWKClient, PyJWK objects, key-set parsing or unsigned PyJWT decoding. Google OAuth uses google-auth on its separately gated path."
+    },
+    {
+      "package": "pyjwt",
+      "baseline": "2.13.0",
+      "candidate": "2.15.0",
+      "id": "GHSA-ffc3-869f-jxw9",
+      "aliases": [
+        "CVE-2026-102268",
+        "PYSEC-2026-4145"
+      ],
+      "summary": "PyJWT: Asymmetric-PEM detection bypass: whitespace/line-ending-mutated public keys skip the HS/asymmetric confusion guard",
+      "severity": "CRITICAL",
+      "cvss": [
+        {
+          "type": "CVSS_V3",
+          "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:N"
+        }
+      ],
+      "affected_events": [
+        {
+          "introduced": "0"
+        },
+        {
+          "fixed": "2.14.0"
+        }
+      ],
+      "fixed_versions": [
+        "2.14.0"
+      ],
+      "last_affected_versions": [],
+      "source": "https://github.com/advisories/GHSA-ffc3-869f-jxw9",
+      "application_reachability_and_residual_risk": "JWT pins one configured algorithm and uses an operator-controlled signing secret. The approved beta uses HS256. A remote request cannot choose HMAC key material. No application-supplied public key is repurposed as an HMAC secret."
+    },
+    {
+      "package": "pyjwt",
+      "baseline": "2.13.0",
+      "candidate": "2.15.0",
+      "id": "GHSA-gvp8-978c-rx2q",
+      "aliases": [
+        "CVE-2026-103001",
+        "PYSEC-2026-4146"
+      ],
+      "summary": "PyJWT.decode() reintroduces options-dict mutation, enabling silent claim-verification bypass on dict reuse",
+      "severity": "MODERATE",
+      "cvss": [
+        {
+          "type": "CVSS_V3",
+          "score": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:H/A:N"
+        }
+      ],
+      "affected_events": [
+        {
+          "introduced": "2.11.0"
+        },
+        {
+          "last_affected": "2.13.0"
+        }
+      ],
+      "fixed_versions": [],
+      "last_affected_versions": [
+        "2.13.0"
+      ],
+      "source": "https://github.com/advisories/GHSA-gvp8-978c-rx2q",
+      "application_reachability_and_residual_risk": "No application caller reuses a mutable decode options dictionary or parses with signature verification disabled. OSV last_affected is 2.13.0 and records no fixed event. Candidate source/feeds and normal claim validation form separate evidence."
+    },
+    {
+      "package": "pyjwt",
+      "baseline": "2.13.0",
+      "candidate": "2.15.0",
+      "id": "GHSA-hxm8-2xgr-2p9m",
+      "aliases": [
+        "CVE-2026-102269",
+        "PYSEC-2026-4147"
+      ],
+      "summary": "PyJWT: Non-canonical signature segments enable raw-token revocation bypass",
+      "severity": "MODERATE",
+      "cvss": [
+        {
+          "type": "CVSS_V3",
+          "score": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:L/A:N"
+        }
+      ],
+      "affected_events": [
+        {
+          "introduced": "0"
+        },
+        {
+          "fixed": "2.14.0"
+        }
+      ],
+      "fixed_versions": [
+        "2.14.0"
+      ],
+      "last_affected_versions": [],
+      "source": "https://github.com/advisories/GHSA-hxm8-2xgr-2p9m",
+      "application_reachability_and_residual_risk": "Logout and authorization check persisted sid plus account ownership. Revocation does not key on the raw JWT text."
+    },
+    {
+      "package": "pyjwt",
+      "baseline": "2.13.0",
+      "candidate": "2.15.0",
+      "id": "GHSA-jwrc-g2q2-pq5p",
+      "aliases": [
+        "CVE-2026-102270",
+        "PYSEC-2026-4148"
+      ],
+      "summary": "PyJWT: ReDoS vulnerability when calling the `is_pem_format` function.",
+      "severity": "MODERATE",
+      "cvss": [
+        {
+          "type": "CVSS_V3",
+          "score": "CVSS:3.1/AV:N/AC:H/PR:H/UI:N/S:U/C:N/I:N/A:H"
+        }
+      ],
+      "affected_events": [
+        {
+          "introduced": "0"
+        },
+        {
+          "fixed": "2.14.0"
+        }
+      ],
+      "fixed_versions": [
+        "2.14.0"
+      ],
+      "last_affected_versions": [],
+      "source": "https://github.com/advisories/GHSA-jwrc-g2q2-pq5p",
+      "application_reachability_and_residual_risk": "JWT pins one configured algorithm and uses an operator-controlled signing secret. The approved beta uses HS256. A remote request cannot choose HMAC key material. No application-supplied public key is repurposed as an HMAC secret."
+    },
+    {
+      "package": "pyjwt",
+      "baseline": "2.13.0",
+      "candidate": "2.15.0",
+      "id": "GHSA-p4g4-x82p-q773",
+      "aliases": [
+        "CVE-2026-102271",
+        "PYSEC-2026-4149"
+      ],
+      "summary": "PyJWT: Public keys in DER form are accepted as HMAC secrets, bypassing the CVE-2022-29217 guard",
+      "severity": "HIGH",
+      "cvss": [
+        {
+          "type": "CVSS_V3",
+          "score": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:N"
+        }
+      ],
+      "affected_events": [
+        {
+          "introduced": "2.4.0"
+        },
+        {
+          "fixed": "2.14.0"
+        }
+      ],
+      "fixed_versions": [
+        "2.14.0"
+      ],
+      "last_affected_versions": [],
+      "source": "https://github.com/advisories/GHSA-p4g4-x82p-q773",
+      "application_reachability_and_residual_risk": "JWT pins one configured algorithm and uses an operator-controlled signing secret. The approved beta uses HS256. A remote request cannot choose HMAC key material. No application-supplied public key is repurposed as an HMAC secret."
+    },
+    {
+      "package": "pyjwt",
+      "baseline": "2.13.0",
+      "candidate": "2.15.0",
+      "id": "GHSA-pxh4-856f-4h89",
+      "aliases": [],
+      "summary": "PyJWT: HS256/384/512 verify accepts empty HMAC key via oct JWK (PyJWK/PyJWKClient) enabling token forgery",
+      "severity": "HIGH",
+      "cvss": [
+        {
+          "type": "CVSS_V3",
+          "score": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:N"
+        }
+      ],
+      "affected_events": [
+        {
+          "introduced": "0"
+        },
+        {
+          "fixed": "2.14.0"
+        }
+      ],
+      "fixed_versions": [
+        "2.14.0"
+      ],
+      "last_affected_versions": [],
+      "source": "https://github.com/advisories/GHSA-pxh4-856f-4h89",
+      "application_reachability_and_residual_risk": "No CYPHR session path uses PyJWKClient, PyJWK objects, key-set parsing or unsigned PyJWT decoding. Google OAuth uses google-auth on its separately gated path."
+    },
+    {
+      "package": "pyjwt",
+      "baseline": "2.13.0",
+      "candidate": "2.15.0",
+      "id": "GHSA-r6x4-923q-g947",
+      "aliases": [
+        "CVE-2026-102272",
+        "PYSEC-2026-4150"
+      ],
+      "summary": "PyJWT BOM Bypass",
+      "severity": "HIGH",
+      "cvss": [
+        {
+          "type": "CVSS_V3",
+          "score": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:N"
+        }
+      ],
+      "affected_events": [
+        {
+          "introduced": "2.13.0"
+        },
+        {
+          "fixed": "2.14.0"
+        }
+      ],
+      "fixed_versions": [
+        "2.14.0"
+      ],
+      "last_affected_versions": [],
+      "source": "https://github.com/advisories/GHSA-r6x4-923q-g947",
+      "application_reachability_and_residual_risk": "JWT pins one configured algorithm and uses an operator-controlled signing secret. The approved beta uses HS256. A remote request cannot choose HMAC key material. No application-supplied public key is repurposed as an HMAC secret."
+    },
+    {
+      "package": "pyjwt",
+      "baseline": "2.13.0",
+      "candidate": "2.15.0",
+      "id": "GHSA-w2cx-738m-mc7w",
+      "aliases": [
+        "CVE-2026-102273",
+        "PYSEC-2026-4151"
+      ],
+      "summary": "PyJWT accepts public JWK containers as HMAC secrets",
+      "severity": "HIGH",
+      "cvss": [
+        {
+          "type": "CVSS_V3",
+          "score": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:N"
+        }
+      ],
+      "affected_events": [
+        {
+          "introduced": "2.13.0"
+        },
+        {
+          "fixed": "2.14.0"
+        }
+      ],
+      "fixed_versions": [
+        "2.14.0"
+      ],
+      "last_affected_versions": [],
+      "source": "https://github.com/advisories/GHSA-w2cx-738m-mc7w",
+      "application_reachability_and_residual_risk": "JWT pins one configured algorithm and uses an operator-controlled signing secret. The approved beta uses HS256. A remote request cannot choose HMAC key material. No application-supplied public key is repurposed as an HMAC secret."
+    },
+    {
+      "package": "pyjwt",
+      "baseline": "2.13.0",
+      "candidate": "2.15.0",
+      "id": "GHSA-w6j9-cwv2-h6wq",
+      "aliases": [
+        "CVE-2026-102274",
+        "PYSEC-2026-4152"
+      ],
+      "summary": "PyJWT: Malformed RSA JWK aborts parsing of an entire JWK Set",
+      "severity": "MODERATE",
+      "cvss": [
+        {
+          "type": "CVSS_V3",
+          "score": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:N/A:H"
+        }
+      ],
+      "affected_events": [
+        {
+          "introduced": "2.9.0"
+        },
+        {
+          "fixed": "2.14.0"
+        }
+      ],
+      "fixed_versions": [
+        "2.14.0"
+      ],
+      "last_affected_versions": [],
+      "source": "https://github.com/advisories/GHSA-w6j9-cwv2-h6wq",
+      "application_reachability_and_residual_risk": "No CYPHR session path uses PyJWKClient, PyJWK objects, key-set parsing or unsigned PyJWT decoding. Google OAuth uses google-auth on its separately gated path."
+    },
+    {
+      "package": "pyjwt",
+      "baseline": "2.13.0",
+      "candidate": "2.15.0",
+      "id": "GHSA-x33g-cr3x-6449",
+      "aliases": [
+        "CVE-2026-102275",
+        "PYSEC-2026-4183"
+      ],
+      "summary": "PyJWT accepts inconsistent OKP x/d JWKs, causing public/private key identity confusion",
+      "severity": "MODERATE",
+      "cvss": [
+        {
+          "type": "CVSS_V3",
+          "score": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:H/A:N"
+        }
+      ],
+      "affected_events": [
+        {
+          "introduced": "2.1.0"
+        },
+        {
+          "fixed": "2.15.0"
+        }
+      ],
+      "fixed_versions": [
+        "2.15.0"
+      ],
+      "last_affected_versions": [],
+      "source": "https://github.com/advisories/GHSA-x33g-cr3x-6449",
+      "application_reachability_and_residual_risk": "No CYPHR session path uses PyJWKClient, PyJWK objects, key-set parsing or unsigned PyJWT decoding. Google OAuth uses google-auth on its separately gated path."
+    },
+    {
+      "package": "pymongo",
+      "baseline": "4.17.0",
+      "candidate": "4.18.3",
+      "id": "GHSA-8fvv-fgr5-f8ch",
+      "aliases": [
+        "CVE-2026-88029",
+        "PYSEC-2026-4294"
+      ],
+      "summary": "pymongo: PYTHON-5994 Use exact match for file ID in GridFS delete methods",
+      "severity": "MODERATE",
+      "cvss": [
+        {
+          "type": "CVSS_V4",
+          "score": "CVSS:4.0/AV:N/AC:L/AT:P/PR:L/UI:N/VC:L/VI:H/VA:H/SC:N/SI:N/SA:N"
+        }
+      ],
+      "affected_events": [
+        {
+          "introduced": "0"
+        },
+        {
+          "fixed": "4.18.1"
+        }
+      ],
+      "fixed_versions": [
+        "4.18.1"
+      ],
+      "last_affected_versions": [],
+      "source": "https://github.com/advisories/GHSA-8fvv-fgr5-f8ch",
+      "application_reachability_and_residual_risk": "GridFS APIs are absent. Documents, chunks and conversations use Motor collections."
+    },
+    {
+      "package": "pymongo",
+      "baseline": "4.17.0",
+      "candidate": "4.18.3",
+      "id": "GHSA-98qm-wvgf-w4cf",
+      "aliases": [
+        "CVE-2026-106435"
+      ],
+      "summary": "MongoDB Python Driver: Out-of-bounds read in BSON decoding via a malformed Regex element",
+      "severity": "HIGH",
+      "cvss": [
+        {
+          "type": "CVSS_V4",
+          "score": "CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:N/VC:N/VI:N/VA:H/SC:N/SI:N/SA:N"
+        }
+      ],
+      "affected_events": [
+        {
+          "introduced": "3.9.0"
+        },
+        {
+          "fixed": "4.18.3"
+        }
+      ],
+      "fixed_versions": [
+        "4.18.3"
+      ],
+      "last_affected_versions": [],
+      "source": "https://github.com/advisories/GHSA-98qm-wvgf-w4cf",
+      "application_reachability_and_residual_risk": "The native BSON decoder reads DB responses on normal Motor queries. Regex BSON content is not deliberately produced from request data. A malformed server response is outside the normal trust model."
+    },
+    {
+      "package": "pymongo",
+      "baseline": "4.17.0",
+      "candidate": "4.18.3",
+      "id": "GHSA-qx36-8mw2-4r3x",
+      "aliases": [
+        "CVE-2026-96747",
+        "PYSEC-2026-4295"
+      ],
+      "summary": "PyMongo: PYTHON-5990 Forced Unix domain socket connection via a .sock KMS endpoint in client-side field level encryption",
+      "severity": "MODERATE",
+      "cvss": [
+        {
+          "type": "CVSS_V3",
+          "score": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:C/C:L/I:N/A:N"
+        },
+        {
+          "type": "CVSS_V4",
+          "score": "CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:N/VC:N/VI:N/VA:N/SC:L/SI:N/SA:N"
+        }
+      ],
+      "affected_events": [
+        {
+          "introduced": "3.9.0"
+        },
+        {
+          "fixed": "4.18.2"
+        }
+      ],
+      "fixed_versions": [
+        "4.18.2"
+      ],
+      "last_affected_versions": [],
+      "source": "https://github.com/advisories/GHSA-qx36-8mw2-4r3x",
+      "application_reachability_and_residual_risk": "No client-side field-level encryption KMS endpoint or pymongocrypt extra is configured."
+    },
+    {
+      "package": "pymongo",
+      "baseline": "4.17.0",
+      "candidate": "4.18.3",
+      "id": "GHSA-v4x9-3549-crwv",
+      "aliases": [
+        "CVE-2026-96749",
+        "PYSEC-2026-4296"
+      ],
+      "summary": "PyMongo: PYTHON-5996 Heap out-of-bounds write via signed size overflow in BSON document encoding",
+      "severity": "HIGH",
+      "cvss": [
+        {
+          "type": "CVSS_V3",
+          "score": "CVSS:3.1/AV:L/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H"
+        },
+        {
+          "type": "CVSS_V4",
+          "score": "CVSS:4.0/AV:L/AC:L/AT:P/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N"
+        }
+      ],
+      "affected_events": [
+        {
+          "introduced": "0"
+        },
+        {
+          "fixed": "4.18.2"
+        }
+      ],
+      "fixed_versions": [
+        "4.18.2"
+      ],
+      "last_affected_versions": [],
+      "source": "https://github.com/advisories/GHSA-v4x9-3549-crwv",
+      "application_reachability_and_residual_risk": "BSON encoding runs on persisted request data. Application body/ingestion limits make the very large input precondition unlikely. Driver upgrade is required independently of those limits."
+    },
+    {
+      "package": "pymongo",
+      "baseline": "4.17.0",
+      "candidate": "4.18.3",
+      "id": "GHSA-vp6j-j7w5-5xjj",
+      "aliases": [
+        "CVE-2026-96748",
+        "PYSEC-2026-4297"
+      ],
+      "summary": "PyMongo: PYTHON-5986 Host injection in PyMongo connection string parsing via percent-encoded delimiters",
+      "severity": "HIGH",
+      "cvss": [
+        {
+          "type": "CVSS_V3",
+          "score": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:H/A:N"
+        },
+        {
+          "type": "CVSS_V4",
+          "score": "CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:N/VC:L/VI:H/VA:N/SC:N/SI:N/SA:N"
+        }
+      ],
+      "affected_events": [
+        {
+          "introduced": "3.5.0"
+        },
+        {
+          "fixed": "4.18.2"
+        }
+      ],
+      "fixed_versions": [
+        "4.18.2"
+      ],
+      "last_affected_versions": [],
+      "source": "https://github.com/advisories/GHSA-vp6j-j7w5-5xjj",
+      "application_reachability_and_residual_risk": "MongoDB connection strings are operator-owned settings. Request bodies never select a database URI."
+    },
+    {
+      "package": "pypdf",
+      "baseline": "6.16.2",
+      "candidate": "6.21.4",
+      "id": "GHSA-39mj-jf6j-2qj3",
+      "aliases": [
+        "CVE-2026-113794"
+      ],
+      "summary": "pypdf: Possible infinite loop when hitting EOF in standard xref table",
+      "severity": "MODERATE",
+      "cvss": [
+        {
+          "type": "CVSS_V4",
+          "score": "CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:P/VC:N/VI:N/VA:H/SC:N/SI:N/SA:N"
+        }
+      ],
+      "affected_events": [
+        {
+          "introduced": "0"
+        },
+        {
+          "fixed": "6.20.0"
+        }
+      ],
+      "fixed_versions": [
+        "6.20.0"
+      ],
+      "last_affected_versions": [],
+      "source": "https://github.com/advisories/GHSA-39mj-jf6j-2qj3",
+      "application_reachability_and_residual_risk": "Normal PDF ingestion uses strict PDF parsing, page-tree traversal and text/stream decoding on upload bytes. Byte/page limits and a bounded parser pool constrain requests but do not prove the parser terminates. Beta uploads remain forbidden and offline provisioning uses vetted synthetic PDFs."
+    },
+    {
+      "package": "pypdf",
+      "baseline": "6.16.2",
+      "candidate": "6.21.4",
+      "id": "GHSA-42gh-23hr-vphw",
+      "aliases": [
+        "CVE-2026-119206"
+      ],
+      "summary": "pypdf has possible long runtimes when retrieving page labels",
+      "severity": "HIGH",
+      "cvss": [
+        {
+          "type": "CVSS_V4",
+          "score": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:P/VC:N/VI:N/VA:H/SC:N/SI:N/SA:N"
+        }
+      ],
+      "affected_events": [
+        {
+          "introduced": "0"
+        },
+        {
+          "fixed": "6.21.3"
+        }
+      ],
+      "fixed_versions": [
+        "6.21.3"
+      ],
+      "last_affected_versions": [],
+      "source": "https://github.com/advisories/GHSA-42gh-23hr-vphw",
+      "application_reachability_and_residual_risk": "CYPHR does not call page-label, image, form/appearance, outline, cloning, writer or attachment APIs corresponding to this finding. Some inputs can still reach shared PDF object parsing."
+    },
+    {
+      "package": "pypdf",
+      "baseline": "6.16.2",
+      "candidate": "6.21.4",
+      "id": "GHSA-4vqv-7265-gm2w",
+      "aliases": [
+        "CVE-2026-119207"
+      ],
+      "summary": "pypdf has possible large memory usage for exceptions in strict mode",
+      "severity": "HIGH",
+      "cvss": [
+        {
+          "type": "CVSS_V4",
+          "score": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:P/VC:N/VI:N/VA:H/SC:N/SI:N/SA:N"
+        }
+      ],
+      "affected_events": [
+        {
+          "introduced": "0"
+        },
+        {
+          "fixed": "6.21.3"
+        }
+      ],
+      "fixed_versions": [
+        "6.21.3"
+      ],
+      "last_affected_versions": [],
+      "source": "https://github.com/advisories/GHSA-4vqv-7265-gm2w",
+      "application_reachability_and_residual_risk": "Normal PDF ingestion uses strict PDF parsing, page-tree traversal and text/stream decoding on upload bytes. Byte/page limits and a bounded parser pool constrain requests but do not prove the parser terminates. Beta uploads remain forbidden and offline provisioning uses vetted synthetic PDFs."
+    },
+    {
+      "package": "pypdf",
+      "baseline": "6.16.2",
+      "candidate": "6.21.4",
+      "id": "GHSA-5849-834g-hvw5",
+      "aliases": [
+        "CVE-2026-119203"
+      ],
+      "summary": "pypdf has possible infinite loop when hitting EOF in standard xref table during trailer search",
+      "severity": "HIGH",
+      "cvss": [
+        {
+          "type": "CVSS_V4",
+          "score": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:P/VC:N/VI:N/VA:H/SC:N/SI:N/SA:N"
+        }
+      ],
+      "affected_events": [
+        {
+          "introduced": "0"
+        },
+        {
+          "fixed": "6.21.4"
+        }
+      ],
+      "fixed_versions": [
+        "6.21.4"
+      ],
+      "last_affected_versions": [],
+      "source": "https://github.com/advisories/GHSA-5849-834g-hvw5",
+      "application_reachability_and_residual_risk": "Normal PDF ingestion uses strict PDF parsing, page-tree traversal and text/stream decoding on upload bytes. Byte/page limits and a bounded parser pool constrain requests but do not prove the parser terminates. Beta uploads remain forbidden and offline provisioning uses vetted synthetic PDFs."
+    },
+    {
+      "package": "pypdf",
+      "baseline": "6.16.2",
+      "candidate": "6.21.4",
+      "id": "GHSA-5hx5-vpf9-5wcv",
+      "aliases": [
+        "CVE-2026-113786"
+      ],
+      "summary": "pypdf: Unvalidated JPEG image data loading",
+      "severity": "LOW",
+      "cvss": [
+        {
+          "type": "CVSS_V4",
+          "score": "CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:P/VC:N/VI:N/VA:L/SC:N/SI:N/SA:N"
+        }
+      ],
+      "affected_events": [
+        {
+          "introduced": "0"
+        },
+        {
+          "fixed": "6.21.1"
+        }
+      ],
+      "fixed_versions": [
+        "6.21.1"
+      ],
+      "last_affected_versions": [],
+      "source": "https://github.com/advisories/GHSA-5hx5-vpf9-5wcv",
+      "application_reachability_and_residual_risk": "CYPHR does not call page-label, image, form/appearance, outline, cloning, writer or attachment APIs corresponding to this finding. Some inputs can still reach shared PDF object parsing."
+    },
+    {
+      "package": "pypdf",
+      "baseline": "6.16.2",
+      "candidate": "6.21.4",
+      "id": "GHSA-5jq2-8x83-x246",
+      "aliases": [
+        "CVE-2026-102994",
+        "PYSEC-2026-4153"
+      ],
+      "summary": "pypdf: Possible long runtimes/large memory usage when parsing indirect objects",
+      "severity": "HIGH",
+      "cvss": [
+        {
+          "type": "CVSS_V4",
+          "score": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:N/VI:N/VA:H/SC:N/SI:N/SA:N"
+        }
+      ],
+      "affected_events": [
+        {
+          "introduced": "0"
+        },
+        {
+          "fixed": "6.18.0"
+        }
+      ],
+      "fixed_versions": [
+        "6.18.0"
+      ],
+      "last_affected_versions": [],
+      "source": "https://github.com/advisories/GHSA-5jq2-8x83-x246",
+      "application_reachability_and_residual_risk": "Normal PDF ingestion uses strict PDF parsing, page-tree traversal and text/stream decoding on upload bytes. Byte/page limits and a bounded parser pool constrain requests but do not prove the parser terminates. Beta uploads remain forbidden and offline provisioning uses vetted synthetic PDFs."
+    },
+    {
+      "package": "pypdf",
+      "baseline": "6.16.2",
+      "candidate": "6.21.4",
+      "id": "GHSA-62m5-6wh8-28x7",
+      "aliases": [
+        "CVE-2026-119208"
+      ],
+      "summary": "pypdf has possible long runtimes/large memory usage for encrypted PDF files",
+      "severity": "HIGH",
+      "cvss": [
+        {
+          "type": "CVSS_V4",
+          "score": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:P/VC:N/VI:N/VA:H/SC:N/SI:N/SA:N"
+        }
+      ],
+      "affected_events": [
+        {
+          "introduced": "0"
+        },
+        {
+          "fixed": "6.21.3"
+        }
+      ],
+      "fixed_versions": [
+        "6.21.3"
+      ],
+      "last_affected_versions": [],
+      "source": "https://github.com/advisories/GHSA-62m5-6wh8-28x7",
+      "application_reachability_and_residual_risk": "Normal PDF ingestion uses strict PDF parsing, page-tree traversal and text/stream decoding on upload bytes. Byte/page limits and a bounded parser pool constrain requests but do not prove the parser terminates. Beta uploads remain forbidden and offline provisioning uses vetted synthetic PDFs."
+    },
+    {
+      "package": "pypdf",
+      "baseline": "6.16.2",
+      "candidate": "6.21.4",
+      "id": "GHSA-6c7f-9265-g8fw",
+      "aliases": [
+        "CVE-2026-115572"
+      ],
+      "summary": "pypdf: Possible long runtimes for repeated references to the same missing object",
+      "severity": "HIGH",
+      "cvss": [
+        {
+          "type": "CVSS_V4",
+          "score": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:P/VC:N/VI:N/VA:H/SC:N/SI:N/SA:N"
+        }
+      ],
+      "affected_events": [
+        {
+          "introduced": "0"
+        },
+        {
+          "fixed": "6.21.2"
+        }
+      ],
+      "fixed_versions": [
+        "6.21.2"
+      ],
+      "last_affected_versions": [],
+      "source": "https://github.com/advisories/GHSA-6c7f-9265-g8fw",
+      "application_reachability_and_residual_risk": "Normal PDF ingestion uses strict PDF parsing, page-tree traversal and text/stream decoding on upload bytes. Byte/page limits and a bounded parser pool constrain requests but do not prove the parser terminates. Beta uploads remain forbidden and offline provisioning uses vetted synthetic PDFs."
+    },
+    {
+      "package": "pypdf",
+      "baseline": "6.16.2",
+      "candidate": "6.21.4",
+      "id": "GHSA-6vvc-x485-93v7",
+      "aliases": [
+        "CVE-2026-113789"
+      ],
+      "summary": "pypdf: Possible long runtimes/large memory usage when retrieving form fields",
+      "severity": "MODERATE",
+      "cvss": [
+        {
+          "type": "CVSS_V4",
+          "score": "CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:P/VC:N/VI:N/VA:H/SC:N/SI:N/SA:N"
+        }
+      ],
+      "affected_events": [
+        {
+          "introduced": "0"
+        },
+        {
+          "fixed": "6.21.0"
+        }
+      ],
+      "fixed_versions": [
+        "6.21.0"
+      ],
+      "last_affected_versions": [],
+      "source": "https://github.com/advisories/GHSA-6vvc-x485-93v7",
+      "application_reachability_and_residual_risk": "CYPHR does not call page-label, image, form/appearance, outline, cloning, writer or attachment APIs corresponding to this finding. Some inputs can still reach shared PDF object parsing."
+    },
+    {
+      "package": "pypdf",
+      "baseline": "6.16.2",
+      "candidate": "6.21.4",
+      "id": "GHSA-7mh2-4gg2-979f",
+      "aliases": [
+        "CVE-2026-113795"
+      ],
+      "summary": "pypdf: Possible large memory usage for streams with multiple filters",
+      "severity": "MODERATE",
+      "cvss": [
+        {
+          "type": "CVSS_V4",
+          "score": "CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:P/VC:N/VI:N/VA:H/SC:N/SI:N/SA:N"
+        }
+      ],
+      "affected_events": [
+        {
+          "introduced": "0"
+        },
+        {
+          "fixed": "6.20.0"
+        }
+      ],
+      "fixed_versions": [
+        "6.20.0"
+      ],
+      "last_affected_versions": [],
+      "source": "https://github.com/advisories/GHSA-7mh2-4gg2-979f",
+      "application_reachability_and_residual_risk": "Normal PDF ingestion uses strict PDF parsing, page-tree traversal and text/stream decoding on upload bytes. Byte/page limits and a bounded parser pool constrain requests but do not prove the parser terminates. Beta uploads remain forbidden and offline provisioning uses vetted synthetic PDFs."
+    },
+    {
+      "package": "pypdf",
+      "baseline": "6.16.2",
+      "candidate": "6.21.4",
+      "id": "GHSA-9mx8-4j7g-633p",
+      "aliases": [
+        "CVE-2026-113793"
+      ],
+      "summary": "pypdf: Possible infinite loop when removing tree items",
+      "severity": "MODERATE",
+      "cvss": [
+        {
+          "type": "CVSS_V4",
+          "score": "CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:P/VC:N/VI:N/VA:H/SC:N/SI:N/SA:N"
+        }
+      ],
+      "affected_events": [
+        {
+          "introduced": "0"
+        },
+        {
+          "fixed": "6.20.1"
+        }
+      ],
+      "fixed_versions": [
+        "6.20.1"
+      ],
+      "last_affected_versions": [],
+      "source": "https://github.com/advisories/GHSA-9mx8-4j7g-633p",
+      "application_reachability_and_residual_risk": "CYPHR does not call page-label, image, form/appearance, outline, cloning, writer or attachment APIs corresponding to this finding. Some inputs can still reach shared PDF object parsing."
+    },
+    {
+      "package": "pypdf",
+      "baseline": "6.16.2",
+      "candidate": "6.21.4",
+      "id": "GHSA-cgf9-327m-v77c",
+      "aliases": [
+        "CVE-2026-113791"
+      ],
+      "summary": "pypdf: Possible large memory usage when parsing content streams",
+      "severity": "MODERATE",
+      "cvss": [
+        {
+          "type": "CVSS_V4",
+          "score": "CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:P/VC:N/VI:N/VA:H/SC:N/SI:N/SA:N"
+        }
+      ],
+      "affected_events": [
+        {
+          "introduced": "0"
+        },
+        {
+          "fixed": "6.21.0"
+        }
+      ],
+      "fixed_versions": [
+        "6.21.0"
+      ],
+      "last_affected_versions": [],
+      "source": "https://github.com/advisories/GHSA-cgf9-327m-v77c",
+      "application_reachability_and_residual_risk": "Normal PDF ingestion uses strict PDF parsing, page-tree traversal and text/stream decoding on upload bytes. Byte/page limits and a bounded parser pool constrain requests but do not prove the parser terminates. Beta uploads remain forbidden and offline provisioning uses vetted synthetic PDFs."
+    },
+    {
+      "package": "pypdf",
+      "baseline": "6.16.2",
+      "candidate": "6.21.4",
+      "id": "GHSA-cggf-277g-3q54",
+      "aliases": [
+        "CVE-2026-119204"
+      ],
+      "summary": "pypdf has possible large memory usage when parsing page tree",
+      "severity": "HIGH",
+      "cvss": [
+        {
+          "type": "CVSS_V4",
+          "score": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:P/VC:N/VI:N/VA:H/SC:N/SI:N/SA:N"
+        }
+      ],
+      "affected_events": [
+        {
+          "introduced": "0"
+        },
+        {
+          "fixed": "6.21.4"
+        }
+      ],
+      "fixed_versions": [
+        "6.21.4"
+      ],
+      "last_affected_versions": [],
+      "source": "https://github.com/advisories/GHSA-cggf-277g-3q54",
+      "application_reachability_and_residual_risk": "Normal PDF ingestion uses strict PDF parsing, page-tree traversal and text/stream decoding on upload bytes. Byte/page limits and a bounded parser pool constrain requests but do not prove the parser terminates. Beta uploads remain forbidden and offline provisioning uses vetted synthetic PDFs."
+    },
+    {
+      "package": "pypdf",
+      "baseline": "6.16.2",
+      "candidate": "6.21.4",
+      "id": "GHSA-f54x-cmq8-qg57",
+      "aliases": [
+        "CVE-2026-113790"
+      ],
+      "summary": "pypdf: Possible large memory usage when parsing arrays and dictionaries",
+      "severity": "MODERATE",
+      "cvss": [
+        {
+          "type": "CVSS_V4",
+          "score": "CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:P/VC:N/VI:N/VA:H/SC:N/SI:N/SA:N"
+        }
+      ],
+      "affected_events": [
+        {
+          "introduced": "0"
+        },
+        {
+          "fixed": "6.21.0"
+        }
+      ],
+      "fixed_versions": [
+        "6.21.0"
+      ],
+      "last_affected_versions": [],
+      "source": "https://github.com/advisories/GHSA-f54x-cmq8-qg57",
+      "application_reachability_and_residual_risk": "Normal PDF ingestion uses strict PDF parsing, page-tree traversal and text/stream decoding on upload bytes. Byte/page limits and a bounded parser pool constrain requests but do not prove the parser terminates. Beta uploads remain forbidden and offline provisioning uses vetted synthetic PDFs."
+    },
+    {
+      "package": "pypdf",
+      "baseline": "6.16.2",
+      "candidate": "6.21.4",
+      "id": "GHSA-fp3h-c4fm-7vvf",
+      "aliases": [
+        "CVE-2026-102995",
+        "PYSEC-2026-4154"
+      ],
+      "summary": "pypdf: Possible large memory usage for large /ToUnicode streams (Follow-up 2)",
+      "severity": "HIGH",
+      "cvss": [
+        {
+          "type": "CVSS_V4",
+          "score": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:N/VI:N/VA:H/SC:N/SI:N/SA:N"
+        }
+      ],
+      "affected_events": [
+        {
+          "introduced": "0"
+        },
+        {
+          "fixed": "6.18.1"
+        }
+      ],
+      "fixed_versions": [
+        "6.18.1"
+      ],
+      "last_affected_versions": [],
+      "source": "https://github.com/advisories/GHSA-fp3h-c4fm-7vvf",
+      "application_reachability_and_residual_risk": "Normal PDF ingestion uses strict PDF parsing, page-tree traversal and text/stream decoding on upload bytes. Byte/page limits and a bounded parser pool constrain requests but do not prove the parser terminates. Beta uploads remain forbidden and offline provisioning uses vetted synthetic PDFs."
+    },
+    {
+      "package": "pypdf",
+      "baseline": "6.16.2",
+      "candidate": "6.21.4",
+      "id": "GHSA-g9cg-prrw-2r8q",
+      "aliases": [
+        "CVE-2026-102996",
+        "PYSEC-2026-4155"
+      ],
+      "summary": "pypdf: Possible large memory usage when parsing font data",
+      "severity": "HIGH",
+      "cvss": [
+        {
+          "type": "CVSS_V4",
+          "score": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:N/VI:N/VA:H/SC:N/SI:N/SA:N"
+        }
+      ],
+      "affected_events": [
+        {
+          "introduced": "0"
+        },
+        {
+          "fixed": "6.18.1"
+        }
+      ],
+      "fixed_versions": [
+        "6.18.1"
+      ],
+      "last_affected_versions": [],
+      "source": "https://github.com/advisories/GHSA-g9cg-prrw-2r8q",
+      "application_reachability_and_residual_risk": "Normal PDF ingestion uses strict PDF parsing, page-tree traversal and text/stream decoding on upload bytes. Byte/page limits and a bounded parser pool constrain requests but do not prove the parser terminates. Beta uploads remain forbidden and offline provisioning uses vetted synthetic PDFs."
+    },
+    {
+      "package": "pypdf",
+      "baseline": "6.16.2",
+      "candidate": "6.21.4",
+      "id": "GHSA-gmh7-3g9r-mjh5",
+      "aliases": [
+        "CVE-2026-115580"
+      ],
+      "summary": "pypdf: Possible long runtimes for large xref table header limits",
+      "severity": "HIGH",
+      "cvss": [
+        {
+          "type": "CVSS_V4",
+          "score": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:P/VC:N/VI:N/VA:H/SC:N/SI:N/SA:N"
+        }
+      ],
+      "affected_events": [
+        {
+          "introduced": "0"
+        },
+        {
+          "fixed": "6.21.2"
+        }
+      ],
+      "fixed_versions": [
+        "6.21.2"
+      ],
+      "last_affected_versions": [],
+      "source": "https://github.com/advisories/GHSA-gmh7-3g9r-mjh5",
+      "application_reachability_and_residual_risk": "Normal PDF ingestion uses strict PDF parsing, page-tree traversal and text/stream decoding on upload bytes. Byte/page limits and a bounded parser pool constrain requests but do not prove the parser terminates. Beta uploads remain forbidden and offline provisioning uses vetted synthetic PDFs."
+    },
+    {
+      "package": "pypdf",
+      "baseline": "6.16.2",
+      "candidate": "6.21.4",
+      "id": "GHSA-jr96-gvgh-j3r4",
+      "aliases": [
+        "CVE-2026-115585"
+      ],
+      "summary": "pypdf: Possible long runtimes for repeated malformed cross-reference entries (Follow-up)",
+      "severity": "HIGH",
+      "cvss": [
+        {
+          "type": "CVSS_V4",
+          "score": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:P/VC:N/VI:N/VA:H/SC:N/SI:N/SA:N"
+        }
+      ],
+      "affected_events": [
+        {
+          "introduced": "0"
+        },
+        {
+          "fixed": "6.21.2"
+        }
+      ],
+      "fixed_versions": [
+        "6.21.2"
+      ],
+      "last_affected_versions": [],
+      "source": "https://github.com/advisories/GHSA-jr96-gvgh-j3r4",
+      "application_reachability_and_residual_risk": "Normal PDF ingestion uses strict PDF parsing, page-tree traversal and text/stream decoding on upload bytes. Byte/page limits and a bounded parser pool constrain requests but do not prove the parser terminates. Beta uploads remain forbidden and offline provisioning uses vetted synthetic PDFs."
+    },
+    {
+      "package": "pypdf",
+      "baseline": "6.16.2",
+      "candidate": "6.21.4",
+      "id": "GHSA-jw7q-gvrg-4vj3",
+      "aliases": [
+        "CVE-2026-102997",
+        "PYSEC-2026-4156"
+      ],
+      "summary": "pypdf: Possible long runtimes for partially malformed FlateDecode streams (Follow-up)",
+      "severity": "HIGH",
+      "cvss": [
+        {
+          "type": "CVSS_V4",
+          "score": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:N/VI:N/VA:H/SC:N/SI:N/SA:N"
+        }
+      ],
+      "affected_events": [
+        {
+          "introduced": "0"
+        },
+        {
+          "fixed": "6.18.1"
+        }
+      ],
+      "fixed_versions": [
+        "6.18.1"
+      ],
+      "last_affected_versions": [],
+      "source": "https://github.com/advisories/GHSA-jw7q-gvrg-4vj3",
+      "application_reachability_and_residual_risk": "Normal PDF ingestion uses strict PDF parsing, page-tree traversal and text/stream decoding on upload bytes. Byte/page limits and a bounded parser pool constrain requests but do not prove the parser terminates. Beta uploads remain forbidden and offline provisioning uses vetted synthetic PDFs."
+    },
+    {
+      "package": "pypdf",
+      "baseline": "6.16.2",
+      "candidate": "6.21.4",
+      "id": "GHSA-mfr5-77xh-9j7h",
+      "aliases": [
+        "CVE-2026-119205"
+      ],
+      "summary": "pypdf has possible infinite loop when cloning dictionaries",
+      "severity": "HIGH",
+      "cvss": [
+        {
+          "type": "CVSS_V4",
+          "score": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:P/VC:N/VI:N/VA:H/SC:N/SI:N/SA:N"
+        }
+      ],
+      "affected_events": [
+        {
+          "introduced": "0"
+        },
+        {
+          "fixed": "6.21.4"
+        }
+      ],
+      "fixed_versions": [
+        "6.21.4"
+      ],
+      "last_affected_versions": [],
+      "source": "https://github.com/advisories/GHSA-mfr5-77xh-9j7h",
+      "application_reachability_and_residual_risk": "CYPHR does not call page-label, image, form/appearance, outline, cloning, writer or attachment APIs corresponding to this finding. Some inputs can still reach shared PDF object parsing."
+    },
+    {
+      "package": "pypdf",
+      "baseline": "6.16.2",
+      "candidate": "6.21.4",
+      "id": "GHSA-php9-fj8v-98fj",
+      "aliases": [
+        "CVE-2026-102998",
+        "PYSEC-2026-4157"
+      ],
+      "summary": "pypdf: Possible long runtimes when generating appearance streams",
+      "severity": "HIGH",
+      "cvss": [
+        {
+          "type": "CVSS_V4",
+          "score": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:N/VI:N/VA:H/SC:N/SI:N/SA:N"
+        }
+      ],
+      "affected_events": [
+        {
+          "introduced": "0"
+        },
+        {
+          "fixed": "6.19.0"
+        }
+      ],
+      "fixed_versions": [
+        "6.19.0"
+      ],
+      "last_affected_versions": [],
+      "source": "https://github.com/advisories/GHSA-php9-fj8v-98fj",
+      "application_reachability_and_residual_risk": "CYPHR does not call page-label, image, form/appearance, outline, cloning, writer or attachment APIs corresponding to this finding. Some inputs can still reach shared PDF object parsing."
+    },
+    {
+      "package": "pypdf",
+      "baseline": "6.16.2",
+      "candidate": "6.21.4",
+      "id": "GHSA-qfv9-64jg-mh7p",
+      "aliases": [
+        "CVE-2026-113792"
+      ],
+      "summary": "pypdf: Possible infinite loop in PdfWriter.find_outline_item",
+      "severity": "MODERATE",
+      "cvss": [
+        {
+          "type": "CVSS_V4",
+          "score": "CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:P/VC:N/VI:N/VA:H/SC:N/SI:N/SA:N"
+        }
+      ],
+      "affected_events": [
+        {
+          "introduced": "0"
+        },
+        {
+          "fixed": "6.20.1"
+        }
+      ],
+      "fixed_versions": [
+        "6.20.1"
+      ],
+      "last_affected_versions": [],
+      "source": "https://github.com/advisories/GHSA-qfv9-64jg-mh7p",
+      "application_reachability_and_residual_risk": "CYPHR does not call page-label, image, form/appearance, outline, cloning, writer or attachment APIs corresponding to this finding. Some inputs can still reach shared PDF object parsing."
+    },
+    {
+      "package": "pypdf",
+      "baseline": "6.16.2",
+      "candidate": "6.21.4",
+      "id": "GHSA-qv6h-rv94-w285",
+      "aliases": [
+        "CVE-2026-102993",
+        "PYSEC-2026-4158"
+      ],
+      "summary": "pypdf: Possible large memory usage when retrieving Roman page labels",
+      "severity": "HIGH",
+      "cvss": [
+        {
+          "type": "CVSS_V4",
+          "score": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:N/VI:N/VA:H/SC:N/SI:N/SA:N"
+        }
+      ],
+      "affected_events": [
+        {
+          "introduced": "0"
+        },
+        {
+          "fixed": "6.17.0"
+        }
+      ],
+      "fixed_versions": [
+        "6.17.0"
+      ],
+      "last_affected_versions": [],
+      "source": "https://github.com/advisories/GHSA-qv6h-rv94-w285",
+      "application_reachability_and_residual_risk": "CYPHR does not call page-label, image, form/appearance, outline, cloning, writer or attachment APIs corresponding to this finding. Some inputs can still reach shared PDF object parsing."
+    },
+    {
+      "package": "pypdf",
+      "baseline": "6.16.2",
+      "candidate": "6.21.4",
+      "id": "GHSA-v247-6f48-mgcj",
+      "aliases": [
+        "CVE-2026-102999",
+        "PYSEC-2026-4159"
+      ],
+      "summary": "pypdf: Possible long runtimes with large amount of embedded files",
+      "severity": "HIGH",
+      "cvss": [
+        {
+          "type": "CVSS_V4",
+          "score": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:N/VI:N/VA:H/SC:N/SI:N/SA:N"
+        }
+      ],
+      "affected_events": [
+        {
+          "introduced": "0"
+        },
+        {
+          "fixed": "6.19.0"
+        }
+      ],
+      "fixed_versions": [
+        "6.19.0"
+      ],
+      "last_affected_versions": [],
+      "source": "https://github.com/advisories/GHSA-v247-6f48-mgcj",
+      "application_reachability_and_residual_risk": "CYPHR does not call page-label, image, form/appearance, outline, cloning, writer or attachment APIs corresponding to this finding. Some inputs can still reach shared PDF object parsing."
+    },
+    {
+      "package": "pypdf",
+      "baseline": "6.16.2",
+      "candidate": "6.21.4",
+      "id": "GHSA-w23x-9jrw-r45c",
+      "aliases": [
+        "CVE-2026-103000",
+        "PYSEC-2026-4160"
+      ],
+      "summary": "pypdf: Possible large memory usage when retrieving alphabetical page labels",
+      "severity": "HIGH",
+      "cvss": [
+        {
+          "type": "CVSS_V4",
+          "score": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:N/VI:N/VA:H/SC:N/SI:N/SA:N"
+        }
+      ],
+      "affected_events": [
+        {
+          "introduced": "0"
+        },
+        {
+          "fixed": "6.19.0"
+        }
+      ],
+      "fixed_versions": [
+        "6.19.0"
+      ],
+      "last_affected_versions": [],
+      "source": "https://github.com/advisories/GHSA-w23x-9jrw-r45c",
+      "application_reachability_and_residual_risk": "CYPHR does not call page-label, image, form/appearance, outline, cloning, writer or attachment APIs corresponding to this finding. Some inputs can still reach shared PDF object parsing."
+    },
+    {
+      "package": "pypdf",
+      "baseline": "6.16.2",
+      "candidate": "6.21.4",
+      "id": "GHSA-x3rh-gjgm-fmqc",
+      "aliases": [
+        "CVE-2026-119209"
+      ],
+      "summary": "pypdf has possible large memory usage when parsing cross-reference streams",
+      "severity": "HIGH",
+      "cvss": [
+        {
+          "type": "CVSS_V4",
+          "score": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:P/VC:N/VI:N/VA:H/SC:N/SI:N/SA:N"
+        }
+      ],
+      "affected_events": [
+        {
+          "introduced": "0"
+        },
+        {
+          "fixed": "6.21.3"
+        }
+      ],
+      "fixed_versions": [
+        "6.21.3"
+      ],
+      "last_affected_versions": [],
+      "source": "https://github.com/advisories/GHSA-x3rh-gjgm-fmqc",
+      "application_reachability_and_residual_risk": "Normal PDF ingestion uses strict PDF parsing, page-tree traversal and text/stream decoding on upload bytes. Byte/page limits and a bounded parser pool constrain requests but do not prove the parser terminates. Beta uploads remain forbidden and offline provisioning uses vetted synthetic PDFs."
+    },
+    {
+      "package": "urllib3",
+      "baseline": "2.7.0",
+      "candidate": "2.8.0",
+      "id": "GHSA-8988-9cw3-xx77",
+      "aliases": [
+        "CVE-2026-97687",
+        "PYSEC-2026-4175"
+      ],
+      "summary": "urllib3: HTTPS proxy TLS configuration may be ignored or overridden",
+      "severity": "HIGH",
+      "cvss": [
+        {
+          "type": "CVSS_V4",
+          "score": "CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:P/VC:H/VI:H/VA:N/SC:N/SI:N/SA:N"
+        }
+      ],
+      "affected_events": [
+        {
+          "introduced": "1.26.0"
+        },
+        {
+          "fixed": "2.8.0"
+        }
+      ],
+      "fixed_versions": [
+        "2.8.0"
+      ],
+      "last_affected_versions": [],
+      "source": "https://github.com/advisories/GHSA-8988-9cw3-xx77",
+      "application_reachability_and_residual_risk": "Requests/urllib3 are used by the Google certificate verification transport outside beta. Affected combinations depend on HTTPS proxy configuration or a peer-controlled chunked response. FreeLLM and other provider clients use HTTPX on separate paths."
+    },
+    {
+      "package": "urllib3",
+      "baseline": "2.7.0",
+      "candidate": "2.8.0",
+      "id": "GHSA-gh4c-6fx4-qh6g",
+      "aliases": [
+        "CVE-2026-97688",
+        "PYSEC-2026-4176"
+      ],
+      "summary": "urllib3: Chunked Deflate streaming can enter an infinite loop",
+      "severity": "MODERATE",
+      "cvss": [
+        {
+          "type": "CVSS_V4",
+          "score": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:N/VI:N/VA:L/SC:N/SI:N/SA:N"
+        }
+      ],
+      "affected_events": [
+        {
+          "introduced": "2.6.2"
+        },
+        {
+          "fixed": "2.8.0"
+        }
+      ],
+      "fixed_versions": [
+        "2.8.0"
+      ],
+      "last_affected_versions": [],
+      "source": "https://github.com/advisories/GHSA-gh4c-6fx4-qh6g",
+      "application_reachability_and_residual_risk": "Requests/urllib3 are used by the Google certificate verification transport outside beta. Affected combinations depend on HTTPS proxy configuration or a peer-controlled chunked response. FreeLLM and other provider clients use HTTPX on separate paths."
+    },
+    {
+      "package": "urllib3",
+      "baseline": "2.7.0",
+      "candidate": "2.8.0",
+      "id": "GHSA-vxq7-64xx-v4gw",
+      "aliases": [
+        "CVE-2026-97689",
+        "PYSEC-2026-4177"
+      ],
+      "summary": "urllib3: HTTPResponse.stream()/read_chunked() buffers an unbounded chunk-size line into memory",
+      "severity": "HIGH",
+      "cvss": [
+        {
+          "type": "CVSS_V4",
+          "score": "CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:N/VC:N/VI:N/VA:H/SC:N/SI:N/SA:H"
+        }
+      ],
+      "affected_events": [
+        {
+          "introduced": "1.10.3"
+        },
+        {
+          "fixed": "2.8.0"
+        }
+      ],
+      "fixed_versions": [
+        "2.8.0"
+      ],
+      "last_affected_versions": [],
+      "source": "https://github.com/advisories/GHSA-vxq7-64xx-v4gw",
+      "application_reachability_and_residual_risk": "Requests/urllib3 are used by the Google certificate verification transport outside beta. Affected combinations depend on HTTPS proxy configuration or a peer-controlled chunked response. FreeLLM and other provider clients use HTTPX on separate paths."
+    }
+  ],
+  "possible_overlap_without_shared_alias": [
+    [
+      "GHSA-pxh4-856f-4h89",
+      "GHSA-9j54-fg26-wv3r"
+    ]
+  ],
+  "candidate_amd64_and_arm64_test_closure": {
+    "annotated-doc": {
+      "version": "0.0.5",
+      "osv": [],
+      "pypi": []
+    },
+    "annotated-types": {
+      "version": "0.8.0",
+      "osv": [],
+      "pypi": []
+    },
+    "anyio": {
+      "version": "4.14.2",
+      "osv": [],
+      "pypi": []
+    },
+    "bcrypt": {
+      "version": "5.0.0",
+      "osv": [],
+      "pypi": []
+    },
+    "certifi": {
+      "version": "2026.10.18",
+      "osv": [],
+      "pypi": []
+    },
+    "cffi": {
+      "version": "2.1.1",
+      "osv": [],
+      "pypi": []
+    },
+    "charset-normalizer": {
+      "version": "3.5.1",
+      "osv": [],
+      "pypi": []
+    },
+    "click": {
+      "version": "8.5.0",
+      "osv": [],
+      "pypi": []
+    },
+    "cryptography": {
+      "version": "50.0.2",
+      "osv": [],
+      "pypi": []
+    },
+    "deprecated": {
+      "version": "1.3.1",
+      "osv": [],
+      "pypi": []
+    },
+    "dnspython": {
+      "version": "2.9.2",
+      "osv": [],
+      "pypi": []
+    },
+    "email-validator": {
+      "version": "2.3.0",
+      "osv": [],
+      "pypi": []
+    },
+    "fastapi": {
+      "version": "0.141.1",
+      "osv": [],
+      "pypi": []
+    },
+    "google-auth": {
+      "version": "2.57.0",
+      "osv": [],
+      "pypi": []
+    },
+    "h11": {
+      "version": "0.16.0",
+      "osv": [],
+      "pypi": []
+    },
+    "httpcore": {
+      "version": "1.0.9",
+      "osv": [],
+      "pypi": []
+    },
+    "httpcore2": {
+      "version": "2.12.0",
+      "osv": [],
+      "pypi": []
+    },
+    "httpx": {
+      "version": "0.28.1",
+      "osv": [],
+      "pypi": []
+    },
+    "httpx2": {
+      "version": "2.12.0",
+      "osv": [],
+      "pypi": []
+    },
+    "idna": {
+      "version": "3.19",
+      "osv": [],
+      "pypi": []
+    },
+    "iniconfig": {
+      "version": "2.3.0",
+      "osv": [],
+      "pypi": []
+    },
+    "jiter": {
+      "version": "0.16.0",
+      "osv": [],
+      "pypi": []
+    },
+    "limits": {
+      "version": "5.8.0",
+      "osv": [],
+      "pypi": []
+    },
+    "motor": {
+      "version": "3.7.1",
+      "osv": [],
+      "pypi": []
+    },
+    "openai": {
+      "version": "3.6.0",
+      "osv": [],
+      "pypi": []
+    },
+    "packaging": {
+      "version": "26.3",
+      "osv": [],
+      "pypi": []
+    },
+    "pluggy": {
+      "version": "1.6.0",
+      "osv": [],
+      "pypi": []
+    },
+    "pyasn1": {
+      "version": "0.6.5",
+      "osv": [],
+      "pypi": []
+    },
+    "pyasn1-modules": {
+      "version": "0.4.2",
+      "osv": [],
+      "pypi": []
+    },
+    "pycparser": {
+      "version": "3.0",
+      "osv": [],
+      "pypi": []
+    },
+    "pydantic": {
+      "version": "2.13.5",
+      "osv": [],
+      "pypi": []
+    },
+    "pydantic-core": {
+      "version": "2.46.5",
+      "osv": [],
+      "pypi": []
+    },
+    "pygments": {
+      "version": "2.21.0",
+      "osv": [],
+      "pypi": []
+    },
+    "pyjwt": {
+      "version": "2.15.0",
+      "osv": [],
+      "pypi": []
+    },
+    "pymongo": {
+      "version": "4.18.3",
+      "osv": [],
+      "pypi": []
+    },
+    "pypdf": {
+      "version": "6.21.4",
+      "osv": [],
+      "pypi": []
+    },
+    "pytest": {
+      "version": "9.1.1",
+      "osv": [],
+      "pypi": []
+    },
+    "python-dotenv": {
+      "version": "1.2.3",
+      "osv": [],
+      "pypi": []
+    },
+    "python-multipart": {
+      "version": "0.0.32",
+      "osv": [],
+      "pypi": []
+    },
+    "requests": {
+      "version": "2.34.2",
+      "osv": [],
+      "pypi": []
+    },
+    "slowapi": {
+      "version": "0.1.10",
+      "osv": [],
+      "pypi": []
+    },
+    "sniffio": {
+      "version": "1.3.1",
+      "osv": [],
+      "pypi": []
+    },
+    "starlette": {
+      "version": "1.6.0",
+      "osv": [],
+      "pypi": []
+    },
+    "truststore": {
+      "version": "0.10.4",
+      "osv": [],
+      "pypi": []
+    },
+    "typing-extensions": {
+      "version": "4.16.0",
+      "osv": [],
+      "pypi": []
+    },
+    "typing-inspection": {
+      "version": "0.4.4",
+      "osv": [],
+      "pypi": []
+    },
+    "urllib3": {
+      "version": "2.8.0",
+      "osv": [],
+      "pypi": []
+    },
+    "uvicorn": {
+      "version": "0.52.4",
+      "osv": [],
+      "pypi": []
+    },
+    "websockets": {
+      "version": "16.1.1",
+      "osv": [],
+      "pypi": []
+    },
+    "wrapt": {
+      "version": "2.4.0",
+      "osv": [],
+      "pypi": []
+    }
+  },
+  "base_build_installer_advisories": [
+    {
+      "package": "pip",
+      "baseline": "25.0.1",
+      "candidate": null,
+      "id": "GHSA-4xh5-x5gv-qwph",
+      "aliases": [
+        "CVE-2025-8869",
+        "PYSEC-2026-1795"
+      ],
+      "summary": "pip's fallback tar extraction doesn't check symbolic links point to extraction directory",
+      "severity": "MODERATE",
+      "cvss": [
+        {
+          "type": "CVSS_V4",
+          "score": "CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:A/VC:N/VI:H/VA:N/SC:N/SI:N/SA:N"
+        }
+      ],
+      "affected_events": [
+        {
+          "introduced": "0"
+        },
+        {
+          "fixed": "25.3"
+        }
+      ],
+      "fixed_versions": [
+        "25.3"
+      ],
+      "last_affected_versions": [],
+      "source": "https://github.com/advisories/GHSA-4xh5-x5gv-qwph",
+      "application_reachability_and_residual_risk": "The pinned base installer is used only with offline exact wheel filenames and hashes. pip and its ensurepip bundle are absent from the merged runtime filesystem. The original immutable base layer still contains those bytes."
+    },
+    {
+      "package": "pip",
+      "baseline": "25.0.1",
+      "candidate": null,
+      "id": "GHSA-58qw-9mgm-455v",
+      "aliases": [
+        "CVE-2026-3219",
+        "PYSEC-2026-2875"
+      ],
+      "summary": "pip has an interpretation conflict due to handling both concatenated tar and ZIP files as ZIP files",
+      "severity": "MODERATE",
+      "cvss": [
+        {
+          "type": "CVSS_V4",
+          "score": "CVSS:4.0/AV:L/AC:L/AT:N/PR:N/UI:A/VC:N/VI:L/VA:N/SC:N/SI:N/SA:N"
+        }
+      ],
+      "affected_events": [
+        {
+          "introduced": "0"
+        },
+        {
+          "fixed": "26.1"
+        }
+      ],
+      "fixed_versions": [
+        "26.1"
+      ],
+      "last_affected_versions": [],
+      "source": "https://github.com/advisories/GHSA-58qw-9mgm-455v",
+      "application_reachability_and_residual_risk": "The pinned base installer is used only with offline exact wheel filenames and hashes. pip and its ensurepip bundle are absent from the merged runtime filesystem. The original immutable base layer still contains those bytes."
+    },
+    {
+      "package": "pip",
+      "baseline": "25.0.1",
+      "candidate": null,
+      "id": "GHSA-6vgw-5pg2-w6jp",
+      "aliases": [
+        "CVE-2026-1703",
+        "PYSEC-2026-1796"
+      ],
+      "summary": "pip Path Traversal vulnerability",
+      "severity": "LOW",
+      "cvss": [
+        {
+          "type": "CVSS_V4",
+          "score": "CVSS:4.0/AV:N/AC:L/AT:P/PR:L/UI:A/VC:N/VI:L/VA:N/SC:N/SI:N/SA:N"
+        }
+      ],
+      "affected_events": [
+        {
+          "introduced": "0"
+        },
+        {
+          "fixed": "26.0"
+        }
+      ],
+      "fixed_versions": [
+        "26.0"
+      ],
+      "last_affected_versions": [],
+      "source": "https://github.com/advisories/GHSA-6vgw-5pg2-w6jp",
+      "application_reachability_and_residual_risk": "The pinned base installer is used only with offline exact wheel filenames and hashes. pip and its ensurepip bundle are absent from the merged runtime filesystem. The original immutable base layer still contains those bytes."
+    },
+    {
+      "package": "pip",
+      "baseline": "25.0.1",
+      "candidate": null,
+      "id": "GHSA-jp4c-xjxw-mgf9",
+      "aliases": [
+        "CVE-2026-6357",
+        "PYSEC-2026-2876"
+      ],
+      "summary": "pip Vulnerable to Inclusion of Functionality from Untrusted Control Sphere",
+      "severity": "MODERATE",
+      "cvss": [
+        {
+          "type": "CVSS_V4",
+          "score": "CVSS:4.0/AV:L/AC:L/AT:P/PR:H/UI:A/VC:H/VI:H/VA:N/SC:N/SI:N/SA:N"
+        }
+      ],
+      "affected_events": [
+        {
+          "introduced": "0"
+        },
+        {
+          "fixed": "26.1"
+        }
+      ],
+      "fixed_versions": [
+        "26.1"
+      ],
+      "last_affected_versions": [],
+      "source": "https://github.com/advisories/GHSA-jp4c-xjxw-mgf9",
+      "application_reachability_and_residual_risk": "The pinned base installer is used only with offline exact wheel filenames and hashes. pip and its ensurepip bundle are absent from the merged runtime filesystem. The original immutable base layer still contains those bytes."
+    },
+    {
+      "package": "pip",
+      "baseline": "25.0.1",
+      "candidate": null,
+      "id": "GHSA-qwm4-qh6w-59xr",
+      "aliases": [
+        "CVE-2026-13346",
+        "PYSEC-2026-3721"
+      ],
+      "summary": "pip would incorrectly handle doubly-encoded package URLs from indexes",
+      "severity": "MODERATE",
+      "cvss": [
+        {
+          "type": "CVSS_V4",
+          "score": "CVSS:4.0/AV:N/AC:H/AT:P/PR:H/UI:A/VC:N/VI:H/VA:N/SC:N/SI:N/SA:N"
+        }
+      ],
+      "affected_events": [
+        {
+          "introduced": "0"
+        },
+        {
+          "fixed": "26.2.0"
+        }
+      ],
+      "fixed_versions": [
+        "26.2.0"
+      ],
+      "last_affected_versions": [],
+      "source": "https://github.com/advisories/GHSA-qwm4-qh6w-59xr",
+      "application_reachability_and_residual_risk": "The pinned base installer is used only with offline exact wheel filenames and hashes. pip and its ensurepip bundle are absent from the merged runtime filesystem. The original immutable base layer still contains those bytes."
+    },
+    {
+      "package": "pip",
+      "baseline": "25.0.1",
+      "candidate": null,
+      "id": "GHSA-wf93-45jw-7689",
+      "aliases": [
+        "CVE-2026-8643",
+        "PYSEC-2026-196"
+      ],
+      "summary": " pip: Path traversal in console_scripts/gui_scripts\u00a0entry point names allows installing scripts outside of target directory",
+      "severity": "MODERATE",
+      "cvss": [
+        {
+          "type": "CVSS_V3",
+          "score": "CVSS:3.1/AV:N/AC:L/PR:L/UI:R/S:U/C:H/I:H/A:H"
+        },
+        {
+          "type": "CVSS_V4",
+          "score": "CVSS:4.0/AV:L/AC:L/AT:P/PR:L/UI:A/VC:N/VI:H/VA:N/SC:N/SI:N/SA:N"
+        }
+      ],
+      "affected_events": [
+        {
+          "introduced": "0"
+        },
+        {
+          "fixed": "26.1.2"
+        }
+      ],
+      "fixed_versions": [
+        "26.1.2"
+      ],
+      "last_affected_versions": [],
+      "source": "https://github.com/advisories/GHSA-wf93-45jw-7689",
+      "application_reachability_and_residual_risk": "The pinned base installer is used only with offline exact wheel filenames and hashes. pip and its ensurepip bundle are absent from the merged runtime filesystem. The original immutable base layer still contains those bytes."
+    }
+  ],
+  "native_component_findings_are_reported_separately": true
+}

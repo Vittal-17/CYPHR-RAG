@@ -1,0 +1,43 @@
+{
+  "repository": "docker.io/library/python",
+  "resolved_at_utc": "2026-11-30",
+  "python": "3.12.16",
+  "tag": "3.12.16-slim-bookworm",
+  "index_digest": "sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64",
+  "arm64": {
+    "manifest_digest": "sha256:209c477b2d5268b578d813ae5a4668682b55252a5b32ad1148dd49e937119101",
+    "config_digest": "sha256:4eee15a53627d0220cd72cc3e8f7ddb6470faa49caac1cfcaba4902b88fb617f",
+    "platform": {
+      "architecture": "arm64",
+      "os": "linux",
+      "variant": "v8"
+    },
+    "layer_digests": [
+      "sha256:7f1aa0b5c351d0542b2066749ed47608e5873bcdd1fd14f4df6f0a05cac02f8e",
+      "sha256:d141e1bd6e2723d582c51a7e27d5f26c69bd9141513874cdc1c65604f75b63ae",
+      "sha256:26e3e88d5ee23002b4357b56a5ad87fa1931ffbaceac38fdc2e0fc0b11f40eb3",
+      "sha256:0b59b11107a0e699ce213ed795e934d2d5125d59a8f249f3e4c25672af1b1803"
+    ],
+    "debian_snapshot": {
+      "release": "12.15",
+      "libc6": "2.36-9+deb12u14",
+      "libssl3": "3.0.22-1~deb12u2",
+      "ca-certificates": "20250419~deb12u2",
+      "final_inventory_count": 105
+    }
+  },
+  "amd64": {
+    "manifest_digest": "sha256:1475c4f5b6bcb7d35e57661d6f5d7429ec4041275633c15f2b49350ac898276d",
+    "config_digest": "sha256:f4a31709c79ea38eafccf1234211e87d36625b5f9752d3df28319b43b48c0f23",
+    "platform": {
+      "architecture": "amd64",
+      "os": "linux"
+    },
+    "layer_digests": [
+      "sha256:b1dd3d113aab1041fd80cc61d9db7ffbc058f756bf46fc149a0d9aa8b85935f4",
+      "sha256:38f2d47d8c02a8b2c0f46dc00c861a3b89c027ec20b2e590d3450602712e0c21",
+      "sha256:35c1cb66845b3aef2b1ae2be2e19f9dac3d5f1e270939a83ced7cb1824b99e8f",
+      "sha256:700042941e8d4889ec9caa986c482ca1b8a4f738fba14472a8af8f7f178ea8cf"
+    ]
+  }
+}

@@ -1,0 +1,433 @@
+{
+  "docker_library_commit": "3d7e95597e56a415d9e4abc0f15877e005d2cb2e",
+  "official_images_metadata_sha256": "c56ab44471f12ddff1ee38203358f448b90bcbeca3aec64bd7b595f1d11dd265",
+  "registry": "docker.io/library/python",
+  "resolved_date": "2026-12-01",
+  "variants": {
+    "bookworm": {
+      "amd64": {
+        "config_digest": "sha256:f4a31709c79ea38eafccf1234211e87d36625b5f9752d3df28319b43b48c0f23",
+        "created": "2026-11-24T05:03:04.108685316Z",
+        "layer_digests": [
+          "sha256:b1dd3d113aab1041fd80cc61d9db7ffbc058f756bf46fc149a0d9aa8b85935f4",
+          "sha256:38f2d47d8c02a8b2c0f46dc00c861a3b89c027ec20b2e590d3450602712e0c21",
+          "sha256:35c1cb66845b3aef2b1ae2be2e19f9dac3d5f1e270939a83ced7cb1824b99e8f",
+          "sha256:700042941e8d4889ec9caa986c482ca1b8a4f738fba14472a8af8f7f178ea8cf"
+        ],
+        "manifest_digest": "sha256:1475c4f5b6bcb7d35e57661d6f5d7429ec4041275633c15f2b49350ac898276d",
+        "platform": {
+          "architecture": "amd64",
+          "os": "linux"
+        },
+        "provenance": {
+          "manifest": "sha256:943ccd0bb568d33da14eeaddf0c2d40e630791da240db2f9284903378350dabb",
+          "records": [
+            {
+              "blob": "sha256:5333e6f58199670b709f8974db16dd8118d493b77e88e95395499670dc7ea188",
+              "builder": {
+                "id": "https://github.com/docker-library"
+              },
+              "materials": [
+                {
+                  "digest": {
+                    "sha256": "13c89fb6085aceb41f9556825c59d957917a3be670e3493598bd1f7f2a49f2fe"
+                  },
+                  "uri": "pkg:docker/docker/scout-sbom-indexer@1?digest=sha256:13c89fb6085aceb41f9556825c59d957917a3be670e3493598bd1f7f2a49f2fe"
+                },
+                {
+                  "digest": {
+                    "sha256": "311f7a192fd9a92b165a86b32fa3aae9005b11849bfb1db2d4fd784559ee464f"
+                  },
+                  "uri": "pkg:docker/oisupport/staging-amd64@a5cb47c02d3d094f6f926e77aa72e41fc5c0df719147b92a1641e8b2cfd37577?digest=sha256:311f7a192fd9a92b165a86b32fa3aae9005b11849bfb1db2d4fd784559ee464f&platform=linux%2Famd64"
+                },
+                {
+                  "digest": {
+                    "sha256": "2feb1571f1037df9cdb8100057741f8a3c98d4ae00aa1d832999644865f74196"
+                  },
+                  "uri": "pkg:docker/tianon/buildkit@0.16?digest=sha256:2feb1571f1037df9cdb8100057741f8a3c98d4ae00aa1d832999644865f74196&platform=linux%2Famd64"
+                },
+                {
+                  "digest": {
+                    "sha256": "2feb1571f1037df9cdb8100057741f8a3c98d4ae00aa1d832999644865f74196"
+                  },
+                  "uri": "pkg:docker/tianon/buildkit@0.16?digest=sha256:2feb1571f1037df9cdb8100057741f8a3c98d4ae00aa1d832999644865f74196"
+                },
+                {
+                  "digest": {
+                    "sha1": "3d7e95597e56a415d9e4abc0f15877e005d2cb2e"
+                  },
+                  "uri": "https://github.com/docker-library/python.git#3d7e95597e56a415d9e4abc0f15877e005d2cb2e"
+                }
+              ],
+              "subject": [
+                {
+                  "digest": {
+                    "sha256": "1475c4f5b6bcb7d35e57661d6f5d7429ec4041275633c15f2b49350ac898276d"
+                  },
+                  "name": "pkg:docker/python@3.12.16-slim-bookworm?platform=linux%2Famd64"
+                },
+                {
+                  "digest": {
+                    "sha256": "1475c4f5b6bcb7d35e57661d6f5d7429ec4041275633c15f2b49350ac898276d"
+                  },
+                  "name": "pkg:docker/python@3.12-slim-bookworm?platform=linux%2Famd64"
+                },
+                {
+                  "digest": {
+                    "sha256": "1475c4f5b6bcb7d35e57661d6f5d7429ec4041275633c15f2b49350ac898276d"
+                  },
+                  "name": "pkg:docker/amd64/python@3.12.16-slim-bookworm?platform=linux%2Famd64"
+                },
+                {
+                  "digest": {
+                    "sha256": "1475c4f5b6bcb7d35e57661d6f5d7429ec4041275633c15f2b49350ac898276d"
+                  },
+                  "name": "pkg:docker/amd64/python@3.12-slim-bookworm?platform=linux%2Famd64"
+                },
+                {
+                  "digest": {
+                    "sha256": "1475c4f5b6bcb7d35e57661d6f5d7429ec4041275633c15f2b49350ac898276d"
+                  },
+                  "name": "pkg:docker/oisupport/staging-amd64@2b61201bc25bc8cca8a2bd710cf65201b0bc776c998413dbce08141b5b7f9f38?platform=linux%2Famd64"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "arm64": {
+        "config_digest": "sha256:4eee15a53627d0220cd72cc3e8f7ddb6470faa49caac1cfcaba4902b88fb617f",
+        "created": "2026-11-24T05:10:41.886147918Z",
+        "layer_digests": [
+          "sha256:7f1aa0b5c351d0542b2066749ed47608e5873bcdd1fd14f4df6f0a05cac02f8e",
+          "sha256:d141e1bd6e2723d582c51a7e27d5f26c69bd9141513874cdc1c65604f75b63ae",
+          "sha256:26e3e88d5ee23002b4357b56a5ad87fa1931ffbaceac38fdc2e0fc0b11f40eb3",
+          "sha256:0b59b11107a0e699ce213ed795e934d2d5125d59a8f249f3e4c25672af1b1803"
+        ],
+        "manifest_digest": "sha256:209c477b2d5268b578d813ae5a4668682b55252a5b32ad1148dd49e937119101",
+        "platform": {
+          "architecture": "arm64",
+          "os": "linux",
+          "variant": "v8"
+        },
+        "provenance": {
+          "manifest": "sha256:07a4ac054e7389a3422dfa867b6f14cbca426b0f0aa8a772f3c75fd3898e30b5",
+          "records": [
+            {
+              "blob": "sha256:12fbd90f70e19e8ce73fce1f05bcecd252d07099d9bd0cc4c31d7fdc7b449460",
+              "builder": {
+                "id": "https://github.com/docker-library"
+              },
+              "materials": [
+                {
+                  "digest": {
+                    "sha256": "13c89fb6085aceb41f9556825c59d957917a3be670e3493598bd1f7f2a49f2fe"
+                  },
+                  "uri": "pkg:docker/docker/scout-sbom-indexer@1?digest=sha256:13c89fb6085aceb41f9556825c59d957917a3be670e3493598bd1f7f2a49f2fe"
+                },
+                {
+                  "digest": {
+                    "sha256": "2c7d65beae867ab7d97e2dac88cd42dc17224fe1bc8e763c350bc2ce34962a1f"
+                  },
+                  "uri": "pkg:docker/oisupport/staging-arm64v8@3df58c538e48b81a7b5ce8376642ee49b99e9e34069bf9e1766fd091f4d8ac8b?digest=sha256:2c7d65beae867ab7d97e2dac88cd42dc17224fe1bc8e763c350bc2ce34962a1f&platform=linux%2Farm64%2Fv8"
+                },
+                {
+                  "digest": {
+                    "sha256": "2feb1571f1037df9cdb8100057741f8a3c98d4ae00aa1d832999644865f74196"
+                  },
+                  "uri": "pkg:docker/tianon/buildkit@0.16?digest=sha256:2feb1571f1037df9cdb8100057741f8a3c98d4ae00aa1d832999644865f74196&platform=linux%2Farm64%2Fv8"
+                },
+                {
+                  "digest": {
+                    "sha256": "2feb1571f1037df9cdb8100057741f8a3c98d4ae00aa1d832999644865f74196"
+                  },
+                  "uri": "pkg:docker/tianon/buildkit@0.16?digest=sha256:2feb1571f1037df9cdb8100057741f8a3c98d4ae00aa1d832999644865f74196"
+                },
+                {
+                  "digest": {
+                    "sha1": "3d7e95597e56a415d9e4abc0f15877e005d2cb2e"
+                  },
+                  "uri": "https://github.com/docker-library/python.git#3d7e95597e56a415d9e4abc0f15877e005d2cb2e"
+                }
+              ],
+              "subject": [
+                {
+                  "digest": {
+                    "sha256": "209c477b2d5268b578d813ae5a4668682b55252a5b32ad1148dd49e937119101"
+                  },
+                  "name": "pkg:docker/python@3.12.16-slim-bookworm?platform=linux%2Farm64%2Fv8"
+                },
+                {
+                  "digest": {
+                    "sha256": "209c477b2d5268b578d813ae5a4668682b55252a5b32ad1148dd49e937119101"
+                  },
+                  "name": "pkg:docker/python@3.12-slim-bookworm?platform=linux%2Farm64%2Fv8"
+                },
+                {
+                  "digest": {
+                    "sha256": "209c477b2d5268b578d813ae5a4668682b55252a5b32ad1148dd49e937119101"
+                  },
+                  "name": "pkg:docker/arm64v8/python@3.12.16-slim-bookworm?platform=linux%2Farm64%2Fv8"
+                },
+                {
+                  "digest": {
+                    "sha256": "209c477b2d5268b578d813ae5a4668682b55252a5b32ad1148dd49e937119101"
+                  },
+                  "name": "pkg:docker/arm64v8/python@3.12-slim-bookworm?platform=linux%2Farm64%2Fv8"
+                },
+                {
+                  "digest": {
+                    "sha256": "209c477b2d5268b578d813ae5a4668682b55252a5b32ad1148dd49e937119101"
+                  },
+                  "name": "pkg:docker/oisupport/staging-arm64v8@171d61e67144254522e7b01139baa3c9781f77040ebdebc6cad81b9ac877611a?platform=linux%2Farm64%2Fv8"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "index_digest": "sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64",
+      "recipe": "https://github.com/docker-library/python/blob/3d7e95597e56a415d9e4abc0f15877e005d2cb2e/3.12/slim-bookworm/Dockerfile",
+      "recipe_sha256": "c5b5d689d289cbeaa6f808d6a72cfee89ad41a067863e54dc8e7aa719990dae2",
+      "registry": "docker.io/library/python",
+      "tag": "3.12.16-slim-bookworm"
+    },
+    "trixie": {
+      "amd64": {
+        "config_digest": "sha256:d497f3e5689c500c07dd6c13dee73cd21ed4da604e09ecd99059843c09ab8cd6",
+        "created": "2026-11-24T05:02:20.803590292Z",
+        "layer_digests": [
+          "sha256:40748add9f4f6f944f334cbfc286590d6e93f60fb06f6ee7ffa1b894080ad861",
+          "sha256:30cf67d7101c07c55eef20970bc403fbde5f8600c2c4c38b4881a2da4fffb0b6",
+          "sha256:e3e428093f5e80791498526d73a46eabf0e69575dc10897cf47aa99120e41712",
+          "sha256:286d8c291daa64125703b22c3d009462bcae0b630eaa16ad5b934502c4917233"
+        ],
+        "manifest_digest": "sha256:4a68d3169325c47e1bafbb86425220f03fbdff6f079a419e8d39407183288217",
+        "platform": {
+          "architecture": "amd64",
+          "os": "linux"
+        },
+        "provenance": {
+          "manifest": "sha256:54ec17f95fdf714ce5d2612e2d5da5b5461ffcf87bd3c92c57008fadb7eaf9be",
+          "records": [
+            {
+              "blob": "sha256:21a336b2ac9ec9d99f55a1d6ead0cd5743ef507bdb98e1beca83e3361c9fbab1",
+              "builder": {
+                "id": "https://github.com/docker-library"
+              },
+              "materials": [
+                {
+                  "digest": {
+                    "sha256": "13c89fb6085aceb41f9556825c59d957917a3be670e3493598bd1f7f2a49f2fe"
+                  },
+                  "uri": "pkg:docker/docker/scout-sbom-indexer@1?digest=sha256:13c89fb6085aceb41f9556825c59d957917a3be670e3493598bd1f7f2a49f2fe"
+                },
+                {
+                  "digest": {
+                    "sha256": "ab3b3c8c5159eebfca4376430132d53c4d425f869c765ecbe47177a030da575d"
+                  },
+                  "uri": "pkg:docker/oisupport/staging-amd64@ce6cfad3fe597e2942cdddaa31b93f124f374af80de62aa29b5c5e9dfc5b90e4?digest=sha256:ab3b3c8c5159eebfca4376430132d53c4d425f869c765ecbe47177a030da575d&platform=linux%2Famd64"
+                },
+                {
+                  "digest": {
+                    "sha256": "2feb1571f1037df9cdb8100057741f8a3c98d4ae00aa1d832999644865f74196"
+                  },
+                  "uri": "pkg:docker/tianon/buildkit@0.16?digest=sha256:2feb1571f1037df9cdb8100057741f8a3c98d4ae00aa1d832999644865f74196&platform=linux%2Famd64"
+                },
+                {
+                  "digest": {
+                    "sha256": "2feb1571f1037df9cdb8100057741f8a3c98d4ae00aa1d832999644865f74196"
+                  },
+                  "uri": "pkg:docker/tianon/buildkit@0.16?digest=sha256:2feb1571f1037df9cdb8100057741f8a3c98d4ae00aa1d832999644865f74196"
+                },
+                {
+                  "digest": {
+                    "sha1": "3d7e95597e56a415d9e4abc0f15877e005d2cb2e"
+                  },
+                  "uri": "https://github.com/docker-library/python.git#3d7e95597e56a415d9e4abc0f15877e005d2cb2e"
+                }
+              ],
+              "subject": [
+                {
+                  "digest": {
+                    "sha256": "4a68d3169325c47e1bafbb86425220f03fbdff6f079a419e8d39407183288217"
+                  },
+                  "name": "pkg:docker/python@3.12.16-slim-trixie?platform=linux%2Famd64"
+                },
+                {
+                  "digest": {
+                    "sha256": "4a68d3169325c47e1bafbb86425220f03fbdff6f079a419e8d39407183288217"
+                  },
+                  "name": "pkg:docker/python@3.12-slim-trixie?platform=linux%2Famd64"
+                },
+                {
+                  "digest": {
+                    "sha256": "4a68d3169325c47e1bafbb86425220f03fbdff6f079a419e8d39407183288217"
+                  },
+                  "name": "pkg:docker/python@3.12.16-slim?platform=linux%2Famd64"
+                },
+                {
+                  "digest": {
+                    "sha256": "4a68d3169325c47e1bafbb86425220f03fbdff6f079a419e8d39407183288217"
+                  },
+                  "name": "pkg:docker/python@3.12-slim?platform=linux%2Famd64"
+                },
+                {
+                  "digest": {
+                    "sha256": "4a68d3169325c47e1bafbb86425220f03fbdff6f079a419e8d39407183288217"
+                  },
+                  "name": "pkg:docker/amd64/python@3.12.16-slim-trixie?platform=linux%2Famd64"
+                },
+                {
+                  "digest": {
+                    "sha256": "4a68d3169325c47e1bafbb86425220f03fbdff6f079a419e8d39407183288217"
+                  },
+                  "name": "pkg:docker/amd64/python@3.12-slim-trixie?platform=linux%2Famd64"
+                },
+                {
+                  "digest": {
+                    "sha256": "4a68d3169325c47e1bafbb86425220f03fbdff6f079a419e8d39407183288217"
+                  },
+                  "name": "pkg:docker/amd64/python@3.12.16-slim?platform=linux%2Famd64"
+                },
+                {
+                  "digest": {
+                    "sha256": "4a68d3169325c47e1bafbb86425220f03fbdff6f079a419e8d39407183288217"
+                  },
+                  "name": "pkg:docker/amd64/python@3.12-slim?platform=linux%2Famd64"
+                },
+                {
+                  "digest": {
+                    "sha256": "4a68d3169325c47e1bafbb86425220f03fbdff6f079a419e8d39407183288217"
+                  },
+                  "name": "pkg:docker/oisupport/staging-amd64@a745a31f4a922c27ac62ac94da768421d612cac083ef840e842e484137583172?platform=linux%2Famd64"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "arm64": {
+        "config_digest": "sha256:f5ebb705d755eab74aae1a83976d33fba8d116e3019f21d3b96c8bf6f5331c8c",
+        "created": "2026-11-24T05:10:32.040302546Z",
+        "layer_digests": [
+          "sha256:48fb00926fe468d83ca04ee6775f36350d17e0f328dfcb03aadb5de0c52ae3f6",
+          "sha256:b37b16754da2430b6225ca41d206fdf4b06d72f378fa321a86dc20ee5823f6d8",
+          "sha256:cb82b968e30a0eaf3f0c3a4e1a996dacd981119f68d33d1febff34c1122fb106",
+          "sha256:226fb6b313b12ce882faf519cb42d6e89f8063b552103e61753eb9573b63fd13"
+        ],
+        "manifest_digest": "sha256:d85015f061f0c189e6cc615135bf107d344b9eedcfaaf9d13c45aca0377c6a35",
+        "platform": {
+          "architecture": "arm64",
+          "os": "linux",
+          "variant": "v8"
+        },
+        "provenance": {
+          "manifest": "sha256:b462f75fd2a233cefb73751daef3656e6029de1ac2465f5493fdf999171ed507",
+          "records": [
+            {
+              "blob": "sha256:b2e95d6d130231635894723ec7b8b8ee3c11d3049297fdf323d79108cee9eeea",
+              "builder": {
+                "id": "https://github.com/docker-library"
+              },
+              "materials": [
+                {
+                  "digest": {
+                    "sha256": "13c89fb6085aceb41f9556825c59d957917a3be670e3493598bd1f7f2a49f2fe"
+                  },
+                  "uri": "pkg:docker/docker/scout-sbom-indexer@1?digest=sha256:13c89fb6085aceb41f9556825c59d957917a3be670e3493598bd1f7f2a49f2fe"
+                },
+                {
+                  "digest": {
+                    "sha256": "65d15c0ac2dd6639a130a05ffaf36b9d60697ef8d07125d79aecaaa9871bc97b"
+                  },
+                  "uri": "pkg:docker/oisupport/staging-arm64v8@8cc19a2b37f048f4e19470f24682fda4b846c46a96380dcd0be1242d66261257?digest=sha256:65d15c0ac2dd6639a130a05ffaf36b9d60697ef8d07125d79aecaaa9871bc97b&platform=linux%2Farm64%2Fv8"
+                },
+                {
+                  "digest": {
+                    "sha256": "2feb1571f1037df9cdb8100057741f8a3c98d4ae00aa1d832999644865f74196"
+                  },
+                  "uri": "pkg:docker/tianon/buildkit@0.16?digest=sha256:2feb1571f1037df9cdb8100057741f8a3c98d4ae00aa1d832999644865f74196&platform=linux%2Farm64%2Fv8"
+                },
+                {
+                  "digest": {
+                    "sha256": "2feb1571f1037df9cdb8100057741f8a3c98d4ae00aa1d832999644865f74196"
+                  },
+                  "uri": "pkg:docker/tianon/buildkit@0.16?digest=sha256:2feb1571f1037df9cdb8100057741f8a3c98d4ae00aa1d832999644865f74196"
+                },
+                {
+                  "digest": {
+                    "sha1": "3d7e95597e56a415d9e4abc0f15877e005d2cb2e"
+                  },
+                  "uri": "https://github.com/docker-library/python.git#3d7e95597e56a415d9e4abc0f15877e005d2cb2e"
+                }
+              ],
+              "subject": [
+                {
+                  "digest": {
+                    "sha256": "d85015f061f0c189e6cc615135bf107d344b9eedcfaaf9d13c45aca0377c6a35"
+                  },
+                  "name": "pkg:docker/python@3.12.16-slim-trixie?platform=linux%2Farm64%2Fv8"
+                },
+                {
+                  "digest": {
+                    "sha256": "d85015f061f0c189e6cc615135bf107d344b9eedcfaaf9d13c45aca0377c6a35"
+                  },
+                  "name": "pkg:docker/python@3.12-slim-trixie?platform=linux%2Farm64%2Fv8"
+                },
+                {
+                  "digest": {
+                    "sha256": "d85015f061f0c189e6cc615135bf107d344b9eedcfaaf9d13c45aca0377c6a35"
+                  },
+                  "name": "pkg:docker/python@3.12.16-slim?platform=linux%2Farm64%2Fv8"
+                },
+                {
+                  "digest": {
+                    "sha256": "d85015f061f0c189e6cc615135bf107d344b9eedcfaaf9d13c45aca0377c6a35"
+                  },
+                  "name": "pkg:docker/python@3.12-slim?platform=linux%2Farm64%2Fv8"
+                },
+                {
+                  "digest": {
+                    "sha256": "d85015f061f0c189e6cc615135bf107d344b9eedcfaaf9d13c45aca0377c6a35"
+                  },
+                  "name": "pkg:docker/arm64v8/python@3.12.16-slim-trixie?platform=linux%2Farm64%2Fv8"
+                },
+                {
+                  "digest": {
+                    "sha256": "d85015f061f0c189e6cc615135bf107d344b9eedcfaaf9d13c45aca0377c6a35"
+                  },
+                  "name": "pkg:docker/arm64v8/python@3.12-slim-trixie?platform=linux%2Farm64%2Fv8"
+                },
+                {
+                  "digest": {
+                    "sha256": "d85015f061f0c189e6cc615135bf107d344b9eedcfaaf9d13c45aca0377c6a35"
+                  },
+                  "name": "pkg:docker/arm64v8/python@3.12.16-slim?platform=linux%2Farm64%2Fv8"
+                },
+                {
+                  "digest": {
+                    "sha256": "d85015f061f0c189e6cc615135bf107d344b9eedcfaaf9d13c45aca0377c6a35"
+                  },
+                  "name": "pkg:docker/arm64v8/python@3.12-slim?platform=linux%2Farm64%2Fv8"
+                },
+                {
+                  "digest": {
+                    "sha256": "d85015f061f0c189e6cc615135bf107d344b9eedcfaaf9d13c45aca0377c6a35"
+                  },
+                  "name": "pkg:docker/oisupport/staging-arm64v8@b50ffdbeab4b1e8a9fac87a837aef3145ad93aab30f2ab1393d9ede8878426a3?platform=linux%2Farm64%2Fv8"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "index_digest": "sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016",
+      "recipe": "https://github.com/docker-library/python/blob/3d7e95597e56a415d9e4abc0f15877e005d2cb2e/3.12/slim-trixie/Dockerfile",
+      "recipe_sha256": "2a40fb4db33a3b136ced0600587c66493d27a449d218e1643033bd586982fec4",
+      "registry": "docker.io/library/python",
+      "tag": "3.12.16-slim-trixie"
+    }
+  },
+  "verified_with": "registry index bytes and digest-pinned blob/index membership; attestation subject and materials cross-check; no independent publisher signature check"
+}

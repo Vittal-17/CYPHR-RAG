@@ -1,6 +1,6 @@
 **
 !backend/
-!backend/requirements.txt
+!backend/requirements-runtime.txt
 !backend/app/
 !backend/app/**
 !backend/auth.py

@@ -1,0 +1,14 @@
+docs/remediation/M-09P/BETA-OCI-01/CADDY-INTEGRATION.md
+docs/remediation/M-09P/BETA-OCI-01/RUNBOOK.md
+docs/remediation/M-09P/BETA-OCI-BUILD-01/ARTIFACTS.sha256
+docs/remediation/M-09P/BETA-OCI-BUILD-01/OPERATOR-BUILD.md
+docs/remediation/M-09P/BETA-OCI-BUILD-01/REPORT.md
+docs/remediation/M-09P/BETA-OCI-BUILD-01/STAGE-PATHS.txt
+infra/beta/oci/release/build-native.sh
+infra/beta/oci/release/dependency-audit.json
+infra/beta/oci/release/probe.py
+infra/beta/oci/release/python-base.json
+infra/beta/oci/release/release.py
+infra/beta/oci/release/requirements.lock
+infra/beta/oci/release/source.json
+infra/beta/oci/release/wheels.json

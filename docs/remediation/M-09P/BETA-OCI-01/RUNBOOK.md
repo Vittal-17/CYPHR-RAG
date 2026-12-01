@@ -8,21 +8,7 @@ Target the owner-supplied Oracle Linux 9.8 ARM64 host with two CPUs, approximate
 
 Build from a clean export of an approved release. The standard backend Dockerfile uses a moving Python tag and unpinned package installation, and copies the backend broadly. The [beta Dockerfile](../../../../infra/beta/oci/Dockerfile) retains the Python 3.12 slim/glibc family and installs only reviewed, hash-locked wheels. It copies the runtime source and excludes dotenv, caches, migrations, tests, docs and private inputs. See the [ARM64 audit](REPORT.md#arm64-and-reproducibility) for remaining build requirements.
 
-For the future release, supply a reviewed, locally available Python 3.12 slim **linux/arm64 image pinned to the platform manifest digest**. Prepare a separate ARM64 wheelhouse directory containing compatible wheels and a fully resolved `requirements.lock` using only `package==version --hash=sha256:...` records for the full dependency closure. Verify the wheel hashes, package metadata and the lock against `backend/requirements.txt`, then retain their digests alongside the source commit. No package credentials, source distributions, alternate indexes or direct URLs belong in the bundle. Use BuildKit/buildx with support for local named contexts and only the reviewed base. The packaging command is intended for a separately approved ARM64-capable builder.
-
-```bash
-docker buildx build --platform linux/arm64 --pull=false --network=none --load \
-  --build-context "wheels=$REVIEWED_ARM64_WHEELHOUSE" \
-  --build-arg "PYTHON_IMAGE=$REVIEWED_ARM64_PYTHON_DIGEST" \
-  -f infra/beta/oci/Dockerfile -t "cyphr-beta-api:$RELEASE_ID" .
-docker image inspect "cyphr-beta-api:$RELEASE_ID" --format '{{.Id}} {{.Os}}/{{.Architecture}}'
-docker run --rm --pull=never --platform linux/arm64 --network none --read-only \
-  --user 10001:10001 --cap-drop ALL --security-opt no-new-privileges:true \
-  --entrypoint python "cyphr-beta-api:$RELEASE_ID" \
-  -c 'import main, bcrypt, pymongo, pydantic_core, jiter; assert main.app'
-```
-
-Retain the approved immutable image ID or local repository digest, signed checksum of the image archive, base digest, dependency lock, source commit, platform and build/test receipts. Verify the loaded image architecture and ID before each start or rollback. The OCI host runs the prebuilt reviewed artifact with `pull_policy: never`. No build runs during deployment. Rebuilding from the same verified inputs reproduces the dependency/source selection. Deployment reproducibility uses the immutable image identifier.
+Use the [dependency-security build procedure](../BETA-OCI-DEPSEC-01/OPERATOR-BUILD.md) for the pinned Python base, hash-locked runtime wheels, clean source export and Fish-safe native build. The [scan report](../BETA-OCI-DEPSEC-01/REPORT.md) records the remaining blockers to hosting. Retain the immutable image ID, archive digest and build receipts from a reviewed native build. The OCI service’s `pull_policy: never` prevents pulls during deployment. [Historical build evidence](../BETA-OCI-BUILD-01/REPORT.md)
 
 Use Docker Compose v2.33.1 or newer with `env_file.format: raw` and `gw_priority` support, a Docker Engine supporting the declared limits and network controls, and a verified local CLI context. Check cgroup memory, CPU and PID controllers and SELinux behavior. Keep a mode-0700 operator-owned private directory outside the release checkout. Fill the release env file with the verified image ID/digest and absolute directory path. Supply only `MONGODB_URI`, `JWT_SECRET_KEY` and `BETA_ALLOWED_USER_IDS` in the mode-0600 raw `runtime.env`. Use a beta-only database credential, a distinct signing key and the exact three privately provisioned account IDs. In that directory install the approved `manifest.json` as root-owned/group 10001, mode 0440, or the equivalent ownership under verified user namespace mapping. The private SELinux bind label applies to that file. Keep the private directory traversable only to its trusted operator and Docker daemon. Verify that app UID 10001 reads the manifest through the bind. Never put secrets in the Dockerfile, Vite settings, image tags or command line. Docker administrators can read process environment. Limit that group and use only sanitized inspect fields. Do not export full rendered Compose or container inspection with runtime secrets.
 

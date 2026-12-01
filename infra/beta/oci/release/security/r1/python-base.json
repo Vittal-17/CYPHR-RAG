@@ -1,0 +1,36 @@
+{
+  "registry": "docker.io/library/python",
+  "tag": "3.12.16-slim-trixie",
+  "index_digest": "sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016",
+  "amd64": {
+    "manifest_digest": "sha256:4a68d3169325c47e1bafbb86425220f03fbdff6f079a419e8d39407183288217",
+    "config_digest": "sha256:d497f3e5689c500c07dd6c13dee73cd21ed4da604e09ecd99059843c09ab8cd6",
+    "layer_digests": [
+      "sha256:40748add9f4f6f944f334cbfc286590d6e93f60fb06f6ee7ffa1b894080ad861",
+      "sha256:30cf67d7101c07c55eef20970bc403fbde5f8600c2c4c38b4881a2da4fffb0b6",
+      "sha256:e3e428093f5e80791498526d73a46eabf0e69575dc10897cf47aa99120e41712",
+      "sha256:286d8c291daa64125703b22c3d009462bcae0b630eaa16ad5b934502c4917233"
+    ],
+    "platform": {
+      "architecture": "amd64",
+      "os": "linux"
+    },
+    "created": "2026-11-24T05:02:20.803590292Z"
+  },
+  "arm64": {
+    "manifest_digest": "sha256:d85015f061f0c189e6cc615135bf107d344b9eedcfaaf9d13c45aca0377c6a35",
+    "config_digest": "sha256:f5ebb705d755eab74aae1a83976d33fba8d116e3019f21d3b96c8bf6f5331c8c",
+    "layer_digests": [
+      "sha256:48fb00926fe468d83ca04ee6775f36350d17e0f328dfcb03aadb5de0c52ae3f6",
+      "sha256:b37b16754da2430b6225ca41d206fdf4b06d72f378fa321a86dc20ee5823f6d8",
+      "sha256:cb82b968e30a0eaf3f0c3a4e1a996dacd981119f68d33d1febff34c1122fb106",
+      "sha256:226fb6b313b12ce882faf519cb42d6e89f8063b552103e61753eb9573b63fd13"
+    ],
+    "platform": {
+      "architecture": "arm64",
+      "os": "linux",
+      "variant": "v8"
+    },
+    "created": "2026-11-24T05:10:32.040302546Z"
+  }
+}

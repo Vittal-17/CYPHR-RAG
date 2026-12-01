@@ -1,0 +1,74 @@
+{
+  "amd64": {
+    "index_path": "main/binary-amd64/Packages.xz",
+    "index_sha256": "b83501b54782a8b273148798c429537fdd804d755ae76782117feb2e6dbdc9e4",
+    "packages": {
+      "libzstd1": {
+        "architecture": "amd64",
+        "name": "libzstd1_1.5.7+dfsg-1+deb13u1_amd64.deb",
+        "sha256": "23a6f8a774d5dceda5f759b4ecdcdd652dfbefbf8271912e6a7ab0ee3250dc75",
+        "size": 304140,
+        "source": "libzstd",
+        "url": "https://deb.debian.org/debian-security/pool/updates/main/libz/libzstd/libzstd1_1.5.7+dfsg-1+deb13u1_amd64.deb",
+        "version": "1.5.7+dfsg-1+deb13u1"
+      },
+      "login.defs": {
+        "architecture": "all",
+        "name": "login.defs_4.17.4-2+deb13u1_all.deb",
+        "sha256": "5573474d7bdfab60b27abdb6cbd5c5d4bf898e86d17fd8956eed6a4ebf1a4246",
+        "size": 186196,
+        "source": "shadow",
+        "url": "https://deb.debian.org/debian-security/pool/updates/main/s/shadow/login.defs_4.17.4-2+deb13u1_all.deb",
+        "version": "1:4.17.4-2+deb13u1"
+      },
+      "passwd": {
+        "architecture": "amd64",
+        "name": "passwd_4.17.4-2+deb13u1_amd64.deb",
+        "sha256": "e7f364ab275542ba9cfdf0c6bec9276fbac3ef6fe27d3a65674bd29ba3d32096",
+        "size": 1228272,
+        "source": "shadow",
+        "url": "https://deb.debian.org/debian-security/pool/updates/main/s/shadow/passwd_4.17.4-2+deb13u1_amd64.deb",
+        "version": "1:4.17.4-2+deb13u1"
+      }
+    }
+  },
+  "arm64": {
+    "index_path": "main/binary-arm64/Packages.xz",
+    "index_sha256": "f0efe449495def083bbeed78809595c68d9d8094b9adc1d8298cbd365e7fda90",
+    "packages": {
+      "libzstd1": {
+        "architecture": "arm64",
+        "name": "libzstd1_1.5.7+dfsg-1+deb13u1_arm64.deb",
+        "sha256": "ab5ad90f986b315bfa12be50f438aa3453e32da3b29540844d2d847800d2ce08",
+        "size": 266336,
+        "source": "libzstd",
+        "url": "https://deb.debian.org/debian-security/pool/updates/main/libz/libzstd/libzstd1_1.5.7+dfsg-1+deb13u1_arm64.deb",
+        "version": "1.5.7+dfsg-1+deb13u1"
+      },
+      "login.defs": {
+        "architecture": "all",
+        "name": "login.defs_4.17.4-2+deb13u1_all.deb",
+        "sha256": "5573474d7bdfab60b27abdb6cbd5c5d4bf898e86d17fd8956eed6a4ebf1a4246",
+        "size": 186196,
+        "source": "shadow",
+        "url": "https://deb.debian.org/debian-security/pool/updates/main/s/shadow/login.defs_4.17.4-2+deb13u1_all.deb",
+        "version": "1:4.17.4-2+deb13u1"
+      },
+      "passwd": {
+        "architecture": "arm64",
+        "name": "passwd_4.17.4-2+deb13u1_arm64.deb",
+        "sha256": "49acfe766c3dea4f760e330ff9f1142c052ba2198442a35ad7d22ecf65508f6f",
+        "size": 1206524,
+        "source": "shadow",
+        "url": "https://deb.debian.org/debian-security/pool/updates/main/s/shadow/passwd_4.17.4-2+deb13u1_arm64.deb",
+        "version": "1:4.17.4-2+deb13u1"
+      }
+    }
+  },
+  "codename": "trixie-security",
+  "date": "Tue, 01 Dec 2026 01:33:14 UTC",
+  "inrelease_sha256": "bfec3f596986708699ec2372ea78e461cf9a82e5683f3f73a9770a5687438a3f",
+  "keyring_sha256": "506b815cbb32d9b6066b4a2aa524071e071761e7e7f68c3ac74f3061ba852017",
+  "repository": "https://deb.debian.org/debian-security",
+  "valid_until": "Tue, 08 Dec 2026 01:33:14 UTC"
+}

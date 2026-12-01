@@ -1,0 +1,162 @@
+{
+  "amd64_runtime": {
+    "bundled_openssl": "OpenSSL 4.0.3 29 Sep 2026",
+    "expat": "expat_2.9.0",
+    "glibc": "glibc 2.41",
+    "machine": "x86_64",
+    "openssl": "OpenSSL 3.5.9 29 Sep 2026",
+    "python": "3.12.16",
+    "resolved_wheel_shared_objects": 10,
+    "sqlite": "3.46.1",
+    "tls_identity_and_chain_checks_enabled": true,
+    "zlib": "1.3.1",
+    "zstd": "1.5.7"
+  },
+  "arm64_image_scanned": false,
+  "arm64_runtime_executed": false,
+  "comparison": {
+    "bookworm": {
+      "all_matches": 386,
+      "amd64_platform_manifest": "sha256:1eff6c82384b10a53dc3f1ffc979bc61a374584cf0a4634010f9eec61d985436",
+      "ignored": 0,
+      "image_archive_sha256": "162536e266c027f6ca85627868ffc03a20cbd274be56074df7def9243f40a3d3",
+      "image_id": "sha256:77fa1382a2576d4785518e0ea5ae72662a2a67e882c1cbc75538142436dc6128",
+      "python_distribution_matches": 0,
+      "raw_scan_sha256": "8028187cb97bfff9849b5cd9eb1d0675234efcb817ea206bb5746794605fefb3",
+      "sbom_components": {
+        "binary": 1,
+        "deb": 105,
+        "python": 45
+      },
+      "sbom_sha256": {
+        "spdx": "bebc53e35a4e604e36afa12b91f8075116b992cc8db8f8360e96d1bdd9582fa7",
+        "syft": "8db71f59499799fac23c5aaa9d805ef901c30ca527d9b27446eb8dc1b530bf8b"
+      },
+      "severity_counts": {
+        "Critical": 3,
+        "High": 91,
+        "Low": 21,
+        "Medium": 152,
+        "Negligible": 91,
+        "Unknown": 28
+      },
+      "unique_ids": 174
+    },
+    "r1": {
+      "all_matches": 227,
+      "amd64_platform_manifest": "sha256:0c6a650a803fbbcd4ca3e68207ffae847b633eb893ef4ada98f3b07f34c3be76",
+      "ignored": 0,
+      "image_archive_sha256": "239a42a9c7c9cb393c188bb61764ca2326c4fb2de9847a34ad4208c0effb7152",
+      "image_id": "sha256:417b7de958ba3a6c5784ad4d7da2cfe11e1fae7d8c2c7d7a55b0e4101b91ecc8",
+      "python_distribution_matches": 0,
+      "raw_scan_sha256": "7d6084c3042ae53be11361734cceb0212ff5258f8422e06f063907d431266e7a",
+      "sbom_components": {
+        "binary": 1,
+        "deb": 87,
+        "python": 45
+      },
+      "sbom_sha256": {
+        "spdx": "6efd273d4b7bcf375b9367f0a9d4a2495fe34219ec4a1e1d8580fac85bb3bce0",
+        "syft": "0e10df6dbe625e6bcb0eec1916fc7410205deae4da63a22b6fa6f4b7a8deee24"
+      },
+      "severity_counts": {
+        "High": 82,
+        "Low": 12,
+        "Medium": 74,
+        "Negligible": 55,
+        "Unknown": 4
+      },
+      "unique_ids": 102
+    },
+    "trixie": {
+      "all_matches": 230,
+      "amd64_platform_manifest": "sha256:1d8cb28cd73d31bd7b87cbcf7daf468e8389bda6d8d53850dc943ec32f60e73c",
+      "ignored": 0,
+      "image_archive_sha256": "3166b33b1a517c1c6985cf7aef0d69b025ffff05d1e5e90def0c9c920a9b443b",
+      "image_id": "sha256:388c642da25dfeb70ae99768b4433c37dd7311021eb547ac350a292cce0b1577",
+      "python_distribution_matches": 0,
+      "raw_scan_sha256": "5da6d70c8bd7bb2be5072019ae0a7f372257161b777e7a736bcae0408a6a96c0",
+      "sbom_components": {
+        "binary": 1,
+        "deb": 87,
+        "python": 45
+      },
+      "sbom_sha256": {
+        "spdx": "b0afef9a647418782dda6e63e851cc66c96f177095beb5055bb0564566b4ee14",
+        "syft": "7acd251fd23e1b26cd664db43a2bd60d66d24180f27d041633befbbf9e04b1ee"
+      },
+      "severity_counts": {
+        "High": 82,
+        "Low": 12,
+        "Medium": 74,
+        "Negligible": 55,
+        "Unknown": 7
+      },
+      "unique_ids": 104
+    }
+  },
+  "date": "2026-12-01",
+  "debian_security_updates": {
+    "libzstd1": {
+      "architecture": "amd64",
+      "name": "libzstd1_1.5.7+dfsg-1+deb13u1_amd64.deb",
+      "sha256": "23a6f8a774d5dceda5f759b4ecdcdd652dfbefbf8271912e6a7ab0ee3250dc75",
+      "size": 304140,
+      "source": "libzstd",
+      "url": "https://deb.debian.org/debian-security/pool/updates/main/libz/libzstd/libzstd1_1.5.7+dfsg-1+deb13u1_amd64.deb",
+      "version": "1.5.7+dfsg-1+deb13u1"
+    },
+    "login.defs": {
+      "architecture": "all",
+      "name": "login.defs_4.17.4-2+deb13u1_all.deb",
+      "sha256": "5573474d7bdfab60b27abdb6cbd5c5d4bf898e86d17fd8956eed6a4ebf1a4246",
+      "size": 186196,
+      "source": "shadow",
+      "url": "https://deb.debian.org/debian-security/pool/updates/main/s/shadow/login.defs_4.17.4-2+deb13u1_all.deb",
+      "version": "1:4.17.4-2+deb13u1"
+    },
+    "passwd": {
+      "architecture": "amd64",
+      "name": "passwd_4.17.4-2+deb13u1_amd64.deb",
+      "sha256": "e7f364ab275542ba9cfdf0c6bec9276fbac3ef6fe27d3a65674bd29ba3d32096",
+      "size": 1228272,
+      "source": "shadow",
+      "url": "https://deb.debian.org/debian-security/pool/updates/main/s/shadow/passwd_4.17.4-2+deb13u1_amd64.deb",
+      "version": "1:4.17.4-2+deb13u1"
+    }
+  },
+  "grype": "0.122.1",
+  "grype_database": {
+    "built": "2026-11-30T06:29:54Z",
+    "from": "https://grype.anchore.io/databases/v6/vulnerability-db_v6.1.10_2026-11-30T00:25:42Z_1796020194.tar.zst?checksum=sha256%3Ac9a56ab96bee5486a9eedb395cc92fe0e29d7487d1d07baac00d94d2daa9de3b",
+    "schemaVersion": "v6.1.10",
+    "valid": true
+  },
+  "pydantic_changes": {
+    "pydantic": [
+      "2.13.5",
+      "2.14.0"
+    ],
+    "pydantic-core": [
+      "2.46.5",
+      "2.50.0"
+    ]
+  },
+  "reviewed_available_tier": "official Python base, signed Debian binary packages, version-specific public PyPI wheels",
+  "scanner_release_sha256": {
+    "grype_linux_amd64_tar_gz": "f1ba7e2917ee1395618de20a98da0aa7c0fb1788927797651047c50502a37538",
+    "syft_linux_amd64_tar_gz": "ad92bd3ec1b94a3df01d4d0aec199afa9c42b72e86da436ff5f837914d32706b"
+  },
+  "scope": "final filesystem of actual saved AMD64 app images; same offline scanner and snapshot; bundled components reviewed separately",
+  "selected": "r1",
+  "separate_cargo_matches": {
+    "bcrypt_upstream_source_lock_unattested_wheel_membership": [
+      "RUSTSEC-2026-0176",
+      "RUSTSEC-2026-0177"
+    ],
+    "r1_pydantic_core_wheel_sboms": [
+      "RUSTSEC-2026-0592"
+    ]
+  },
+  "syft": "1.57.2"
+}

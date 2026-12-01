@@ -53,7 +53,7 @@ def create_access_token(data: dict, expires_delta: timedelta = None, *, settings
 def decode_access_token(token: str, *, settings: TokenSettings | None = None):
     settings = settings or _standalone_tokens()
     try:
-        payload = jwt.decode(token, settings.secret_key, algorithms=[settings.algorithm])
-        return payload 
-    except jwt.PyJWTError:
+        return jwt.decode(token, settings.secret_key, algorithms=[settings.algorithm])
+    except (jwt.PyJWTError, ValueError, TypeError, OverflowError, RecursionError):
+        # Malformed claim values or JSON structure can escape PyJWTError.
         return None

@@ -1,0 +1,1388 @@
+{
+  "target": {
+    "implementation": "CPython",
+    "python": "3.12.16",
+    "os": "Linux",
+    "arch": "aarch64",
+    "glibc": "2.36"
+  },
+  "packages": {
+    "annotated-doc": {
+      "version": "0.0.5",
+      "filename": "annotated_doc-0.0.5-py3-none-any.whl",
+      "sha256": "117bac03a25ede5df5440e855b32d556049ca169ead221505badf432fed4b101",
+      "size": 5302,
+      "url": "https://files.pythonhosted.org/packages/3e/30/e900b21425a860e195f32e37657aa1f7c7f2b1bfb26f03ca209b90933c06/annotated_doc-0.0.5-py3-none-any.whl",
+      "requires_python": ">=3.9",
+      "requires_dist": [],
+      "provides_extra": [],
+      "license_expression": "MIT",
+      "license_classifiers": [],
+      "license_legacy": "",
+      "license_files": [
+        "LICENSE"
+      ],
+      "pypi_vulnerabilities": []
+    },
+    "annotated-types": {
+      "version": "0.8.0",
+      "filename": "annotated_types-0.8.0-py3-none-any.whl",
+      "sha256": "f072f4d804ea359e4eaf198b1af7a8b0943881a87f31bb764f8bf219bb9419e0",
+      "size": 13427,
+      "url": "https://files.pythonhosted.org/packages/99/91/8acff4f5e50511b911bbccb72b8628a49c68ce14148cd9f6431094859a90/annotated_types-0.8.0-py3-none-any.whl",
+      "requires_python": ">=3.10",
+      "requires_dist": [],
+      "provides_extra": [],
+      "license_expression": "MIT",
+      "license_classifiers": [
+        "License :: OSI Approved :: MIT License"
+      ],
+      "license_legacy": "",
+      "license_files": [
+        "LICENSE"
+      ],
+      "pypi_vulnerabilities": []
+    },
+    "anyio": {
+      "version": "4.14.2",
+      "filename": "anyio-4.14.2-py3-none-any.whl",
+      "sha256": "9f505dda5ac9f0c8309b5e8bd445a8c2bf7246f3ce950121e45ea15bc41d1494",
+      "size": 125813,
+      "url": "https://files.pythonhosted.org/packages/da/35/f2287558c17e29fafc8ef3daf819bb9834061cfa43bff8014f7df7f63bdc/anyio-4.14.2-py3-none-any.whl",
+      "requires_python": ">=3.10",
+      "requires_dist": [
+        "exceptiongroup>=1.0.2; python_version < \"3.11\"",
+        "idna>=2.8",
+        "trio>=0.32.0; extra == \"trio\"",
+        "typing_extensions>=4.5; python_version < \"3.13\""
+      ],
+      "provides_extra": [
+        "trio"
+      ],
+      "license_expression": "MIT",
+      "license_classifiers": [],
+      "license_legacy": "",
+      "license_files": [
+        "LICENSE"
+      ],
+      "pypi_vulnerabilities": []
+    },
+    "bcrypt": {
+      "version": "5.0.0",
+      "filename": "bcrypt-5.0.0-cp39-abi3-manylinux_2_34_aarch64.whl",
+      "sha256": "edfcdcedd0d0f05850c52ba3127b1fce70b9f89e0fe5ff16517df7e81fa3cbb8",
+      "size": 275662,
+      "url": "https://files.pythonhosted.org/packages/ac/31/79f11865f8078e192847d2cb526e3fa27c200933c982c5b2869720fa5fce/bcrypt-5.0.0-cp39-abi3-manylinux_2_34_aarch64.whl",
+      "requires_python": ">=3.8",
+      "requires_dist": [
+        "mypy; extra == \"typecheck\"",
+        "pytest!=3.3.0,>=3.2.1; extra == \"tests\""
+      ],
+      "provides_extra": [
+        "tests",
+        "typecheck"
+      ],
+      "license_expression": "",
+      "license_classifiers": [
+        "License :: OSI Approved :: Apache Software License"
+      ],
+      "license_legacy": "Apache-2.0",
+      "license_files": [
+        "LICENSE"
+      ],
+      "pypi_vulnerabilities": []
+    },
+    "certifi": {
+      "version": "2026.10.18",
+      "filename": "certifi-2026.10.18-py3-none-any.whl",
+      "sha256": "73191c47aaa79da394e8fee2dbc2ec827432cab56311122c9e47abf79e390f62",
+      "size": 134093,
+      "url": "https://files.pythonhosted.org/packages/08/ba/95dd616042484f7c83a06974388b37b837732740ee70bc5dc715b5fcd55a/certifi-2026.10.18-py3-none-any.whl",
+      "requires_python": ">=3.7",
+      "requires_dist": [],
+      "provides_extra": [],
+      "license_expression": "",
+      "license_classifiers": [
+        "License :: OSI Approved :: Mozilla Public License 2.0 (MPL 2.0)"
+      ],
+      "license_legacy": "MPL-2.0",
+      "license_files": [
+        "LICENSE"
+      ],
+      "pypi_vulnerabilities": []
+    },
+    "cffi": {
+      "version": "2.1.1",
+      "filename": "cffi-2.1.1-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.whl",
+      "sha256": "68e62fe11f30d5ca8289242866f0a5291402d8529ca2178ab8afc5c9694ae890",
+      "size": 222389,
+      "url": "https://files.pythonhosted.org/packages/44/de/f98430906df1545ffde0d543dd124a7a439bc2cd32b36b9c53f805df7333/cffi-2.1.1-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.whl",
+      "requires_python": ">=3.10",
+      "requires_dist": [
+        "pycparser; implementation_name != \"PyPy\""
+      ],
+      "provides_extra": [],
+      "license_expression": "MIT-0",
+      "license_classifiers": [],
+      "license_legacy": "",
+      "license_files": [
+        "LICENSE"
+      ],
+      "pypi_vulnerabilities": []
+    },
+    "charset-normalizer": {
+      "version": "3.5.1",
+      "filename": "charset_normalizer-3.5.1-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl",
+      "sha256": "4582c27e8c889d64811987b5967fbd3ae0c823fe1fd933b543d55ac20bb475fa",
+      "size": 238530,
+      "url": "https://files.pythonhosted.org/packages/9a/4c/be49ada26b1f0232d57aa89bbebf997a5cc2332a5616b6eca26ff680044d/charset_normalizer-3.5.1-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl",
+      "requires_python": ">=3.7",
+      "requires_dist": [],
+      "provides_extra": [
+        "unicode-backport"
+      ],
+      "license_expression": "",
+      "license_classifiers": [],
+      "license_legacy": "MIT",
+      "license_files": [
+        "LICENSE"
+      ],
+      "pypi_vulnerabilities": []
+    },
+    "click": {
+      "version": "8.5.0",
+      "filename": "click-8.5.0-py3-none-any.whl",
+      "sha256": "255bc9599cf7748b4b1a446ccc735421bd08a2ae529a8b88597d3de5664ee360",
+      "size": 125251,
+      "url": "https://files.pythonhosted.org/packages/58/50/6c0d534c5f134586a8e1ba4e330569e32f057e33372ae556463212fb4cd3/click-8.5.0-py3-none-any.whl",
+      "requires_python": ">=3.10",
+      "requires_dist": [],
+      "provides_extra": [],
+      "license_expression": "BSD-3-Clause",
+      "license_classifiers": [],
+      "license_legacy": "",
+      "license_files": [
+        "LICENSE.txt"
+      ],
+      "pypi_vulnerabilities": []
+    },
+    "cryptography": {
+      "version": "50.0.2",
+      "filename": "cryptography-50.0.2-cp311-abi3-manylinux_2_34_aarch64.whl",
+      "sha256": "87e9ce85beb6b328ba370cc6e6aea483c92617b4c95b1d33a49297eb662bfb04",
+      "size": 4737859,
+      "url": "https://files.pythonhosted.org/packages/71/37/6202e488cc1eb625ea110c292c6bda92823176e023f427d8d5660ce8d632/cryptography-50.0.2-cp311-abi3-manylinux_2_34_aarch64.whl",
+      "requires_python": ">=3.9, !=3.9.0, !=3.9.1",
+      "requires_dist": [
+        "bcrypt>=3.1.5 ; extra == 'ssh'",
+        "cffi>=2.0.0 ; platform_python_implementation != 'PyPy'",
+        "typing-extensions>=4.13.2 ; python_full_version < '3.11'"
+      ],
+      "provides_extra": [
+        "ssh"
+      ],
+      "license_expression": "Apache-2.0 OR BSD-3-Clause",
+      "license_classifiers": [],
+      "license_legacy": "",
+      "license_files": [
+        "LICENSE",
+        "LICENSE.APACHE",
+        "LICENSE.BSD"
+      ],
+      "pypi_vulnerabilities": []
+    },
+    "deprecated": {
+      "version": "1.3.1",
+      "filename": "deprecated-1.3.1-py2.py3-none-any.whl",
+      "sha256": "597bfef186b6f60181535a29fbe44865ce137a5079f295b479886c82729d5f3f",
+      "size": 11298,
+      "url": "https://files.pythonhosted.org/packages/84/d0/205d54408c08b13550c733c4b85429e7ead111c7f0014309637425520a9a/deprecated-1.3.1-py2.py3-none-any.whl",
+      "requires_python": ">=2.7, !=3.0.*, !=3.1.*, !=3.2.*, !=3.3.*",
+      "requires_dist": [
+        "PyTest-Cov; extra == \"dev\"",
+        "PyTest; extra == \"dev\"",
+        "bump2version<1; extra == \"dev\"",
+        "inspect2; python_version < \"3\"",
+        "setuptools; python_version >= \"3.12\" and extra == \"dev\"",
+        "tox; extra == \"dev\"",
+        "wrapt<3,>=1.10"
+      ],
+      "provides_extra": [
+        "dev"
+      ],
+      "license_expression": "",
+      "license_classifiers": [
+        "License :: OSI Approved :: MIT License"
+      ],
+      "license_legacy": "MIT",
+      "license_files": [
+        "LICENSE.rst"
+      ],
+      "pypi_vulnerabilities": []
+    },
+    "dnspython": {
+      "version": "2.9.2",
+      "filename": "dnspython-2.9.2-py3-none-any.whl",
+      "sha256": "af15f7d385a6ae2fb35a796fde2138004c8c42c7389090e2addc83e3b3340fd8",
+      "size": 360455,
+      "url": "https://files.pythonhosted.org/packages/1e/0c/5346358b3a20275d256978c35203ddc2c8617f78c1b23795b79ba22ced6d/dnspython-2.9.2-py3-none-any.whl",
+      "requires_python": ">=3.11",
+      "requires_dist": [
+        "aioquic>=1.3.0 ; extra == 'doq'",
+        "black>=26.5 ; extra == 'dev'",
+        "coverage>=7.15 ; extra == 'dev'",
+        "cryptography>=50 ; extra == 'dnssec'",
+        "h2>=4.4 ; extra == 'doh'",
+        "httpcore2>=2.13 ; extra == 'doh'",
+        "httpx2>=2.13 ; extra == 'doh'",
+        "hypercorn>=0.18.0 ; extra == 'dev'",
+        "idna>=3.20 ; extra == 'idna'",
+        "pyright>=1.1.411 ; extra == 'dev'",
+        "pytest-cov>=7.1 ; extra == 'dev'",
+        "pytest>=9.1 ; extra == 'dev'",
+        "quart-trio>=0.12.0 ; extra == 'dev'",
+        "ruff>=0.16.0 ; extra == 'dev'",
+        "sphinx-rtd-theme>=3.1.0 ; python_full_version >= '3.12' and extra == 'dev'",
+        "sphinx>=9.1.0 ; python_full_version >= '3.12' and extra == 'dev'",
+        "trio>=0.34 ; extra == 'trio'",
+        "trustme>=1.2.1 ; extra == 'dev'",
+        "ty>=0.0.85 ; extra == 'dev'",
+        "wmi>=1.5.1 ; sys_platform == 'win32' and extra == 'wmi'"
+      ],
+      "provides_extra": [
+        "dev",
+        "dnssec",
+        "doh",
+        "doq",
+        "idna",
+        "trio",
+        "wmi"
+      ],
+      "license_expression": "ISC",
+      "license_classifiers": [],
+      "license_legacy": "",
+      "license_files": [
+        "LICENSE"
+      ],
+      "pypi_vulnerabilities": []
+    },
+    "email-validator": {
+      "version": "2.3.0",
+      "filename": "email_validator-2.3.0-py3-none-any.whl",
+      "sha256": "80f13f623413e6b197ae73bb10bf4eb0908faf509ad8362c5edeb0be7fd450b4",
+      "size": 35604,
+      "url": "https://files.pythonhosted.org/packages/de/15/545e2b6cf2e3be84bc1ed85613edd75b8aea69807a71c26f4ca6a9258e82/email_validator-2.3.0-py3-none-any.whl",
+      "requires_python": ">=3.8",
+      "requires_dist": [
+        "dnspython>=2.0.0",
+        "idna>=2.0.0"
+      ],
+      "provides_extra": [],
+      "license_expression": "",
+      "license_classifiers": [
+        "License :: OSI Approved :: The Unlicense (Unlicense)"
+      ],
+      "license_legacy": "Unlicense",
+      "license_files": [
+        "LICENSE"
+      ],
+      "pypi_vulnerabilities": []
+    },
+    "fastapi": {
+      "version": "0.141.1",
+      "filename": "fastapi-0.141.1-py3-none-any.whl",
+      "sha256": "bfb91aa2d334c61cb35ba9a116fc123b3d3df31640b801cf57a7a78ec3f603b3",
+      "size": 131954,
+      "url": "https://files.pythonhosted.org/packages/cb/03/10388a42375ee7e4ac9b94eb2c5c569c8b5795e377e701c9ac3ad63de890/fastapi-0.141.1-py3-none-any.whl",
+      "requires_python": ">=3.10",
+      "requires_dist": [
+        "annotated-doc>=0.0.2",
+        "email-validator>=2.0.0; extra == \"all\"",
+        "email-validator>=2.0.0; extra == \"standard\"",
+        "email-validator>=2.0.0; extra == \"standard-no-fastapi-cloud-cli\"",
+        "fastapi-cli[standard-no-fastapi-cloud-cli]>=0.0.32; extra == \"standard-no-fastapi-cloud-cli\"",
+        "fastapi-cli[standard]>=0.0.32; extra == \"all\"",
+        "fastapi-cli[standard]>=0.0.32; extra == \"standard\"",
+        "fastar>=0.9.0; extra == \"standard\"",
+        "httpx<1.0.0,>=0.23.0; extra == \"all\"",
+        "httpx<1.0.0,>=0.23.0; extra == \"standard\"",
+        "httpx<1.0.0,>=0.23.0; extra == \"standard-no-fastapi-cloud-cli\"",
+        "itsdangerous>=1.1.0; extra == \"all\"",
+        "jinja2>=3.1.5; extra == \"all\"",
+        "jinja2>=3.1.5; extra == \"standard\"",
+        "jinja2>=3.1.5; extra == \"standard-no-fastapi-cloud-cli\"",
+        "pydantic-extra-types>=2.0.0; extra == \"all\"",
+        "pydantic-extra-types>=2.0.0; extra == \"standard\"",
+        "pydantic-extra-types>=2.0.0; extra == \"standard-no-fastapi-cloud-cli\"",
+        "pydantic-settings>=2.0.0; extra == \"all\"",
+        "pydantic-settings>=2.0.0; extra == \"standard\"",
+        "pydantic-settings>=2.0.0; extra == \"standard-no-fastapi-cloud-cli\"",
+        "pydantic>=2.9.0",
+        "python-multipart>=0.0.18; extra == \"all\"",
+        "python-multipart>=0.0.18; extra == \"standard\"",
+        "python-multipart>=0.0.18; extra == \"standard-no-fastapi-cloud-cli\"",
+        "pyyaml>=5.3.1; extra == \"all\"",
+        "starlette>=0.46.0",
+        "typing-extensions>=4.8.0",
+        "typing-inspection>=0.4.2",
+        "uvicorn[standard]>=0.12.0; extra == \"all\"",
+        "uvicorn[standard]>=0.12.0; extra == \"standard\"",
+        "uvicorn[standard]>=0.12.0; extra == \"standard-no-fastapi-cloud-cli\""
+      ],
+      "provides_extra": [
+        "all",
+        "standard",
+        "standard-no-fastapi-cloud-cli"
+      ],
+      "license_expression": "MIT",
+      "license_classifiers": [],
+      "license_legacy": "",
+      "license_files": [
+        "LICENSE"
+      ],
+      "pypi_vulnerabilities": []
+    },
+    "google-auth": {
+      "version": "2.57.0",
+      "filename": "google_auth-2.57.0-py3-none-any.whl",
+      "sha256": "180dafe015cfb62193bea26b677500fab5b9fd51a1e825ebf3ad9b182047ae59",
+      "size": 259728,
+      "url": "https://files.pythonhosted.org/packages/00/f3/8508a702c094af5f6e89773f4dfdeee74913df0f41a02c21b5e7dc3d75cd/google_auth-2.57.0-py3-none-any.whl",
+      "requires_python": ">=3.10",
+      "requires_dist": [
+        "aiohttp<4.0.0,>=3.8.0; python_version < \"3.14\" and extra == \"aiohttp\"",
+        "aiohttp<4.0.0,>=3.8.0; python_version < \"3.14\" and extra == \"testing\"",
+        "aiohttp<4.0.0,>=3.9.0; python_version >= \"3.14\" and extra == \"aiohttp\"",
+        "aiohttp<4.0.0,>=3.9.0; python_version >= \"3.14\" and extra == \"testing\"",
+        "aioresponses; extra == \"testing\"",
+        "cryptography>=38.0.3; python_version < \"3.14\"",
+        "cryptography>=38.0.3; python_version < \"3.14\" and extra == \"cryptography\"",
+        "cryptography>=38.0.3; python_version < \"3.14\" and extra == \"enterprise-cert\"",
+        "cryptography>=38.0.3; python_version < \"3.14\" and extra == \"pyopenssl\"",
+        "cryptography>=41.0.5; python_version >= \"3.14\"",
+        "cryptography>=41.0.5; python_version >= \"3.14\" and extra == \"cryptography\"",
+        "cryptography>=41.0.5; python_version >= \"3.14\" and extra == \"enterprise-cert\"",
+        "cryptography>=41.0.5; python_version >= \"3.14\" and extra == \"pyopenssl\"",
+        "flask; extra == \"testing\"",
+        "freezegun; extra == \"testing\"",
+        "grpcio<2.0.0,>=1.59.0; python_version < \"3.14\" and extra == \"grpc\"",
+        "grpcio<2.0.0,>=1.59.0; python_version < \"3.14\" and extra == \"testing\"",
+        "grpcio<2.0.0,>=1.75.1; python_version >= \"3.14\" and extra == \"grpc\"",
+        "grpcio<2.0.0,>=1.75.1; python_version >= \"3.14\" and extra == \"testing\"",
+        "packaging>=20.0; extra == \"testing\"",
+        "packaging>=20.0; extra == \"urllib3\"",
+        "pyasn1-modules>=0.2.1",
+        "pyjwt>=2.0; extra == \"pyjwt\"",
+        "pyjwt>=2.0; extra == \"testing\"",
+        "pytest-asyncio; extra == \"testing\"",
+        "pytest-cov; extra == \"testing\"",
+        "pytest-localserver; extra == \"testing\"",
+        "pytest; extra == \"testing\"",
+        "pyu2f>=0.1.5; extra == \"reauth\"",
+        "pyu2f>=0.1.5; extra == \"testing\"",
+        "requests<3.0.0,>=2.30.0; extra == \"aiohttp\"",
+        "requests<3.0.0,>=2.30.0; extra == \"requests\"",
+        "requests<3.0.0,>=2.30.0; extra == \"testing\"",
+        "responses; extra == \"testing\"",
+        "rsa<5,>=4.0.0; extra == \"rsa\"",
+        "urllib3<3.0.0,>=1.26.15; extra == \"testing\"",
+        "urllib3<3.0.0,>=1.26.15; extra == \"urllib3\""
+      ],
+      "provides_extra": [
+        "aiohttp",
+        "cryptography",
+        "enterprise-cert",
+        "grpc",
+        "pyjwt",
+        "pyopenssl",
+        "reauth",
+        "requests",
+        "rsa",
+        "testing",
+        "urllib3"
+      ],
+      "license_expression": "",
+      "license_classifiers": [
+        "License :: OSI Approved :: Apache Software License"
+      ],
+      "license_legacy": "Apache 2.0",
+      "license_files": [
+        "LICENSE"
+      ],
+      "pypi_vulnerabilities": []
+    },
+    "h11": {
+      "version": "0.16.0",
+      "filename": "h11-0.16.0-py3-none-any.whl",
+      "sha256": "63cf8bbe7522de3bf65932fda1d9c2772064ffb3dae62d55932da54b31cb6c86",
+      "size": 37515,
+      "url": "https://files.pythonhosted.org/packages/04/4b/29cac41a4d98d144bf5f6d33995617b185d14b22401f75ca86f384e87ff1/h11-0.16.0-py3-none-any.whl",
+      "requires_python": ">=3.8",
+      "requires_dist": [],
+      "provides_extra": [],
+      "license_expression": "",
+      "license_classifiers": [
+        "License :: OSI Approved :: MIT License"
+      ],
+      "license_legacy": "MIT",
+      "license_files": [
+        "LICENSE.txt"
+      ],
+      "pypi_vulnerabilities": []
+    },
+    "httpcore": {
+      "version": "1.0.9",
+      "filename": "httpcore-1.0.9-py3-none-any.whl",
+      "sha256": "2d400746a40668fc9dec9810239072b40b4484b640a8c38fd654a024c7a1bf55",
+      "size": 78784,
+      "url": "https://files.pythonhosted.org/packages/7e/f5/f66802a942d491edb555dd61e3a9961140fd64c90bce1eafd741609d334d/httpcore-1.0.9-py3-none-any.whl",
+      "requires_python": ">=3.8",
+      "requires_dist": [
+        "anyio<5.0,>=4.0; extra == 'asyncio'",
+        "certifi",
+        "h11>=0.16",
+        "h2<5,>=3; extra == 'http2'",
+        "socksio==1.*; extra == 'socks'",
+        "trio<1.0,>=0.22.0; extra == 'trio'"
+      ],
+      "provides_extra": [
+        "asyncio",
+        "http2",
+        "socks",
+        "trio"
+      ],
+      "license_expression": "BSD-3-Clause",
+      "license_classifiers": [
+        "License :: OSI Approved :: BSD License"
+      ],
+      "license_legacy": "",
+      "license_files": [
+        "LICENSE.md"
+      ],
+      "pypi_vulnerabilities": []
+    },
+    "httpcore2": {
+      "version": "2.12.0",
+      "filename": "httpcore2-2.12.0-py3-none-any.whl",
+      "sha256": "7e04258ce01013d7d615e5b910a3b27fac937d7a95038227e79652b4ba3b4ceb",
+      "size": 83074,
+      "url": "https://files.pythonhosted.org/packages/d2/74/d370e55600d9bcfa0d9794b0166126d49291a3d2b20c268fc98c453a4948/httpcore2-2.12.0-py3-none-any.whl",
+      "requires_python": ">=3.10",
+      "requires_dist": [
+        "anyio<5.0,>=4.5.0; extra == 'asyncio'",
+        "h11>=0.16",
+        "h2<5,>=3; extra == 'http2'",
+        "socksio==1.*; extra == 'socks'",
+        "trio<1.0,>=0.33.0; extra == 'trio'",
+        "truststore>=0.10"
+      ],
+      "provides_extra": [
+        "asyncio",
+        "http2",
+        "socks",
+        "trio"
+      ],
+      "license_expression": "BSD-3-Clause",
+      "license_classifiers": [
+        "License :: OSI Approved :: BSD License"
+      ],
+      "license_legacy": "",
+      "license_files": [
+        "LICENSE.md"
+      ],
+      "pypi_vulnerabilities": []
+    },
+    "httpx": {
+      "version": "0.28.1",
+      "filename": "httpx-0.28.1-py3-none-any.whl",
+      "sha256": "d909fcccc110f8c7faf814ca82a9a4d816bc5a6dbfea25d6591d6985b8ba59ad",
+      "size": 73517,
+      "url": "https://files.pythonhosted.org/packages/2a/39/e50c7c3a983047577ee07d2a9e53faf5a69493943ec3f6a384bdc792deb2/httpx-0.28.1-py3-none-any.whl",
+      "requires_python": ">=3.8",
+      "requires_dist": [
+        "anyio",
+        "brotli; (platform_python_implementation == 'CPython') and extra == 'brotli'",
+        "brotlicffi; (platform_python_implementation != 'CPython') and extra == 'brotli'",
+        "certifi",
+        "click==8.*; extra == 'cli'",
+        "h2<5,>=3; extra == 'http2'",
+        "httpcore==1.*",
+        "idna",
+        "pygments==2.*; extra == 'cli'",
+        "rich<14,>=10; extra == 'cli'",
+        "socksio==1.*; extra == 'socks'",
+        "zstandard>=0.18.0; extra == 'zstd'"
+      ],
+      "provides_extra": [
+        "brotli",
+        "cli",
+        "http2",
+        "socks",
+        "zstd"
+      ],
+      "license_expression": "",
+      "license_classifiers": [
+        "License :: OSI Approved :: BSD License"
+      ],
+      "license_legacy": "BSD-3-Clause",
+      "license_files": [],
+      "pypi_vulnerabilities": []
+    },
+    "httpx2": {
+      "version": "2.12.0",
+      "filename": "httpx2-2.12.0-py3-none-any.whl",
+      "sha256": "cc8b6eecb8661c146b8f89a60e97456ee086e91a784ed31ac450c3a9e613dd36",
+      "size": 95427,
+      "url": "https://files.pythonhosted.org/packages/c8/95/411ba65569158e862368917aaf56597f3e5fa3b91b0502919638465a08f3/httpx2-2.12.0-py3-none-any.whl",
+      "requires_python": ">=3.10",
+      "requires_dist": [
+        "anyio>=4.10; sys_platform != 'emscripten'",
+        "backports-zstd>=1.0.0; (python_version <= '3.13') and extra == 'zstd'",
+        "brotli>=1.2.0; (platform_python_implementation == 'CPython') and extra == 'brotli'",
+        "brotlicffi>=1.2.0.0; (platform_python_implementation != 'CPython') and extra == 'brotli'",
+        "click>=8.4.2; extra == 'cli'",
+        "h2<5,>=3; extra == 'http2'",
+        "httpcore2==2.12.0; sys_platform != 'emscripten'",
+        "httpx2-jsfetch; sys_platform == 'emscripten' and python_version >= '3.12'",
+        "idna>=3.18",
+        "pygments==2.*; extra == 'cli'",
+        "rich<16,>=10; extra == 'cli'",
+        "socksio==1.*; extra == 'socks'",
+        "truststore>=0.10; sys_platform != 'emscripten'",
+        "typing-extensions>=4.5.0; python_version < '3.13'",
+        "wsproto>=1.2; extra == 'ws'"
+      ],
+      "provides_extra": [
+        "brotli",
+        "cli",
+        "http2",
+        "socks",
+        "ws",
+        "zstd"
+      ],
+      "license_expression": "BSD-3-Clause",
+      "license_classifiers": [
+        "License :: OSI Approved :: BSD License"
+      ],
+      "license_legacy": "",
+      "license_files": [
+        "LICENSE.md"
+      ],
+      "pypi_vulnerabilities": []
+    },
+    "idna": {
+      "version": "3.19",
+      "filename": "idna-3.19-py3-none-any.whl",
+      "sha256": "815e7be7a7806d54abb586dc943addc79e8b2ee16915059658cbeff4b1b43bf4",
+      "size": 68550,
+      "url": "https://files.pythonhosted.org/packages/57/b0/0e52c878c53f245edd3a11020f20979b3f490f245af532c7cae3027754b5/idna-3.19-py3-none-any.whl",
+      "requires_python": ">=3.9",
+      "requires_dist": [
+        "coverage >= 7.10.0 ; extra == \"all\"",
+        "hypothesis >= 6.141.1 ; extra == \"all\"",
+        "mypy >= 1.11.2 ; extra == \"all\"",
+        "pytest >= 8.3.2 ; extra == \"all\"",
+        "ruff >= 0.16.0 ; extra == \"all\"",
+        "ty >= 0.0.37 ; extra == \"all\""
+      ],
+      "provides_extra": [
+        "all"
+      ],
+      "license_expression": "BSD-3-Clause",
+      "license_classifiers": [],
+      "license_legacy": "",
+      "license_files": [
+        "LICENSE.md"
+      ],
+      "pypi_vulnerabilities": []
+    },
+    "iniconfig": {
+      "version": "2.3.0",
+      "filename": "iniconfig-2.3.0-py3-none-any.whl",
+      "sha256": "f631c04d2c48c52b84d0d0549c99ff3859c98df65b3101406327ecc7d53fbf12",
+      "size": 7484,
+      "url": "https://files.pythonhosted.org/packages/cb/b1/3846dd7f199d53cb17f49cba7e651e9ce294d8497c8c150530ed11865bb8/iniconfig-2.3.0-py3-none-any.whl",
+      "requires_python": ">=3.10",
+      "requires_dist": [],
+      "provides_extra": [],
+      "license_expression": "MIT",
+      "license_classifiers": [],
+      "license_legacy": "",
+      "license_files": [
+        "LICENSE"
+      ],
+      "pypi_vulnerabilities": []
+    },
+    "jiter": {
+      "version": "0.16.0",
+      "filename": "jiter-0.16.0-cp312-cp312-manylinux_2_17_aarch64.manylinux2014_aarch64.whl",
+      "sha256": "d5bf78d0e05e45cfdd66558893938d59afe3d1b1a824a202039b20e607d25a72",
+      "size": 335826,
+      "url": "https://files.pythonhosted.org/packages/88/6c/59bd309cab4460c54cf1079f3eb7fe7af6a4c895c5c957a53378693bad2b/jiter-0.16.0-cp312-cp312-manylinux_2_17_aarch64.manylinux2014_aarch64.whl",
+      "requires_python": ">=3.9",
+      "requires_dist": [],
+      "provides_extra": [],
+      "license_expression": "MIT",
+      "license_classifiers": [],
+      "license_legacy": "",
+      "license_files": [
+        "LICENSE"
+      ],
+      "pypi_vulnerabilities": []
+    },
+    "limits": {
+      "version": "5.8.0",
+      "filename": "limits-5.8.0-py3-none-any.whl",
+      "sha256": "ae1b008a43eb43073c3c579398bd4eb4c795de60952532dc24720ab45e1ac6b8",
+      "size": 60954,
+      "url": "https://files.pythonhosted.org/packages/b9/98/cb5ca20618d205a09d5bec7591fbc4130369c7e6308d9a676a28ff3ab22c/limits-5.8.0-py3-none-any.whl",
+      "requires_python": ">=3.10",
+      "requires_dist": [
+        "coredis<6,>=3.4.0; extra == 'async-redis'",
+        "deprecated>=1.2",
+        "memcachio>=0.3; extra == 'async-memcached'",
+        "motor<4,>=3; extra == 'async-mongodb'",
+        "packaging>=21",
+        "pymemcache<5.0.0,>3; extra == 'memcached'",
+        "pymongo<5,>4.1; extra == 'mongodb'",
+        "redis!=4.5.2,!=4.5.3,<8.0.0,>3; extra == 'redis'",
+        "redis!=4.5.2,!=4.5.3,>=4.2.0; extra == 'rediscluster'",
+        "typing-extensions",
+        "valkey>=6; extra == 'async-valkey'",
+        "valkey>=6; extra == 'valkey'"
+      ],
+      "provides_extra": [
+        "async-memcached",
+        "async-mongodb",
+        "async-redis",
+        "async-valkey",
+        "memcached",
+        "mongodb",
+        "redis",
+        "rediscluster",
+        "valkey"
+      ],
+      "license_expression": "MIT",
+      "license_classifiers": [
+        "License :: OSI Approved :: MIT License"
+      ],
+      "license_legacy": "",
+      "license_files": [
+        "LICENSE.txt"
+      ],
+      "pypi_vulnerabilities": []
+    },
+    "motor": {
+      "version": "3.7.1",
+      "filename": "motor-3.7.1-py3-none-any.whl",
+      "sha256": "8a63b9049e38eeeb56b4fdd57c3312a6d1f25d01db717fe7d82222393c410298",
+      "size": 74996,
+      "url": "https://files.pythonhosted.org/packages/01/9a/35e053d4f442addf751ed20e0e922476508ee580786546d699b0567c4c67/motor-3.7.1-py3-none-any.whl",
+      "requires_python": ">=3.9",
+      "requires_dist": [
+        "aiohttp; extra == 'docs'",
+        "aiohttp>=3.8.7; extra == 'test'",
+        "cffi>=1.17.0rc1; (python_version == '3.13') and extra == 'test'",
+        "furo==2024.8.6; extra == 'docs'",
+        "mockupdb; extra == 'test'",
+        "pymongo<5.0,>=4.9",
+        "pymongo[aws]<5,>=4.5; extra == 'aws'",
+        "pymongo[encryption]<5,>=4.5; extra == 'encryption'",
+        "pymongo[encryption]<5,>=4.5; extra == 'test'",
+        "pymongo[gssapi]<5,>=4.5; extra == 'gssapi'",
+        "pymongo[ocsp]<5,>=4.5; extra == 'ocsp'",
+        "pymongo[snappy]<5,>=4.5; extra == 'snappy'",
+        "pymongo[zstd]<5,>=4.5; extra == 'zstd'",
+        "pytest-asyncio; extra == 'test'",
+        "pytest>=7; extra == 'test'",
+        "readthedocs-sphinx-search~=0.3; extra == 'docs'",
+        "sphinx-rtd-theme<3,>=2; extra == 'docs'",
+        "sphinx<8,>=5.3; extra == 'docs'",
+        "tornado; extra == 'docs'",
+        "tornado>=5; extra == 'test'"
+      ],
+      "provides_extra": [
+        "aws",
+        "docs",
+        "encryption",
+        "gssapi",
+        "ocsp",
+        "snappy",
+        "test",
+        "zstd"
+      ],
+      "license_expression": "",
+      "license_classifiers": [
+        "License :: OSI Approved :: Apache Software License"
+      ],
+      "license_legacy": "Apache License                                   Version 2.0, January 2004                                http://www.apache.org/licenses/                   TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION                   1. Definitions.                      \"License\" shall mean the terms and conditions for use, reproduction,              and distribution as defined by Sections 1 through 9 of this document.                      \"Licensor\" shall mean the copyright owner or entity authorized by              the copyright owner that is granting the License.                      \"Legal Entity\" shall mean the union of the acting entity and all              other entities that control, are controlled by, or are under common              control with that entity. For the purposes of this definition,              \"control\" means (i) the power, direct or indirect, to cause the              direction or management of such entity, whether by contract or              otherwise, or (ii) ownership of fifty percent (50%) or more of the              outstanding shares, or (iii) beneficial ownership of such entity.                      \"You\" (or \"Your\") shall mean an individual or Legal Entity              exercising permissions granted by this License.                      \"Source\" form shall mean the preferred form for making modifications,              including but not limited to software source code, documentation              source, and configuration files.                      \"Object\" form shall mean any form resulting from mechanical              transformation or translation of a Source form, including but              not limited to compiled object code, generated documentation,              and conversions to other media types.                      \"Work\" shall mean the work of authorship, whether in Source or              Object form, made available under the License, as indicated by a              copyright notice that is included in or attached to the work              (an example is provided in the Appendix below).                      \"Derivative Works\" shall mean any work, whether in Source or Object              form, that is based on (or derived from) the Work and for which the              editorial revisions, annotations, elaborations, or other modifications              represent, as a whole, an original work of authorship. For the purposes              of this License, Derivative Works shall not include works that remain              separable from, or merely link (or bind by name) to the interfaces of,              the Work and Derivative Works thereof.                      \"Contribution\" shall mean any work of authorship, including              the original version of the Work and any modifications or additions              to that Work or Derivative Works thereof, that is intentionally              submitted to Licensor for inclusion in the Work by the copyright owner              or by an individual or Legal Entity authorized to submit on behalf of              the copyright owner. For the purposes of this definition, \"submitted\"              means any form of electronic, verbal, or written communication sent              to the Licensor or its representatives, including but not limited to              communication on electronic mailing lists, source code control systems,              and issue tracking systems that are managed by, or on behalf of, the              Licensor for the purpose of discussing and improving the Work, but              excluding communication that is conspicuously marked or otherwise              designated in writing by the copyright owner as \"Not a Contribution.\"                      \"Contributor\" shall mean Licensor and any individual or Legal Entity              on behalf of whom a Contribution has been received by Licensor and              subsequently incorporated within the Work.                   2. Grant of Copyright License. Subject to the terms and conditions of              this License, each Contributor hereby grants to You a perpetual,              worldwide, non-exclusive, no-charge, royalty-free, irrevocable              copyright license to reproduce, prepare Derivative Works of,              publicly display, publicly perform, sublicense, and distribute the              Work and such Derivative Works in Source or Object form.                   3. Grant of Patent License. Subject to the terms and conditions of              this License, each Contributor hereby grants to You a perpetual,              worldwide, non-exclusive, no-charge, royalty-free, irrevocable              (except as stated in this section) patent license to make, have made,              use, offer to sell, sell, import, and otherwise transfer the Work,              where such license applies only to those patent claims licensable              by such Contributor that are necessarily infringed by their              Contribution(s) alone or by combination of their Contribution(s)              with the Work to which such Contribution(s) was submitted. If You              institute patent litigation against any entity (including a              cross-claim or counterclaim in a lawsuit) alleging that the Work              or a Contribution incorporated within the Work constitutes direct              or contributory patent infringement, then any patent licenses              granted to You under this License for that Work shall terminate              as of the date such litigation is filed.                   4. Redistribution. You may reproduce and distribute copies of the              Work or Derivative Works thereof in any medium, with or without              modifications, and in Source or Object form, provided that You              meet the following conditions:                      (a) You must give any other recipients of the Work or                  Derivative Works a copy of this License; and                      (b) You must cause any modified files to carry prominent notices                  stating that You changed the files; and                      (c) You must retain, in the Source form of any Derivative Works                  that You distribute, all copyright, patent, trademark, and                  attribution notices from the Source form of the Work,                  excluding those notices that do not pertain to any part of                  the Derivative Works; and                      (d) If the Work includes a \"NOTICE\" text file as part of its                  distribution, then any Derivative Works that You distribute must                  include a readable copy of the attribution notices contained                  within such NOTICE file, excluding those notices that do not                  pertain to any part of the Derivative Works, in at least one                  of the following places: within a NOTICE text file distributed                  as part of the Derivative Works; within the Source form or                  documentation, if provided along with the Derivative Works; or,                  within a display generated by the Derivative Works, if and                  wherever such third-party notices normally appear. The contents                  of the NOTICE file are for informational purposes only and                  do not modify the License. You may add Your own attribution                  notices within Derivative Works that You distribute, alongside                  or as an addendum to the NOTICE text from the Work, provided                  that such additional attribution notices cannot be construed                  as modifying the License.                      You may add Your own copyright statement to Your modifications and              may provide additional or different license terms and conditions              for use, reproduction, or distribution of Your modifications, or              for any such Derivative Works as a whole, provided Your use,              reproduction, and distribution of the Work otherwise complies with              the conditions stated in this License.                   5. Submission of Contributions. Unless You explicitly state otherwise,              any Contribution intentionally submitted for inclusion in the Work              by You to the Licensor shall be under the terms and conditions of              this License, without any additional terms or conditions.              Notwithstanding the above, nothing herein shall supersede or modify              the terms of any separate license agreement you may have executed              with Licensor regarding such Contributions.                   6. Trademarks. This License does not grant permission to use the trade              names, trademarks, service marks, or product names of the Licensor,              except as required for reasonable and customary use in describing the              origin of the Work and reproducing the content of the NOTICE file.                   7. Disclaimer of Warranty. Unless required by applicable law or              agreed to in writing, Licensor provides the Work (and each              Contributor provides its Contributions) on an \"AS IS\" BASIS,              WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or              implied, including, without limitation, any warranties or conditions              of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A              PARTICULAR PURPOSE. You are solely responsible for determining the              appropriateness of using or redistributing the Work and assume any              risks associated with Your exercise of permissions under this License.                   8. Limitation of Liability. In no event and under no legal theory,              whether in tort (including negligence), contract, or otherwise,              unless required by applicable law (such as deliberate and grossly              negligent acts) or agreed to in writing, shall any Contributor be              liable to You for damages, including any direct, indirect, special,              incidental, or consequential damages of any character arising as a              result of this License or out of the use or inability to use the              Work (including but not limited to damages for loss of goodwill,              work stoppage, computer failure or malfunction, or any and all              other commercial damages or losses), even if such Contributor              has been advised of the possibility of such damages.                   9. Accepting Warranty or Additional Liability. While redistributing              the Work or Derivative Works thereof, You may choose to offer,              and charge a fee for, acceptance of support, warranty, indemnity,              or other liability obligations and/or rights consistent with this              License. However, in accepting such obligations, You may act only              on Your own behalf and on Your sole responsibility, not on behalf              of any other Contributor, and only if You agree to indemnify,              defend, and hold each Contributor harmless for any liability              incurred by, or claims asserted against, such Contributor by reason              of your accepting any such warranty or additional liability.                   END OF TERMS AND CONDITIONS                   APPENDIX: How to apply the Apache License to your work.                      To apply the Apache License to your work, attach the following              boilerplate notice, with the fields enclosed by brackets \"[]\"              replaced with your own identifying information. (Don't include              the brackets!)  The text should be enclosed in the appropriate              comment syntax for the file format. We also recommend that a              file or class name and description of purpose be included on the              same \"printed page\" as the copyright notice for easier              identification within third-party archives.                   Copyright [yyyy] [name of copyright owner]                   Licensed under the Apache License, Version 2.0 (the \"License\");           you may not use this file except in compliance with the License.           You may obtain a copy of the License at                       http://www.apache.org/licenses/LICENSE-2.0                   Unless required by applicable law or agreed to in writing, software           distributed under the License is distributed on an \"AS IS\" BASIS,           WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.           See the License for the specific language governing permissions and           limitations under the License.",
+      "license_files": [
+        "LICENSE"
+      ],
+      "pypi_vulnerabilities": []
+    },
+    "openai": {
+      "version": "3.6.0",
+      "filename": "openai-3.6.0-py3-none-any.whl",
+      "sha256": "508e2158bf971687f953b62e44b02f207792c815aac306816386d7ba34d37f5f",
+      "size": 1699841,
+      "url": "https://files.pythonhosted.org/packages/a1/94/805b87ecc951c49ec8f247f5e8eb324ab064bd2ad73b6a0e704dd49aa073/openai-3.6.0-py3-none-any.whl",
+      "requires_python": ">=3.10",
+      "requires_dist": [
+        "aiohttp>=3.14.3; extra == 'aiohttp'",
+        "anyio<5,>=4.10.0",
+        "botocore<2,>=1.40.0; extra == 'bedrock'",
+        "httpx2<3,>=2.7.0",
+        "jiter<1,>=0.16.0",
+        "numpy>=1; extra == 'datalib'",
+        "numpy>=2.0.2; extra == 'voice-helpers'",
+        "pandas>=1.2.3; extra == 'datalib'",
+        "pydantic!=2.0.*,!=2.1.*,!=2.2.*,!=2.3.*,<3,>=1.10.13",
+        "sniffio",
+        "sounddevice>=0.5.1; extra == 'voice-helpers'",
+        "typing-extensions<5,>=4.14",
+        "urllib3<3,>=2.7.0; extra == 'bedrock'",
+        "websockets<16,>=13; extra == 'realtime'"
+      ],
+      "provides_extra": [
+        "aiohttp",
+        "bedrock",
+        "datalib",
+        "realtime",
+        "voice-helpers"
+      ],
+      "license_expression": "Apache-2.0",
+      "license_classifiers": [
+        "License :: OSI Approved :: Apache Software License"
+      ],
+      "license_legacy": "",
+      "license_files": [
+        "LICENSE"
+      ],
+      "pypi_vulnerabilities": []
+    },
+    "packaging": {
+      "version": "26.3",
+      "filename": "packaging-26.3-py3-none-any.whl",
+      "sha256": "d7193f7c8e4e93f444fde0262bf90af30e16fa0ad0ad44cb553c87339b23cd1c",
+      "size": 129956,
+      "url": "https://files.pythonhosted.org/packages/63/34/ba1c580383c9eada3711951fef0795c80b829a078d72188184bcab9dd527/packaging-26.3-py3-none-any.whl",
+      "requires_python": ">=3.9",
+      "requires_dist": [],
+      "provides_extra": [],
+      "license_expression": "Apache-2.0 OR BSD-2-Clause",
+      "license_classifiers": [],
+      "license_legacy": "",
+      "license_files": [
+        "LICENSE",
+        "LICENSE.APACHE",
+        "LICENSE.BSD"
+      ],
+      "pypi_vulnerabilities": []
+    },
+    "pluggy": {
+      "version": "1.6.0",
+      "filename": "pluggy-1.6.0-py3-none-any.whl",
+      "sha256": "e920276dd6813095e9377c0bc5566d94c932c33b27a3e3945d8389c374dd4746",
+      "size": 20538,
+      "url": "https://files.pythonhosted.org/packages/54/20/4d324d65cc6d9205fabedc306948156824eb9f0ee1633355a8f7ec5c66bf/pluggy-1.6.0-py3-none-any.whl",
+      "requires_python": ">=3.9",
+      "requires_dist": [
+        "coverage; extra == \"testing\"",
+        "pre-commit; extra == \"dev\"",
+        "pytest-benchmark; extra == \"testing\"",
+        "pytest; extra == \"testing\"",
+        "tox; extra == \"dev\""
+      ],
+      "provides_extra": [
+        "dev",
+        "testing"
+      ],
+      "license_expression": "",
+      "license_classifiers": [
+        "License :: OSI Approved :: MIT License"
+      ],
+      "license_legacy": "MIT",
+      "license_files": [
+        "LICENSE"
+      ],
+      "pypi_vulnerabilities": []
+    },
+    "pyasn1": {
+      "version": "0.6.5",
+      "filename": "pyasn1-0.6.5-py3-none-any.whl",
+      "sha256": "4017b0fce125096b8573b39c989fdb1a4b19cf761e683398184550fea0e66587",
+      "size": 84807,
+      "url": "https://files.pythonhosted.org/packages/19/1f/3eefd5c84c35cae44549ce1c7f7e58f7945b34f5a6bce07a135438522073/pyasn1-0.6.5-py3-none-any.whl",
+      "requires_python": ">=3.8",
+      "requires_dist": [],
+      "provides_extra": [],
+      "license_expression": "",
+      "license_classifiers": [],
+      "license_legacy": "BSD-2-Clause",
+      "license_files": [
+        "LICENSE.rst"
+      ],
+      "pypi_vulnerabilities": []
+    },
+    "pyasn1-modules": {
+      "version": "0.4.2",
+      "filename": "pyasn1_modules-0.4.2-py3-none-any.whl",
+      "sha256": "29253a9207ce32b64c3ac6600edc75368f98473906e8fd1043bd6b5b1de2c14a",
+      "size": 181259,
+      "url": "https://files.pythonhosted.org/packages/47/8d/d529b5d697919ba8c11ad626e835d4039be708a35b0d22de83a269a6682c/pyasn1_modules-0.4.2-py3-none-any.whl",
+      "requires_python": ">=3.8",
+      "requires_dist": [
+        "pyasn1<0.7.0,>=0.6.1"
+      ],
+      "provides_extra": [],
+      "license_expression": "",
+      "license_classifiers": [
+        "License :: OSI Approved :: BSD License"
+      ],
+      "license_legacy": "BSD",
+      "license_files": [
+        "LICENSE.txt"
+      ],
+      "pypi_vulnerabilities": []
+    },
+    "pycparser": {
+      "version": "3.0",
+      "filename": "pycparser-3.0-py3-none-any.whl",
+      "sha256": "b727414169a36b7d524c1c3e31839a521725078d7b2ff038656844266160a992",
+      "size": 48172,
+      "url": "https://files.pythonhosted.org/packages/0c/c3/44f3fbbfa403ea2a7c779186dc20772604442dde72947e7d01069cbe98e3/pycparser-3.0-py3-none-any.whl",
+      "requires_python": ">=3.10",
+      "requires_dist": [],
+      "provides_extra": [],
+      "license_expression": "BSD-3-Clause",
+      "license_classifiers": [],
+      "license_legacy": "",
+      "license_files": [
+        "LICENSE"
+      ],
+      "pypi_vulnerabilities": []
+    },
+    "pydantic": {
+      "version": "2.14.0",
+      "filename": "pydantic-2.14.0-py3-none-any.whl",
+      "sha256": "15fab1bea6f1dc5003b54fc2ecab230c1fd1dbade2acd4addc52d81e32416d4b",
+      "size": 487109,
+      "url": "https://files.pythonhosted.org/packages/2d/eb/9146591cc819d040475bf7f2be786710c7f7eb8083693bf859728da2ca9c/pydantic-2.14.0-py3-none-any.whl",
+      "requires_python": ">=3.10",
+      "requires_dist": [
+        "annotated-types>=0.6.0",
+        "email-validator>=2.0.0; extra == 'email'",
+        "pydantic-core==2.50.0",
+        "typing-extensions>=4.16.0",
+        "typing-inspection>=0.4.4",
+        "tzdata; (platform_system == 'Windows') and extra == 'timezone'"
+      ],
+      "provides_extra": [
+        "email",
+        "timezone"
+      ],
+      "license_expression": "MIT",
+      "license_classifiers": [],
+      "license_legacy": "",
+      "license_files": [
+        "LICENSE"
+      ],
+      "pypi_vulnerabilities": []
+    },
+    "pydantic-core": {
+      "version": "2.50.0",
+      "filename": "pydantic_core-2.50.0-cp312-cp312-manylinux_2_17_aarch64.manylinux2014_aarch64.whl",
+      "sha256": "ae45853d25a23fba56681d2f9ed41f3e3f12f0a3b2393fefa08ff6406320a1f5",
+      "size": 2048432,
+      "url": "https://files.pythonhosted.org/packages/67/d4/e2808af12de4809dd6a4b532e3877baa5f1000df51bd8ebb8756450c6c92/pydantic_core-2.50.0-cp312-cp312-manylinux_2_17_aarch64.manylinux2014_aarch64.whl",
+      "requires_python": ">=3.10",
+      "requires_dist": [
+        "typing-extensions>=4.16.0"
+      ],
+      "provides_extra": [],
+      "license_expression": "MIT",
+      "license_classifiers": [],
+      "license_legacy": "",
+      "license_files": [
+        "LICENSE"
+      ],
+      "pypi_vulnerabilities": []
+    },
+    "pygments": {
+      "version": "2.21.0",
+      "filename": "pygments-2.21.0-py3-none-any.whl",
+      "sha256": "2363c69b61c4a97c838da3b130dcd6468f4848992b21a82f2a63ec34377137d9",
+      "size": 1250147,
+      "url": "https://files.pythonhosted.org/packages/71/46/17f022dd3e953bf20a04a028a21ec746d942f8d2af30fa0f124fa0e6a684/pygments-2.21.0-py3-none-any.whl",
+      "requires_python": ">=3.9",
+      "requires_dist": [
+        "colorama>=0.4.6; extra == 'windows-terminal'"
+      ],
+      "provides_extra": [
+        "plugins",
+        "windows-terminal"
+      ],
+      "license_expression": "BSD-2-Clause",
+      "license_classifiers": [],
+      "license_legacy": "",
+      "license_files": [
+        "AUTHORS",
+        "LICENSE"
+      ],
+      "pypi_vulnerabilities": []
+    },
+    "pyjwt": {
+      "version": "2.15.0",
+      "filename": "pyjwt-2.15.0-py3-none-any.whl",
+      "sha256": "7a3742debf6b879e912dbb9819ceec1594be812452b78c5f2e2dfc56564954f8",
+      "size": 33680,
+      "url": "https://files.pythonhosted.org/packages/e8/55/40e45bf052ee8ee12a4dfd785519660f8effa7b065442b91646ec6828619/pyjwt-2.15.0-py3-none-any.whl",
+      "requires_python": ">=3.9",
+      "requires_dist": [
+        "cryptography>=3.4.0; extra == \"crypto\"",
+        "typing_extensions>=4.0; python_version < \"3.11\""
+      ],
+      "provides_extra": [
+        "crypto"
+      ],
+      "license_expression": "MIT",
+      "license_classifiers": [],
+      "license_legacy": "",
+      "license_files": [
+        "AUTHORS.rst",
+        "LICENSE"
+      ],
+      "pypi_vulnerabilities": []
+    },
+    "pymongo": {
+      "version": "4.18.3",
+      "filename": "pymongo-4.18.3-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl",
+      "sha256": "e461bfca4861057929efa4215730b28b93b2adb4d07828d0b65475755bbf63f5",
+      "size": 1051430,
+      "url": "https://files.pythonhosted.org/packages/c1/40/e779ff3d9165316c35a2f9742a42b9c3e3a678e9e2a9f6fe4128b7c551eb/pymongo-4.18.3-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl",
+      "requires_python": ">=3.9",
+      "requires_dist": [
+        "backports-zstd>=1.0.0; (python_version < '3.14') and extra == 'zstd'",
+        "certifi>=2023.7.22; (os_name == 'nt' or sys_platform == 'darwin') and extra == 'encryption'",
+        "certifi>=2023.7.22; (os_name == 'nt' or sys_platform == 'darwin') and extra == 'ocsp'",
+        "cryptography>=47.0.0; extra == 'ocsp'",
+        "dnspython<3.0.0,>=2.7.0",
+        "furo==2025.12.19; extra == 'docs'",
+        "importlib-metadata>=7.0; (python_version < '3.13') and extra == 'test'",
+        "pykerberos>=1.2.4; (os_name != 'nt') and extra == 'gssapi'",
+        "pymongo-auth-aws<2.0.0,>=1.3.0; extra == 'aws'",
+        "pymongo-auth-aws<2.0.0,>=1.3.0; extra == 'encryption'",
+        "pymongocrypt<2.0.0,>=1.18.1; extra == 'encryption'",
+        "pyopenssl>=26.2.0; extra == 'ocsp'",
+        "pytest-asyncio>=0.24.0; extra == 'test'",
+        "pytest>=8.2; extra == 'test'",
+        "python-snappy>=0.7.3; extra == 'snappy'",
+        "readthedocs-sphinx-search~=0.3; extra == 'docs'",
+        "requests<3.0,>=2.23.0; extra == 'ocsp'",
+        "service-identity>=24.2.0; extra == 'ocsp'",
+        "sphinx-autobuild>=2024.10.3; extra == 'docs'",
+        "sphinx-rtd-theme<4,>=3.1.0; extra == 'docs'",
+        "sphinx<9,>=5.3; extra == 'docs'",
+        "sphinxcontrib-shellcheck<2,>=1.1.2; extra == 'docs'",
+        "winkerberos>=0.12.2; (os_name == 'nt') and extra == 'gssapi'"
+      ],
+      "provides_extra": [
+        "aws",
+        "docs",
+        "encryption",
+        "gssapi",
+        "ocsp",
+        "snappy",
+        "test",
+        "zstd"
+      ],
+      "license_expression": "Apache-2.0",
+      "license_classifiers": [],
+      "license_legacy": "",
+      "license_files": [
+        "LICENSE"
+      ],
+      "pypi_vulnerabilities": []
+    },
+    "pypdf": {
+      "version": "6.21.4",
+      "filename": "pypdf-6.21.4-py3-none-any.whl",
+      "sha256": "33e4fb41ca352810eb4e9838aa0d82d6888a5f8bf682f43e99cce5faa666255c",
+      "size": 410430,
+      "url": "https://files.pythonhosted.org/packages/3f/4b/77e8ad4ac42c9d93600f40541a50e9feb3a61d2bbee2d76f659346072051/pypdf-6.21.4-py3-none-any.whl",
+      "requires_python": ">=3.9",
+      "requires_dist": [
+        "Pillow>=8.0.0 ; extra == \"full\"",
+        "Pillow>=8.0.0 ; extra == \"image\"",
+        "PyCryptodome ; extra == \"cryptodome\"",
+        "arabic-reshaper ; extra == \"full\"",
+        "arabic-reshaper ; extra == \"rtl-text\"",
+        "brotli>=1.2.0 ; extra == \"brotli\"",
+        "brotli>=1.2.0 ; extra == \"full\"",
+        "cryptography>3.0 ; extra == \"crypto\"",
+        "cryptography>3.0 ; extra == \"full\"",
+        "flit ; extra == \"dev\"",
+        "fonttools ; extra == \"fonts\"",
+        "fonttools ; extra == \"full\"",
+        "myst_parser ; extra == \"docs\"",
+        "pip-tools ; extra == \"dev\"",
+        "pre-commit ; extra == \"dev\"",
+        "pytest-cov ; extra == \"dev\"",
+        "pytest-socket ; extra == \"dev\"",
+        "pytest-timeout ; extra == \"dev\"",
+        "pytest-xdist ; extra == \"dev\"",
+        "python-bidi ; extra == \"full\"",
+        "python-bidi ; extra == \"rtl-text\"",
+        "sphinx ; extra == \"docs\"",
+        "sphinx_rtd_theme ; extra == \"docs\"",
+        "typing_extensions >= 4.0; python_version < '3.11'",
+        "wheel ; extra == \"dev\""
+      ],
+      "provides_extra": [
+        "brotli",
+        "crypto",
+        "cryptodome",
+        "dev",
+        "docs",
+        "fonts",
+        "full",
+        "image",
+        "rtl-text"
+      ],
+      "license_expression": "BSD-3-Clause",
+      "license_classifiers": [],
+      "license_legacy": "",
+      "license_files": [
+        "LICENSE"
+      ],
+      "pypi_vulnerabilities": []
+    },
+    "pytest": {
+      "version": "9.1.1",
+      "filename": "pytest-9.1.1-py3-none-any.whl",
+      "sha256": "37a86b45efb9a47a61a36449063e8e18d0cab3161329fc099eb21783169c4f0c",
+      "size": 386536,
+      "url": "https://files.pythonhosted.org/packages/24/25/1de2678b631f5a49215c6c96fff41ba892b0a34df68d6d80292b1b48aa7f/pytest-9.1.1-py3-none-any.whl",
+      "requires_python": ">=3.10",
+      "requires_dist": [
+        "argcomplete; extra == \"dev\"",
+        "attrs>=19.2; extra == \"dev\"",
+        "colorama>=0.4; sys_platform == \"win32\"",
+        "exceptiongroup>=1; python_version < \"3.11\"",
+        "hypothesis>=3.56; extra == \"dev\"",
+        "iniconfig>=1.0.1",
+        "mock; extra == \"dev\"",
+        "packaging>=22",
+        "pluggy<2,>=1.5",
+        "pygments>=2.7.2",
+        "requests; extra == \"dev\"",
+        "setuptools; extra == \"dev\"",
+        "tomli>=1; python_version < \"3.11\"",
+        "xmlschema; extra == \"dev\""
+      ],
+      "provides_extra": [
+        "dev"
+      ],
+      "license_expression": "MIT",
+      "license_classifiers": [],
+      "license_legacy": "",
+      "license_files": [
+        "LICENSE"
+      ],
+      "pypi_vulnerabilities": []
+    },
+    "python-dotenv": {
+      "version": "1.2.3",
+      "filename": "python_dotenv-1.2.3-py3-none-any.whl",
+      "sha256": "904552145e8bfed22162c09dab1c2b9b54fefa7b23ba780f4f26ca0316b0f0d9",
+      "size": 22780,
+      "url": "https://files.pythonhosted.org/packages/0d/17/c5c6b53ddc18f297992099b3d9ec16c855c0ccc83263a21fe4d1c625ec6c/python_dotenv-1.2.3-py3-none-any.whl",
+      "requires_python": ">=3.10",
+      "requires_dist": [
+        "click>=5.0; extra == \"cli\""
+      ],
+      "provides_extra": [
+        "cli"
+      ],
+      "license_expression": "",
+      "license_classifiers": [],
+      "license_legacy": "BSD-3-Clause",
+      "license_files": [
+        "LICENSE"
+      ],
+      "pypi_vulnerabilities": []
+    },
+    "python-multipart": {
+      "version": "0.0.32",
+      "filename": "python_multipart-0.0.32-py3-none-any.whl",
+      "sha256": "ff6d3f776f16878c894e52e107296ffc890e913c611b1a4ec6c44e2821fe2e23",
+      "size": 30042,
+      "url": "https://files.pythonhosted.org/packages/e1/04/e8135ebd1ad02c56ec633277529b2602ff99ff634be76cdba5744cf554fd/python_multipart-0.0.32-py3-none-any.whl",
+      "requires_python": ">=3.10",
+      "requires_dist": [],
+      "provides_extra": [],
+      "license_expression": "Apache-2.0",
+      "license_classifiers": [
+        "License :: OSI Approved :: Apache Software License"
+      ],
+      "license_legacy": "",
+      "license_files": [
+        "LICENSE.txt"
+      ],
+      "pypi_vulnerabilities": []
+    },
+    "requests": {
+      "version": "2.34.2",
+      "filename": "requests-2.34.2-py3-none-any.whl",
+      "sha256": "2a0d60c172f83ac6ab31e4554906c0f3b3588d37b5cb939b1c061f4907e278e0",
+      "size": 73075,
+      "url": "https://files.pythonhosted.org/packages/a0/f4/c67b0b3f1b9245e8d266f0f112c500d50e5b4e83cb6f3b71b6528104182a/requests-2.34.2-py3-none-any.whl",
+      "requires_python": ">=3.10",
+      "requires_dist": [
+        "PySocks!=1.5.7,>=1.5.6; extra == \"socks\"",
+        "certifi>=2023.5.7",
+        "chardet<8,>=3.0.2; extra == \"use-chardet-on-py3\"",
+        "charset_normalizer<4,>=2",
+        "idna<4,>=2.5",
+        "urllib3<3,>=1.26"
+      ],
+      "provides_extra": [
+        "security",
+        "socks",
+        "use-chardet-on-py3"
+      ],
+      "license_expression": "",
+      "license_classifiers": [
+        "License :: OSI Approved :: Apache Software License"
+      ],
+      "license_legacy": "Apache-2.0",
+      "license_files": [
+        "LICENSE",
+        "NOTICE"
+      ],
+      "pypi_vulnerabilities": []
+    },
+    "slowapi": {
+      "version": "0.1.10",
+      "filename": "slowapi-0.1.10-py3-none-any.whl",
+      "sha256": "3acb61561dc9d687e3d3669362ff6a439de9ba44e2fed3a9c165da26b4b83e28",
+      "size": 14921,
+      "url": "https://files.pythonhosted.org/packages/c4/8b/1d359f38706b4097d9a943bf8bd22599f537de4cbaff1e622d3e3936e164/slowapi-0.1.10-py3-none-any.whl",
+      "requires_python": ">=3.7,<4.0",
+      "requires_dist": [
+        "limits (>=2.3)",
+        "redis (>=3.4.1,<4.0.0) ; extra == \"redis\""
+      ],
+      "provides_extra": [
+        "redis"
+      ],
+      "license_expression": "",
+      "license_classifiers": [
+        "License :: OSI Approved :: MIT License"
+      ],
+      "license_legacy": "MIT",
+      "license_files": [],
+      "pypi_vulnerabilities": []
+    },
+    "sniffio": {
+      "version": "1.3.1",
+      "filename": "sniffio-1.3.1-py3-none-any.whl",
+      "sha256": "2f6da418d1f1e0fddd844478f41680e794e6051915791a034ff65e5f100525a2",
+      "size": 10235,
+      "url": "https://files.pythonhosted.org/packages/e9/44/75a9c9421471a6c4805dbf2356f7c181a29c1879239abab1ea2cc8f38b40/sniffio-1.3.1-py3-none-any.whl",
+      "requires_python": ">=3.7",
+      "requires_dist": [],
+      "provides_extra": [],
+      "license_expression": "",
+      "license_classifiers": [
+        "License :: OSI Approved :: Apache Software License",
+        "License :: OSI Approved :: MIT License"
+      ],
+      "license_legacy": "MIT OR Apache-2.0",
+      "license_files": [
+        "LICENSE",
+        "LICENSE.APACHE2",
+        "LICENSE.MIT"
+      ],
+      "pypi_vulnerabilities": []
+    },
+    "starlette": {
+      "version": "1.6.0",
+      "filename": "starlette-1.6.0-py3-none-any.whl",
+      "sha256": "a86dd39d14bb45f85a3d18525215a9ef0cfd1f192ac793220e72598c90335f0c",
+      "size": 75969,
+      "url": "https://files.pythonhosted.org/packages/c8/cb/6a6a47d5b464bd08695d254f3da6e7986cc70c9fa5d778eda57538edfe56/starlette-1.6.0-py3-none-any.whl",
+      "requires_python": ">=3.10",
+      "requires_dist": [
+        "anyio<5,>=3.6.2",
+        "httpx2>=2.0.0; extra == 'full'",
+        "httpx<0.29.0,>=0.27.0; extra == 'full'",
+        "itsdangerous; extra == 'full'",
+        "jinja2; extra == 'full'",
+        "python-multipart>=0.0.18; extra == 'full'",
+        "pyyaml; extra == 'full'",
+        "typing-extensions>=4.10.0; python_version < '3.13'"
+      ],
+      "provides_extra": [
+        "full"
+      ],
+      "license_expression": "BSD-3-Clause",
+      "license_classifiers": [],
+      "license_legacy": "",
+      "license_files": [
+        "LICENSE.md"
+      ],
+      "pypi_vulnerabilities": []
+    },
+    "truststore": {
+      "version": "0.10.4",
+      "filename": "truststore-0.10.4-py3-none-any.whl",
+      "sha256": "adaeaecf1cbb5f4de3b1959b42d41f6fab57b2b1666adb59e89cb0b53361d981",
+      "size": 18660,
+      "url": "https://files.pythonhosted.org/packages/19/97/56608b2249fe206a67cd573bc93cd9896e1efb9e98bce9c163bcdc704b88/truststore-0.10.4-py3-none-any.whl",
+      "requires_python": ">= 3.10",
+      "requires_dist": [],
+      "provides_extra": [],
+      "license_expression": "MIT",
+      "license_classifiers": [],
+      "license_legacy": "",
+      "license_files": [
+        "LICENSE"
+      ],
+      "pypi_vulnerabilities": []
+    },
+    "typing-extensions": {
+      "version": "4.16.0",
+      "filename": "typing_extensions-4.16.0-py3-none-any.whl",
+      "sha256": "481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8",
+      "size": 45571,
+      "url": "https://files.pythonhosted.org/packages/49/d3/b8441a820a491ddfc024b0b0cf0393375b75ea13866d9c66727e54c2fc80/typing_extensions-4.16.0-py3-none-any.whl",
+      "requires_python": ">=3.9",
+      "requires_dist": [],
+      "provides_extra": [],
+      "license_expression": "PSF-2.0",
+      "license_classifiers": [],
+      "license_legacy": "",
+      "license_files": [
+        "LICENSE"
+      ],
+      "pypi_vulnerabilities": []
+    },
+    "typing-inspection": {
+      "version": "0.4.4",
+      "filename": "typing_inspection-0.4.4-py3-none-any.whl",
+      "sha256": "65b8397ba37ccbce054456aaccddfc91e6e3083c92824df348d96ca832f3f147",
+      "size": 14750,
+      "url": "https://files.pythonhosted.org/packages/67/81/4add07e5172b7ac40d8ed5ff580409a7801a4fe26d529bdd915401dabfbe/typing_inspection-0.4.4-py3-none-any.whl",
+      "requires_python": ">=3.10",
+      "requires_dist": [
+        "typing-extensions>=4.15.0"
+      ],
+      "provides_extra": [],
+      "license_expression": "MIT",
+      "license_classifiers": [],
+      "license_legacy": "",
+      "license_files": [
+        "LICENSE"
+      ],
+      "pypi_vulnerabilities": []
+    },
+    "urllib3": {
+      "version": "2.8.0",
+      "filename": "urllib3-2.8.0-py3-none-any.whl",
+      "sha256": "0cf3cae568d36aa9576b28dfb35f11328f1cb974ca7647d9475ebb86c75ac6e3",
+      "size": 135717,
+      "url": "https://files.pythonhosted.org/packages/92/9d/c4e665119135114480843e7ab388fa94d8480650450e6f8e26b70d323a4c/urllib3-2.8.0-py3-none-any.whl",
+      "requires_python": ">=3.10",
+      "requires_dist": [
+        "backports-zstd>=1.0.0; (python_version < '3.14') and extra == 'zstd'",
+        "brotli>=1.2.0; (platform_python_implementation == 'CPython') and extra == 'brotli'",
+        "brotlicffi>=1.2.0.0; (platform_python_implementation != 'CPython') and extra == 'brotli'",
+        "h2<5,>=4; extra == 'h2'",
+        "pysocks!=1.5.7,<2.0,>=1.5.6; extra == 'socks'"
+      ],
+      "provides_extra": [
+        "brotli",
+        "h2",
+        "socks",
+        "zstd"
+      ],
+      "license_expression": "MIT",
+      "license_classifiers": [],
+      "license_legacy": "",
+      "license_files": [
+        "LICENSE.txt"
+      ],
+      "pypi_vulnerabilities": []
+    },
+    "uvicorn": {
+      "version": "0.52.4",
+      "filename": "uvicorn-0.52.4-py3-none-any.whl",
+      "sha256": "f86e41a149d7d05a9969337e3946a9c171c06a5d42680896daaba624aeac8da1",
+      "size": 79871,
+      "url": "https://files.pythonhosted.org/packages/f1/79/4a20b54ab0491485ccd8c077db2d39187c7f12b3e15485d38a7be37c81b4/uvicorn-0.52.4-py3-none-any.whl",
+      "requires_python": ">=3.10",
+      "requires_dist": [
+        "click>=7.0",
+        "h11>=0.8",
+        "httptools>=0.8.0; extra == 'standard'",
+        "python-dotenv>=0.13; extra == 'standard'",
+        "pyyaml>=5.1; extra == 'standard'",
+        "typing-extensions>=4.0; python_version < '3.11'",
+        "uvloop>=0.15.1; (sys_platform != 'win32' and (sys_platform != 'cygwin' and platform_python_implementation != 'PyPy')) and extra == 'standard'",
+        "watchfiles>=0.20; extra == 'standard'",
+        "websockets>=13.0; extra == 'standard'"
+      ],
+      "provides_extra": [
+        "standard"
+      ],
+      "license_expression": "BSD-3-Clause",
+      "license_classifiers": [],
+      "license_legacy": "",
+      "license_files": [
+        "LICENSE.md"
+      ],
+      "pypi_vulnerabilities": []
+    },
+    "websockets": {
+      "version": "16.1.1",
+      "filename": "websockets-16.1.1-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl",
+      "sha256": "8087e82f842609734c9b5a1330464f8e94e346ba0e18c832c08bafa4b0d63c15",
+      "size": 188374,
+      "url": "https://files.pythonhosted.org/packages/6f/79/4ff9dcc1bb46f6b4c536936dde1fd60f9b564f3304307274db97f4c9496d/websockets-16.1.1-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl",
+      "requires_python": ">=3.10",
+      "requires_dist": [],
+      "provides_extra": [],
+      "license_expression": "BSD-3-Clause",
+      "license_classifiers": [],
+      "license_legacy": "",
+      "license_files": [
+        "LICENSE"
+      ],
+      "pypi_vulnerabilities": []
+    },
+    "wrapt": {
+      "version": "2.4.0",
+      "filename": "wrapt-2.4.0-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl",
+      "sha256": "39cd68df4dff79f5336f9c745c06259d204bcb42d504040c9c91eac9e2abb39c",
+      "size": 229004,
+      "url": "https://files.pythonhosted.org/packages/08/75/c8dfba5e0caf17cd0718a0cbbe76cb85e637a2d65183fb728232419f6fca/wrapt-2.4.0-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl",
+      "requires_python": ">=3.9",
+      "requires_dist": [
+        "pytest; extra == \"dev\"",
+        "setuptools; extra == \"dev\""
+      ],
+      "provides_extra": [
+        "dev"
+      ],
+      "license_expression": "BSD-2-Clause",
+      "license_classifiers": [],
+      "license_legacy": "",
+      "license_files": [
+        "LICENSE"
+      ],
+      "pypi_vulnerabilities": []
+    }
+  }
+}
