@@ -148,6 +148,7 @@ async def _with_m03_db(coro_fn, *, setup_indexes: bool = True):
             app.state.limiter.enabled = False
 
         with ExitStack() as stack:
+            stack.enter_context(patch.dict(os.environ, _ENV_OVERRIDES))
             for col_attr, name in (
                 ("users_collection", "users"),
                 ("knowledge_bases_collection", "knowledge_bases"),
