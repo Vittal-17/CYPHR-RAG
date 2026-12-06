@@ -7,8 +7,8 @@ import os
 
 import pytest
 
-from app.domains.chat_answers import ABSTENTION, CLARIFICATION, CONDENSE_INSTRUCTIONS, PARTIAL_NOTICE
-from app.domains.retrieval import COMPARISON_CANDIDATES, MAX_CONTEXT_BYTES, RetrievalService, comparison_sources, comparison_topics, evidence_cost
+from app.domains.chat_answers import ABSTENTION, CLARIFICATION, CONDENSE_INSTRUCTIONS, PARTIAL_NOTICE, ChatAnswer, Citation
+from app.domains.retrieval import COMPARISON_CANDIDATES, MAX_CONTEXT_BYTES, RetrievalService, comparison_answer, comparison_sources, comparison_topics, evidence_cost
 from tests.evals.adapters import ATLAS_URI, EXCLUSIONS, SCOPE, FixtureEmbedding, Trace, corpus_store, fixtures, service
 from tests.evals.protocol import ProtocolFixture, completion
 from tests.evals.scoring import fixture_claim_support
@@ -285,3 +285,55 @@ def test_filename_only_comparison_can_report_available_passage_without_inventing
     result, trace, *_ = asyncio.run(evaluate("Compare shift-memo.pdf and service-log.pdf.", evidence, zero_from=1))
     assert result.state == "partial_answer" and [citation.chunk_id for citation in result.citations] == ["left"]
     assert len(trace.searches) == 1
+
+
+def comparison_rows(station_text):
+    return [
+        {
+            "doc_id": "policy", "chunk_id": "policy-2", "filename": "Field Handbook.pdf",
+            "text": "The storm muster point is the western gangway, aft of the bridge.",
+        },
+        {
+            "doc_id": "station", "chunk_id": "station-1", "filename": "Tern Station Operations.pdf",
+            "text": station_text,
+        },
+    ]
+
+
+def comparison_claim_answer():
+    citations = (
+        Citation("C1", "policy", "policy-2", "Field Handbook.pdf", 1, 1, "The storm muster point."),
+        Citation("C2", "station", "station-1", "Tern Station Operations.pdf", 4, 4, "Station description."),
+    )
+    return ChatAnswer("Both sources were reviewed. [C1] [C2]", "answer", citations)
+
+
+COMPARISON_QUESTION = "Compare the storm muster point at Tern Station against the field handbook."
+COMPARISON_FILES = ["Field Handbook.pdf", "Tern Station Operations.pdf"]
+
+
+def test_comparison_requires_a_topical_position_from_every_named_file():
+    rows = comparison_rows("Tern Station is a floating research platform in Alder Bay.")
+    result = comparison_answer(
+        comparison_claim_answer(), COMPARISON_QUESTION, COMPARISON_FILES,
+        rows=rows, topics=comparison_topics(COMPARISON_QUESTION, COMPARISON_FILES),
+    )
+    assert result.state == "partial_answer" and result.response.endswith(PARTIAL_NOTICE)
+
+
+def test_comparison_stays_complete_when_every_named_file_carries_the_topic():
+    rows = comparison_rows("The storm muster point at Tern Station is the northern buoy.")
+    result = comparison_answer(
+        comparison_claim_answer(), COMPARISON_QUESTION, COMPARISON_FILES,
+        rows=rows, topics=comparison_topics(COMPARISON_QUESTION, COMPARISON_FILES),
+    )
+    assert result.state == "answer" and not result.response.endswith(PARTIAL_NOTICE)
+
+
+def test_comparison_without_named_files_is_unaffected_by_the_position_rule():
+    rows = comparison_rows("Tern Station is a floating research platform in Alder Bay.")
+    result = comparison_answer(
+        comparison_claim_answer(), COMPARISON_QUESTION, [],
+        rows=rows, topics=comparison_topics(COMPARISON_QUESTION, COMPARISON_FILES),
+    )
+    assert result.state == "answer"

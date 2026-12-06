@@ -261,18 +261,46 @@ def comparison_sources(rows, topics, filenames, *, costs=None, budget=None):
     return sources
 
 
-def comparison_answer(answer, query, filenames):
+def comparison_covers(rows, topics, filenames):
+    """Named files whose own passages carry the compared topic.
+
+    A file's name words are discounted, so a passage that merely restates what
+    the file is about cannot stand in for the position the turn requests.
+    """
+    all_stems = {topical_stem(topic) for topic in topics}
+    covered = set()
+    for filename in filenames:
+        name_stems = {topical_stem(word) for word in comparison_words(filename)}
+        stems = all_stems - name_stems
+        if len(stems) < 2:
+            stems = all_stems
+        for row in rows:
+            if row.get("filename") == filename and len(topical_words(row.get("text", "")) & stems) >= 2:
+                covered.add(filename)
+                break
+    return covered
+
+
+def comparison_answer(answer, query, filenames, *, rows=None, topics=None):
     if answer.state != "answer":
         return answer
     query = normalized(query)
+    comparison = bool(COMPARISON.search(query) or SOURCE_COMPARISON.search(query))
     needs_named = (
-        len(filenames) > 1 and (COMPARISON.search(query) or SOURCE_COMPARISON.search(query))
+        len(filenames) > 1 and comparison
         and not set(filenames).issubset(citation.filename for citation in answer.citations)
     )
     needs_distinct = SOURCE_COMPARISON.search(query) and len(filenames) != 1 and len({
         citation.doc_id for citation in answer.citations
     }) < 2
-    if needs_named or needs_distinct:
+    # A citation from a named file does not by itself supply that file's
+    # requested position: the passage must also carry the compared topic.
+    named_rows = [row for row in rows or () if isinstance(row.get("filename"), str)]
+    needs_position = (
+        len(filenames) > 1 and comparison and bool(named_rows and topics)
+        and not set(filenames).issubset(comparison_covers(named_rows, topics, filenames))
+    )
+    if needs_named or needs_distinct or needs_position:
         return replace(answer, state="partial_answer", response=f"{answer.response}\n\n{PARTIAL_NOTICE}")
     return answer
 
@@ -539,7 +567,11 @@ class RetrievalService:
         options = {"context_budget": budget, "comparison_terms": topics}
         results = self.select_evidence(candidates, filenames, identifiers, limit, **options)
         covered = comparison_sources(results, topics, filenames)
-        if len(covered) < max(2, len(filenames)):
+        covered_files = comparison_covers(results, topics, filenames) if filenames else set()
+        if len(covered) < max(2, len(filenames)) or not set(filenames) <= covered_files:
+            # A named file counts as covered only when its own passage carries
+            # the compared topic; two topical sources in one file are not two
+            # requested positions.
             # Exclude a source already represented by a topical passage. Keep
             # every existing tenant, KB, provenance and document restriction.
             extra_filters = dict(filters)
@@ -725,7 +757,9 @@ class RetrievalService:
                 temperature=0.2, max_completion_tokens=MAX_COMPLETION_TOKENS,
             )
         result = validate_completion(response, evidence)
-        return comparison_answer(result, query, current_filenames or filenames) if self._comparison_coverage else result
+        return comparison_answer(
+            result, query, current_filenames or filenames, rows=results, topics=topics,
+        ) if self._comparison_coverage else result
 
     async def generate_auto_title(self, query: str) -> str:
         """Generates a short punchy title based on the first query."""
