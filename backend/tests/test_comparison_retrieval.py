@@ -8,7 +8,7 @@ import os
 import pytest
 
 from app.domains.chat_answers import ABSTENTION, CLARIFICATION, CONDENSE_INSTRUCTIONS, PARTIAL_NOTICE
-from app.domains.retrieval import COMPARISON_CANDIDATES, MAX_CONTEXT_BYTES, RetrievalService, evidence_cost
+from app.domains.retrieval import COMPARISON_CANDIDATES, MAX_CONTEXT_BYTES, RetrievalService, comparison_sources, comparison_topics, evidence_cost
 from tests.evals.adapters import ATLAS_URI, EXCLUSIONS, SCOPE, FixtureEmbedding, Trace, corpus_store, fixtures, service
 from tests.evals.protocol import ProtocolFixture, completion
 from tests.evals.scoring import fixture_claim_support
@@ -122,6 +122,21 @@ def test_comparison_recovers_a_conflicting_source_crowded_out_of_dense_top_six(m
     assert primary["queryVector"] == supplement["queryVector"]
     assert (embedding.queries, model.calls) == (1, 1)
     assert sum(map(evidence_cost, trace.rows)) <= MAX_CONTEXT_BYTES
+
+
+def test_comparison_topic_match_survives_inflection():
+    topics = comparison_topics("Compare the north catwalk closing threshold.", [])
+    rows = [
+        {"doc_id": "crane", "filename": "crane.pdf", "text": "The northern catwalk shuts once gusts pass 41 knots."},
+        {"doc_id": "glass", "filename": "glass.pdf", "text": "The window latches are inspected every spring."},
+    ]
+    assert comparison_sources(rows, topics, [], costs=[1, 1], budget=10) == {"crane": 0}
+
+
+def test_comparison_topic_stems_do_not_match_unrelated_words():
+    topics = comparison_topics("Compare the wind limit with the gust ceiling.", [])
+    rows = [{"doc_id": "yard", "filename": "yard.pdf", "text": "The windows open onto the eastern yard."}]
+    assert comparison_sources(rows, topics, []) == {}
 
 
 def test_comparison_reports_partial_with_eligible_source_but_no_eligible_alternative():

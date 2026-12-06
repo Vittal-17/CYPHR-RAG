@@ -212,20 +212,38 @@ def comparison_topics(query, filenames):
     return comparison_words(query) - COMPARISON_FRAMING
 
 
+# Light inflection stripping so one concept's paraphrase compares equal:
+# "western" matches "west", "gusts" matches "gust". Stems are only compared
+# against other stems, never used for identifiers or scope.
+TOPICAL_SUFFIXES = ("ern", "ing", "ed", "es", "s")
+
+
+def topical_stem(word):
+    for suffix in TOPICAL_SUFFIXES:
+        if word.endswith(suffix) and len(word) - len(suffix) >= 4:
+            word = word[: -len(suffix)]
+            break
+    return word[:-1] if word.endswith("e") and len(word) >= 5 else word
+
+
 def comparison_words(text):
     return set(re.findall(r"[^\W_]{3,}", normalized(text)))
+
+
+def topical_words(text):
+    return {topical_stem(word) for word in comparison_words(text)}
 
 
 def comparison_sources(rows, topics, filenames, *, costs=None, budget=None):
     """Find distinct topical sources for context coverage, independent of claim support."""
     if len(topics) < 2:
         return {}
+    stems = {topical_stem(topic) for topic in topics}
     sources = {}
     for index, row in enumerate(rows):
         if costs is not None and costs[index] > budget:
             continue
-        words = comparison_words(row["text"])
-        if len(words & topics) >= 2:
+        if len(topical_words(row["text"]) & stems) >= 2:
             source = row["filename"] if filenames else row.get("doc_id")
             if source is not None:
                 sources.setdefault(source, index)
@@ -546,7 +564,8 @@ class RetrievalService:
         # A READY named source can still lack eligible passages. Permit
         # supported partial claims while retaining exact ID requirements.
         if len(topics) >= 2:
-            candidates = [row for row in candidates if len(comparison_words(row["text"]) & topics) >= 2]
+            stems = {topical_stem(topic) for topic in topics}
+            candidates = [row for row in candidates if len(topical_words(row["text"]) & stems) >= 2]
         return self.select_evidence(candidates, [], identifiers, limit, context_budget=budget)
 
     async def generate_chat_response(
