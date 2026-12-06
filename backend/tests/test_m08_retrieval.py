@@ -32,9 +32,15 @@ def row(chunk_id, text, filename="field.pdf", score=0.9, **extra):
     ("Compare test and bio.", ["test.pdf", "bio.pdf"]),
     ("Use the CAFE\u0301.pdf", ["Café.pdf"]),
     ("Use the guide", []),
+    # A content phrase that coincides with a filename stem must not scope the
+    # turn to that file (D-11/Q35); it binds only with file intent.
+    ("What does the policy say about reading room access for the night staff?", []),
+    ("Is the reading room open to night staff?", []),
+    ("Summarise the reading room", ["reading room.pdf"]),
+    ("What does the reading room file say?", ["reading room.pdf"]),
 ])
 def test_filename_boundaries_and_multiple_matches(query, expected):
-    names = ["test.pdf", "bio.pdf", "Café.pdf", "staff_guide.pdf", "field_guide.pdf"]
+    names = ["test.pdf", "bio.pdf", "Café.pdf", "staff_guide.pdf", "field_guide.pdf", "reading room.pdf"]
     assert match_target_documents(query, names) == expected
 
 

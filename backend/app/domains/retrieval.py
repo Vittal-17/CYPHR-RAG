@@ -57,6 +57,10 @@ DOCUMENT_ALIASES = (
     {"transcript", "grades", "marks"}, {"paper", "article", "publication", "thesis"},
 )
 COMPARISON = re.compile(r"\b(?:compare|contrast|disagree(?:ment)?|conflicting|differ(?:ence)? between)\b")
+FILE_INTENT = re.compile(
+    r"\b(?:summari[sz]e|review|open|read|outline|compare|contrast|file|files|document|documents"
+    r"|pdf|attachment|spreadsheet)\b"
+)
 SOURCE_COMPARISON = re.compile(r"\b(?:both|each|the two)\s+(?:of the\s+)?(?:sources|reports|documents|files)\b")
 COMPARISON_FRAMING = frozenset("""
     about according and are attribution between both can compare conflicting contrast could differences
@@ -102,9 +106,16 @@ def match_target_documents(query: str, all_filenames: list[str]) -> list[str]:
     stems = {
         name: lower.rsplit(".", 1)[0] for name, lower in filenames.items() if name not in direct
     }
-    matches = direct + [
-        name for name, stem in stems.items() if len(stem) >= 3 and re.search(document_stem_pattern(stem), remaining)
-    ]
+    if COMPARISON.search(remaining):
+        matches = direct + [
+            name for name, stem in stems.items() if len(stem) >= 3 and re.search(document_pattern(stem), remaining)
+        ]
+    elif FILE_INTENT.search(remaining):
+        matches = direct + [
+            name for name, stem in stems.items() if len(stem) >= 3 and re.search(document_stem_pattern(stem, explicit=True), remaining)
+        ]
+    else:
+        matches = direct
     if matches:
         return matches
 
