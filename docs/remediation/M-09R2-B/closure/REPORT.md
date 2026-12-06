@@ -1,0 +1,48 @@
+# M-08 and M-09 closure evidence
+
+**2 December 2026. Both milestones remain open.** This local increment fixes the missing synthesis marker on both recorded completions, removes obsolete history for a narrowly recognized topic switch, and gives ordinary evidence-first protocol failures distinct user-facing text. No hosted calls were made. Cumulative promotion remains blocked by the original frozen gate and outstanding independent evidence. [Incremental patch](M-09R2-B-incremental.patch) · [Verification record](VERIFICATION.json) · [Binding closure matrix](../../M-08-M-09-CLOSURE-01/ACCEPTANCE-MATRIX.md)
+
+## Offline corrections and observed live results
+
+- **Synthesis.** The server recognizes a single explicit total-count question comparing two currently named, eligible documents before reading the completion. A single unmarked complete claim may be recognized as synthesis when both documents have valid exact-span references, the quoted sentences give an item count for each of two distinct subjects, and the total and any breakdown agree with those counts. The two recorded rejections, attempts 26 and 27, now render the total of 10 with both original citations. The other 14 candidate completions replayed identically. Fresh controls reject bad spans, swapped values, wrong totals, invalid kinds, duplicate references and unmarked cross-source positions. Existing explicit synthesis still validates with distinct sources, and separate positions retain server-owned source labels. Exact spans and a checked sum leave broader entailment, conditions and interpretation for semantic review.
+- **Topic selection.** On the recognized singular-follow-up form, a latest substantive user turn that explicitly selects a topic becomes the generation history boundary. The mixed-turn input now carries the copper selection alone with the same question and eligible evidence. The saved request and source routing remain intact. The assistant-list reference request is byte-identical to its live input. Independent controls preserve current-turn details and older context for plural requests and legitimate list references. The new rule covers a narrow English construction. The model's response to the revised mixed-turn input is unmeasured.
+- **Protocol failure.** Ordinary evidence-first output that fails validation now displays “I couldn't generate a valid answer. Please try again.” It retains the empty citations, abstain API state and internal protocol-rejection reason. Genuine evidence insufficiency retains its own text and reason. Beta and legacy validation retain their existing response contract.
+- **Historical study.** The archived source snapshot reproduced all 32 stored outcomes and verified their request and response hashes. Live provisional correctness stays 12/16 per policy, and candidate state agreement stays 14/16. Both live candidate synthesis rejections and the mixed-turn partials remain in the review packets. There are 32 blinded question and 32 blinded claim records. The packets, receipt, ratings, custody map and journal were preserved byte for byte. Independent semantic grades and adjudication remain pending. [Historical study](../paired-comparison/REPORT.md) · [Blinded questions](/home/vittal/Projects/CYPHR-RAG/.m09r2b-paired-private/review/blinded-questions.jsonl) · [Blinded claims](/home/vittal/Projects/CYPHR-RAG/.m09r2b-paired-private/review/blinded-claims.jsonl)
+
+## Archived quota reconciliation
+
+In 29 of 31 adjacent header intervals, the decrease in tokens remaining equaled the preceding response's reported usage. The exceptions were attempts 17→18 and 20→21, where the quota balance fell by 1,577 tokens after each zero-usage response. All 31 request-balance intervals decreased by one. The token headers fell by 40,788 across those intervals, compared with 37,634 reported for attempts 1–31. Attempt 32 reported 1,060 tokens and has no following header. The 3,154-token discrepancy has unknown attribution on the shared-IP meter. The published 20,391 versus 18,303 comparison remains provider-reported usage. These records establish neither the exact cost of an individual request nor the cause of the missing usage. The 262,144-token local reservation and zero-spend route record remain intact. [Metering arithmetic](VERIFICATION.json) · [Private receipt](/home/vittal/Projects/CYPHR-RAG/.m09r2b-paired-private/review/receipt.json)
+
+## Frozen comparison against committed HEAD
+
+Both engine commands exited 1 at each checkpoint. Every protocol ran 54 cases and 10 isolation probes with zero isolation violations. The clean HEAD report digests match the closure audit. The incremental patch changes three paths over the previously studied candidate. Against HEAD `03bea108751c0cec156f372fa6d5f710d6dbd486`, the cumulative runtime delta includes the earlier retrieval/routing changes and the ordinary evidence-first policy wired through the lifecycle. The M-09R2-A prompt adapter remains a historical comparison arm. No frozen fixture, scoring rule, comparator logic or threshold changed in this increment. The earlier wrapper still injects the candidate through the existing runner. [HEAD audit](../../M-08-M-09-CLOSURE-01/REPORT.md) · [Full diagnostic and case deltas](VERIFICATION.json)
+
+| Metric, same on offline and Atlas | HEAD | Prior candidate | Corrected candidate |
+| --- | ---: | ---: | ---: |
+| V2 frozen diagnostics | 11 | 63 | 63 |
+| V2 Recall@6 and @12 | .9896 | .9167 | .9167 |
+| V2 MRR | .9688 | .8958 | .8958 |
+| V2 strict routing accuracy | .6667 | .5000 | .5000 |
+| V2 citation precision | 51/60 | 50/59 | 50/59 |
+| V2 citation recall | 51/64 | 50/64 | 50/64 |
+| V2 clean abstention recall | 3/6 | 3/6 | 3/6 |
+| V1 negative-control diagnostics | 127 | 173 | 186 |
+
+V2 deterministic digests are identical to the prior candidate. The 52 additional v2 diagnostic keys relative to HEAD predate this increment. V1 still records 53 protocol rejections and one clarification in the candidate. Its legacy rubric matches the old insufficiency sentence to count abstentions. The new wording adds 13 diagnostic keys, changes values on 26 existing keys and yields an additional absolute V1 abstention-recall miss. Genuine evidence abstentions in V1 remain zero.
+
+## Remaining M-08 blockers
+
+- The frozen candidate changes ranked evidence on five follow-ups relative to HEAD. `follow-01` drops `lab2` and `follow-02` drops `lab3` under the strict utility fallback. `follow-03` clarifies with one established document where HEAD ranked and cited `signal1`. `follow-04` keeps its required citation after a ranking change. `follow-05` retains the expected passage while strict routing remains disputed. The `compare-01` named-file label also needs an independent ruling.
+- The bounded candidate-window and lexical-admission losses remain. The development fallback and dual-query arms recovered a known subject but also imported stale or ambiguous history. The hybrid delivery decision, per-model context fit, additional scope and legacy chunking/migration controls, and end-to-end retrieval evidence on a pinned target stack remain open. Candidate Recall and MRR clear their absolute floors while the frozen relative regressions persist. [Retrieval ablation and blockers](../../M-08R2-A/R2/REPORT.md) · [Routing counterexamples](../../M-08R2-A/R1/REPORT.md)
+
+## Remaining M-09 blockers
+
+- Frozen V2 citation precision is .8475 vs .92, recall .7813 vs .85, and unsupported citation rate .1525 vs .05. Clean evidence abstention recall is .50 vs .95 and precision .30 vs .90. Abstentions carried no citations. Remaining fixture failures include missing or irrelevant passages in `cite-04`, avoidable refusals where evidence was present, and nonresponsive citations in `none-01`, `none-02` and `none-04`.
+- Hosted semantic evidence still has mixed-turn partials, the prior ambiguity and qualifier failures, and unresolved `conflict-02` wording. The replay supplies structural evidence for two recorded answers. The .95 claim-faithfulness and .88 semantic-correctness floors require independent atomic and question grades, including the assigned-source value and each material condition. Target model identity, tokenizer fit, capability handling and semantic injection resistance still need evidence.
+- The approved plan still needs independently authored and frozen unseen cases, at least 100 with the existing category minima, two complete runs per pinned stack, two blinded reviewers, agreement checks and adjudication. Owner disposition of the red original comparisons and disputed labels is outstanding. M-08 precedes M-09 for acceptance. [Independent acceptance requirements](../../M-08-M-09-JV/acceptance-v1.1/AMENDMENT.md)
+
+## Local verification
+
+The final affected selection passed 269 tests without skips using Python 3.14.10, dotenv disabled, synthetic providers and loopback-only MongoDB. The previously interrupted privacy and conversation selection passed 52 tests, including published evidence and idempotent persistence on Atlas Local. The exact-role beta workflow passed after starting the existing disposable fixture's replica set and matching search process. Two sealed paired-harness tests passed in the archived source copy. All 26 protected hashes and the separate frozen gate inventory matched. The PDF chunking scorecard reproduced byte for byte. Browser flows, the full CI and build matrix, managed Atlas and target-stack integrations were outside this rerun.
+
+The patch paths are `backend/app/domains/chat_answers.py`, `backend/app/domains/evidence_first.py` and `backend/tests/test_m09r2b_generation.py`. Forward and reverse application checks passed. The index is empty. This is the independent-review stop point.

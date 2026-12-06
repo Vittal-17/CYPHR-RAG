@@ -1,0 +1,713 @@
+{
+  "audit_metadata": {
+    "project": "CYPHR-RAG",
+    "branch": "feat/enterprise-security-dual-auth",
+    "commit_sha": "8295d4e3a6bb671e3664d80ae24fd9ad33214fa9",
+    "audit_date": "2026-11-25",
+    "advisory_verification_date": "2026-11-25",
+    "total_findings": 34,
+    "counts_by_severity": {
+      "CRITICAL": 2,
+      "HIGH": 14,
+      "MEDIUM": 16,
+      "LOW": 1,
+      "ENHANCEMENT": 1
+    }
+  },
+  "findings": [
+    {
+      "id": "SEC-001",
+      "title": "Broad Vercel Origin Regex and Unbound/Unverified CSRF Validation",
+      "domain": "SEC-01",
+      "severity": "CRITICAL",
+      "confidence": "HIGH",
+      "verification_status": "CONFIRMED_DYNAMICALLY",
+      "affected_files": ["backend/main.py"],
+      "affected_functions": ["is_origin_allowed", "CSRFMiddleware.dispatch", "create_csrf_token", "verify_csrf_token", "resolve_frontend_return_url"],
+      "exact_line_ranges": ["backend/main.py:160-162", "backend/main.py:225-233", "backend/main.py:350-427", "backend/main.py:466-474"],
+      "current_behavior": "VERCEL_ORIGIN_REGEX matches any global *.vercel.app project prefixed with 'cyphr-rag-' (e.g., https://cyphr-rag-evil.vercel.app) for CORS with allow_credentials=True, CSRF origin allowlisting, and OAuth return_to redirects. CSRFMiddleware Mode B accepts any stateless unbound HMAC token from GET /api/csrf and skips Origin validation when the Origin header is omitted; Mode A compares cookie and header strings without verifying HMAC validity.",
+      "expected_behavior": "CORS and origin allowlists must trust only exact, explicitly owned origins. CSRF validation must require a valid allowed Origin/Referer on browser state changes and bind CSRF tokens to the user/session identity, enforcing HMAC verification across all cookie modes.",
+      "technical_root_cause": "Vercel subdomains are globally flat per project name rather than isolated under a team prefix; Mode B was designed as a stateless fallback for third-party cookie blocking without binding tokens to user identity or requiring Origin presence.",
+      "evidence": "Dynamic probe verified main.is_origin_allowed('https://cyphr-rag-evil.vercel.app') == True; Mode A arbitrary cookie+header returned 200 OK; Mode B anonymous CSRF token replayed with victim access_token cookie and missing Origin returned 200 OK.",
+      "remediation_dependencies": [],
+      "acceptance_criteria": [
+        "Arbitrary *.vercel.app origins not explicitly allowlisted by full URL or verified team-scoped pattern return False in is_origin_allowed() and receive no CORS Allow-Origin header.",
+        "State-changing requests without a valid allowed Origin/Referer header (when relying on cookies) are rejected with 403.",
+        "CSRF tokens are cryptographically bound to the authenticated subject/session where authenticated and HMAC-verified in both Mode A and Mode B."
+      ]
+    },
+    {
+      "id": "SEC-002",
+      "title": "OAuth Pre-Account Takeover via Unverified Registration and Implicit Email Linking",
+      "domain": "SEC-01",
+      "severity": "CRITICAL",
+      "confidence": "HIGH",
+      "verification_status": "CONFIRMED_DYNAMICALLY",
+      "affected_files": ["backend/main.py"],
+      "affected_functions": ["register", "login", "google_callback", "github_callback"],
+      "exact_line_ranges": ["backend/main.py:533-606", "backend/main.py:728-745", "backend/main.py:876-916"],
+      "current_behavior": "POST /api/register creates accounts without email verification or email local-part normalization. Google and GitHub OAuth callbacks look up users solely by email and log into pre-existing password accounts without checking auth_provider or invalidating/requiring password confirmation. Additionally, GitHub OAuth trusts /user email without verifying the 'verified' flag when non-null.",
+      "expected_behavior": "Email/password accounts must require email verification before OAuth auto-linking (or keep provider identities separate unless verified and explicitly linked). GitHub OAuth must always verify email verification status via /user/emails, and emails must be normalized consistently.",
+      "technical_root_cause": "Account lookup uses mutable email strings without email_verified tracking, provider identity binding (sub/provider ID), or conflict checks when auth_provider differs.",
+      "evidence": "Dynamic probe registered [redacted test address] with password, then invoked /api/auth/google/callback for [redacted test address]; callback returned 307 with valid JWT while preserving attacker's hashed_password in the shared user document.",
+      "remediation_dependencies": ["DATA-002"],
+      "acceptance_criteria": [
+        "OAuth login never merges into an unverified email/password account.",
+        "GitHub OAuth ignores unverified profile emails and selects only verified emails from /user/emails.",
+        "Emails are normalized to canonical lowercase across registration, login, and OAuth callbacks."
+      ]
+    },
+    {
+      "id": "SEC-003",
+      "title": "Client-Accessible JWTs in localStorage and URL Hash Paired with Non-Revocable Logout",
+      "domain": "SEC-01",
+      "severity": "HIGH",
+      "confidence": "HIGH",
+      "verification_status": "CONFIRMED_DYNAMICALLY",
+      "affected_files": ["backend/main.py", "backend/auth.py", "frontend/src/utils/token.js", "frontend/src/App.jsx", "frontend/src/main.jsx"],
+      "affected_functions": ["register", "login", "google_callback", "github_callback", "logout", "get_current_user", "create_access_token", "decode_access_token"],
+      "exact_line_ranges": ["backend/main.py:553-606", "backend/main.py:744-768", "backend/main.py:915-939", "backend/main.py:941-953", "backend/auth.py:19-44", "frontend/src/utils/token.js:1-41", "frontend/src/App.jsx:78-114", "frontend/src/main.jsx:55-64"],
+      "current_behavior": "JWTs with 24-hour lifetimes are returned in JSON bodies and OAuth redirect fragments (/#token=...), persisted in localStorage, and transmitted in Authorization: Bearer headers. POST /api/logout only deletes the browser cookie and performs no server-side JWT revocation; tokens have no jti, iss, aud, or token_version claims.",
+      "expected_behavior": "Session credentials should stay in HttpOnly cookies wherever same-site/partitioned cookies are supported (replacing #token= redirects with short-lived single-use authorization codes for fallback clients), and logout/compromise must revoke active sessions server-side.",
+      "technical_root_cause": "Dual-auth fallback exposed the long-lived session JWT directly to browser JS and URL fragments, and auth.py implemented purely stateless JWT validation with no revocation mechanism.",
+      "evidence": "Dynamic probe executed POST /api/logout (200 OK) and immediately replayed the prior JWT via both Bearer header and access_token cookie to GET /api/me, receiving 200 OK.",
+      "remediation_dependencies": ["DATA-002"],
+      "acceptance_criteria": [
+        "JWTs are no longer returned in OAuth URL hash fragments; fallback token exchange (if retained) uses short-lived one-time codes.",
+        "JWTs include jti/token_version claims checked against server-side revocation state; replaying a JWT after /api/logout returns 401.",
+        "Same-origin/custom-domain deployments use HttpOnly cookies exclusively without storing session tokens in localStorage."
+      ]
+    },
+    {
+      "id": "SEC-004",
+      "title": "Docker Hardcodes --forwarded-allow-ips * Enabling Rate-Limit and OAuth Host Spoofing",
+      "domain": "SEC-01",
+      "severity": "HIGH",
+      "confidence": "HIGH",
+      "verification_status": "CONFIRMED_DYNAMICALLY",
+      "affected_files": ["backend/Dockerfile", "backend/main.py"],
+      "affected_functions": ["dynamic_key_func", "get_canonical_backend_url"],
+      "exact_line_ranges": ["backend/Dockerfile:16", "backend/main.py:42-56", "backend/main.py:235-251"],
+      "current_behavior": "backend/Dockerfile runs uvicorn with '--forwarded-allow-ips *', trusting client-supplied X-Forwarded-For and X-Forwarded-Host headers despite .env.example warnings. get_canonical_backend_url uses X-Forwarded-Host when BACKEND_URL is unset, and dynamic_key_func falls back to IP if a stale access_token cookie accompanies a valid Bearer header.",
+      "expected_behavior": "Docker CMD must use explicit FORWARDED_ALLOW_IPS (defaulting to 127.0.0.1/trusted proxy CIDR). BACKEND_URL must be required in production or validated against an allowlist. dynamic_key_func must check Bearer header when cookie decoding fails.",
+      "technical_root_cause": "Dockerfile hardcoded wildcard proxy trust for container convenience; dynamic_key_func lacked Bearer fallback when cookie was present but invalid.",
+      "evidence": "Dynamic probe with BACKEND_URL unset and X-Forwarded-Host: evil.attacker.com caused /api/auth/google/login to embed redirect_uri=https://evil.attacker.com/api/auth/google/callback. dynamic_key_func returned 'ip:10.0.0.5' when garbage cookie + valid Bearer JWT were passed.",
+      "remediation_dependencies": [],
+      "acceptance_criteria": [
+        "backend/Dockerfile does not hardcode '--forwarded-allow-ips *' and reads FORWARDED_ALLOW_IPS with safe default 127.0.0.1.",
+        "get_canonical_backend_url validates host against configured trusted hosts or requires BACKEND_URL in production.",
+        "dynamic_key_func mirrors get_current_user fallback order when resolving rate-limit keys."
+      ]
+    },
+    {
+      "id": "SEC-009",
+      "title": "Prompt Boundary Mixing and Indirect Prompt Injection via Retrieved Document Content",
+      "domain": "SEC-02",
+      "severity": "HIGH",
+      "confidence": "HIGH",
+      "verification_status": "CONFIRMED_STATICALLY",
+      "affected_files": ["backend/services.py"],
+      "affected_functions": ["generate_chat_response"],
+      "exact_line_ranges": ["backend/services.py:366-411"],
+      "current_behavior": "Retrieved document text is placed directly inside <context>...</context> inside the LLM system role message without escaping '</context>' tags or isolating untrusted retrieved text into a lower-privilege message/structured block. User query and raw all_filenames are also interpolated into the system message.",
+      "expected_behavior": "System instructions must remain strictly static and separated from untrusted document passages and user inputs; retrieved text must be escaped/delimited (e.g., stripping or escaping tag markers and placing context in user-role structured blocks) and filenames sanitized.",
+      "technical_root_cause": "Prompt template constructs a single formatted f-string system message combining trusted instructions, filenames, retrieved chunks, and user query.",
+      "evidence": "Inspection of backend/services.py lines 366-388 shows raw chunk text interpolated into <context>{context}</context> inside role='system' and query interpolated both at line 384 (system) and line 411 (user).",
+      "remediation_dependencies": ["CTX-001"],
+      "acceptance_criteria": [
+        "System message contains zero raw user queries or unescaped document text.",
+        "Retrieved chunks neutralize closing delimiter tokens (e.g., </context>) and clearly isolate untrusted evidence.",
+        "Adversarial document fixture attempting </context> breakout cannot override grounding rules or exfiltrate system prompt."
+      ]
+    },
+    {
+      "id": "CITE-001",
+      "title": "Forced Top-Chunk Citations on Abstentions and Substring-Overlap False Citations",
+      "domain": "CITE-01",
+      "severity": "HIGH",
+      "confidence": "HIGH",
+      "verification_status": "CONFIRMED_DYNAMICALLY",
+      "affected_files": ["backend/services.py"],
+      "affected_functions": ["generate_chat_response"],
+      "exact_line_ranges": ["backend/services.py:424-461"],
+      "current_behavior": "Citation filtering forces results[0] into ### Sources via 'is_utilized = (i == 0) or ...' even when the model abstains due to insufficient evidence. Remaining chunks use a list (not set) of 4+ letter words checked via substring 'w in answer_lower', falsely citing chunks based on repeated short substrings (e.g., 'data' twice matching 'metadata').",
+      "expected_behavior": "Abstention or negative-evidence responses must emit zero document citations. Citations must require deterministic inline/structured provenance tied to verified retrieved chunk IDs and grounded claims.",
+      "technical_root_cause": "Heuristic post-processing always includes i==0 except for 5 meta-question regexes and counts raw non-boundary substring hits.",
+      "evidence": "Dynamic probe returned abstention 'I do not have enough information...' yet appended '- **irrelevant.pdf** (Page 3)'; second probe with 'The metadata schema uses JSON.' falsely cited unrelated_second.pdf containing 'data' twice.",
+      "remediation_dependencies": ["RET-001"],
+      "acceptance_criteria": [
+        "Unanswerable queries where the LLM abstains produce zero citations.",
+        "Citations reference explicit verified chunk IDs/indices actually cited by the model or supported by strict claim verification, never raw substring counts.",
+        "Tests verify abstention precision/recall and zero false citations on synthetic unrelated chunks."
+      ]
+    },
+    {
+      "id": "RET-001",
+      "title": "Ignored Vector Similarity Scores and Absence of Hybrid Lexical Search or Reranking",
+      "domain": "RET-01",
+      "severity": "HIGH",
+      "confidence": "HIGH",
+      "verification_status": "CONFIRMED_DYNAMICALLY",
+      "affected_files": ["backend/services.py"],
+      "affected_functions": ["generate_chat_response"],
+      "exact_line_ranges": ["backend/services.py:321-364"],
+      "current_behavior": "$vectorSearch projects vectorSearchScore, but generate_chat_response never reads or thresholds score, forwarding completely irrelevant low-similarity passages to the LLM. Retrieval is strictly dense-only without BM25/lexical matching, Reciprocal Rank Fusion, MMR diversity, or reranking.",
+      "expected_behavior": "Retrieval should enforce calibrated relevance score thresholds (triggering early abstention or fallback when no chunk meets minimum relevance) and combine dense vector search with lexical/BM25 search (and optional lightweight reranking) for exact identifier/date/term recall.",
+      "technical_root_cause": "Pipeline only executes a single $vectorSearch query and immediately concatenates all returned documents without score inspection or hybrid ranking.",
+      "evidence": "Dynamic probe injected mock chunk with score=0.12; services.py lines 358-463 never inspect res.get('score') and passed the 0.12 chunk into context and final citations.",
+      "remediation_dependencies": ["EVAL-001"],
+      "acceptance_criteria": [
+        "Chunks below a calibrated similarity threshold are filtered out; empty post-filter results abstain deterministically without calling the LLM with irrelevant context.",
+        "Exact identifiers, dates, and technical terms are retrieved reliably via hybrid dense+lexical search (RRF) verified on golden evaluation cases."
+      ]
+    },
+    {
+      "id": "RET-002",
+      "title": "Fragile Filename Router Causes Substring Misrouting, Multi-Doc Blindness, and Affinity Traps",
+      "domain": "RET-01",
+      "severity": "HIGH",
+      "confidence": "HIGH",
+      "verification_status": "CONFIRMED_DYNAMICALLY",
+      "affected_files": ["backend/services.py"],
+      "affected_functions": ["match_target_document", "generate_chat_response"],
+      "exact_line_ranges": ["backend/services.py:186-235", "backend/services.py:305-312"],
+      "current_behavior": "match_target_document returns a single filename string and locks $vectorSearch to it: (1) substring matching without word boundaries matches 'test.pdf' on 'protest' and 'bio.pdf' on 'biology'; (2) matching stops at the first filename, blinding cross-document queries ('Compare A and B'); (3) generic tokens like 'projects' or 'experience' in follow_up_tokens force affinity to an unrelated prior document.",
+      "expected_behavior": "Document scoping should use exact/word-boundary multi-document matching (supporting list[str] filters via $in) and avoid hard-filtering the entire corpus on weak conversational heuristics unless explicit scope or user KB/doc selection is requested.",
+      "technical_root_cause": "Single-string return contract combined with unanchored substring matching ('stem in query_lower') and overly broad follow_up_tokens.",
+      "evidence": "Dynamic probe returned 'test.pdf' for 'Explain the protest movement', 'bio.pdf' for 'What is my biology grade?', only 'resume.pdf' for 'Compare resume.pdf and handbook.pdf', and locked 'Tell me about my projects' onto 'handbook.pdf'.",
+      "remediation_dependencies": ["EVAL-001"],
+      "acceptance_criteria": [
+        "Document detection supports 0, 1, or N explicitly matched filenames using word/token boundaries.",
+        "Substring collisions inside unrelated words no longer trigger document filtering.",
+        "Cross-document comparison questions retrieve evidence across all referenced documents."
+      ]
+    },
+    {
+      "id": "EMB-001",
+      "title": "Unenforced Embedding Model Provenance in Vector Search and Shadowed Duplicate Provider Class",
+      "domain": "EMB-01",
+      "severity": "HIGH",
+      "confidence": "HIGH",
+      "verification_status": "CONFIRMED_DYNAMICALLY",
+      "affected_files": ["backend/services.py", "backend/embeddings.py"],
+      "affected_functions": ["process_and_store_document", "generate_chat_response", "JinaEmbeddingProvider", "validate_embedding"],
+      "exact_line_ranges": ["backend/services.py:171-173", "backend/services.py:308-353", "backend/embeddings.py:44-50", "backend/embeddings.py:100-303"],
+      "current_behavior": "Chunks store embedding_provider, embedding_model, and embedding_dimensions, but $vectorSearch never filters by embedding_model or embedding_dimensions, allowing silent vector-space mixing if configuration changes. embeddings.py also contains two definitions of JinaEmbeddingProvider (lines 100-209 completely dead/shadowed by lines 211-397), and validate_embedding accepts booleans because bool subclasses int.",
+      "expected_behavior": "Vector search must filter or verify compatibility against the active embedding provider, model, and dimensions (failing loudly or triggering re-embedding on mismatch). Dead duplicate class code must be removed and validate_embedding must reject booleans and non-finite floats.",
+      "technical_root_cause": "Metadata fields were written at ingestion time without query-time enforcement or migration checks; copy-paste artifact left two JinaEmbeddingProvider class definitions in embeddings.py.",
+      "evidence": "AST inspection confirmed JinaEmbeddingProvider defined at lines 100 and 211; prov.validate_embedding([True]*768) succeeded without raising EmbeddingError; services.py vector_filter omits embedding_model.",
+      "remediation_dependencies": ["DATA-002"],
+      "acceptance_criteria": [
+        "Only one clean JinaEmbeddingProvider definition exists in embeddings.py.",
+        "validate_embedding rejects bool, NaN, and Inf values centrally.",
+        "Vector queries filter/verify embedding_model and embedding_dimensions compatibility or expose explicit re-indexing workflow."
+      ]
+    },
+    {
+      "id": "ING-001",
+      "title": "No Document Registry, Duplicate Upload Pollution, Undeletable Slash Filenames, and Encrypted PDF Crashes",
+      "domain": "ING-01",
+      "severity": "HIGH",
+      "confidence": "HIGH",
+      "verification_status": "CONFIRMED_DYNAMICALLY",
+      "affected_files": ["backend/main.py", "backend/services.py"],
+      "affected_functions": ["upload_document", "delete_document", "get_documents", "extract_text_from_pdf", "process_and_store_document"],
+      "exact_line_ranges": ["backend/main.py:967-985", "backend/main.py:1021-1046", "backend/services.py:44-63", "backend/services.py:100-185"],
+      "current_behavior": "Documents have no metadata collection or content hash; uploading the same PDF twice inserts duplicate chunks while get_documents groups by filename. Encrypted PDFs raise unhandled FileNotDecryptedError (HTTP 500). Upload checks only case-sensitive '.pdf' suffix (rejecting .PDF, accepting non-PDF bytes, crashing if filename is None), and allows filenames with '/' that become undeletable via DELETE /api/documents/{filename} (404).",
+      "expected_behavior": "Introduce a dedicated documents metadata collection with immutable doc_id, SHA-256 content hash, ingestion status state machine, and duplicate/replace semantics. Sanitize filenames, verify %PDF- magic bytes, handle encrypted PDFs cleanly with HTTP 400/422, and delete documents by doc_id.",
+      "technical_root_cause": "Documents exist only implicitly as denormalized chunk documents keyed by unsanitized raw filename strings.",
+      "evidence": "Dynamic probes confirmed encrypted PDF returns 500 FileNotDecryptedError, uppercase .PDF returns 400, sub/dir.pdf uploads 200 OK then returns 404 on DELETE, and repeated upload calls insert_many twice.",
+      "remediation_dependencies": ["DATA-002"],
+      "acceptance_criteria": [
+        "Encrypted PDFs return deterministic 400/422 client error.",
+        "Duplicate uploads (by hash or filename) are rejected or atomically replaced without leaving duplicate chunks.",
+        "Documents are keyed and deleted by immutable doc_id; filenames are sanitized and %PDF- signature validated."
+      ]
+    },
+    {
+      "id": "DATA-001",
+      "title": "Orphaned Empty Chats Before Generation and Unguarded Concurrent /chat State Races",
+      "domain": "DATA-02",
+      "severity": "HIGH",
+      "confidence": "HIGH",
+      "verification_status": "CONFIRMED_DYNAMICALLY",
+      "affected_files": ["backend/main.py"],
+      "affected_functions": ["chat"],
+      "exact_line_ranges": ["backend/main.py:1078-1136"],
+      "current_behavior": "When chat_id is null, /chat inserts an empty chat document and updates its title before calling generate_chat_response. If generation or embedding fails, an orphaned empty chat persists in MongoDB. Concurrent requests to the same chat_id read overlapping snapshots of messages and blindly $push out-of-order turns.",
+      "expected_behavior": "New chat creation and message persistence should occur atomically or roll back cleanly on generation failure; concurrent turns on the same chat_id should be serialized or guarded against stale reads.",
+      "technical_root_cause": "Non-atomic multi-step DB writes interleaved before external AI provider calls with no rollback, transaction, or optimistic concurrency check.",
+      "evidence": "Dynamic probe with mocked RuntimeError in generate_chat_response confirmed chats_collection.insert_one (1 call) and update_one (1 call) persisted before returning HTTP 500.",
+      "remediation_dependencies": ["DATA-002"],
+      "acceptance_criteria": [
+        "Failed first-turn /chat requests leave zero orphaned empty conversations in MongoDB.",
+        "Concurrent /chat requests on the same chat_id do not corrupt turn ordering or double-trigger auto-titling."
+      ]
+    },
+    {
+      "id": "DATA-002",
+      "title": "Missing MongoDB Indexes, Unique Constraints, and Version-Controlled Vector Index Definition",
+      "domain": "DATA-01",
+      "severity": "HIGH",
+      "confidence": "HIGH",
+      "verification_status": "CONFIRMED_STATICALLY",
+      "affected_files": ["backend/database.py", "backend/main.py"],
+      "affected_functions": ["check_db_connection", "register", "get_chats", "get_documents"],
+      "exact_line_ranges": ["backend/database.py:15-27", "backend/main.py:539-551", "backend/main.py:967-1017"],
+      "current_behavior": "No application code creates or verifies MongoDB indexes (users.email unique, chats.chat_id unique, chats.user_email+created_at, documents.user_email+doc_id). Concurrent registrations can insert duplicate email documents. The Atlas vector_index schema (path, dimensions, similarity metric, filter fields) is undocumented in code/repo.",
+      "expected_behavior": "Startup/migration routine must idempotently create required unique and compound indexes, and the Atlas Vector Search index definition must be version-controlled and validated.",
+      "technical_root_cause": "Database setup assumed manual Atlas UI configuration with no programmatic index initialization or schema migrations.",
+      "evidence": "Inspection of backend/database.py (27 lines) and full codebase search confirms zero create_index calls and zero vector_index JSON definitions.",
+      "remediation_dependencies": [],
+      "acceptance_criteria": [
+        "Idempotent index creation ensures unique users.email, unique chats.chat_id, and compound lookup indexes.",
+        "Atlas vector_index JSON definition is checked into the repository matching EMBEDDING_DIMENSIONS and filter fields."
+      ]
+    },
+    {
+      "id": "REL-001",
+      "title": "Unbounded 600s LLM Timeouts, 30s/Infinite DB Timeouts, Non-Streaming Chat, and OAuth Crashes",
+      "domain": "REL-01",
+      "severity": "HIGH",
+      "confidence": "HIGH",
+      "verification_status": "CONFIRMED_DYNAMICALLY",
+      "affected_files": ["backend/llm_providers.py", "backend/database.py", "backend/main.py", "backend/services.py"],
+      "affected_functions": ["get_provider_client", "AsyncIOMotorClient", "google_callback", "github_callback", "chat"],
+      "exact_line_ranges": ["backend/llm_providers.py:146", "backend/database.py:15", "backend/main.py:696-727", "backend/main.py:848-901", "backend/main.py:1072-1136"],
+      "current_behavior": "AsyncOpenAI uses default 600s read/write timeouts; AsyncIOMotorClient uses 30s server selection timeout and infinite socket timeout; /chat blocks until full answer completion without streaming or client-disconnect cancellation; OAuth callbacks crash with 500 on httpx network failures or unexpected JSON structures (e.g., GitHub returning error dict instead of email list).",
+      "expected_behavior": "Configure explicit bounded timeouts on Motor and LLM clients, support SSE streaming with cancellation propagation for /chat, and wrap external OAuth HTTP/JSON parsing in safe error redirects.",
+      "technical_root_cause": "Default client constructors used without resilience parameters; synchronous request-response pattern used for LLM generation.",
+      "evidence": "Dynamic inspection confirmed AsyncOpenAI timeout=Timeout(connect=5.0, read=600, write=600, pool=600), Motor socket_timeout=None/server_selection=30s, and GitHub callback returned 500 AttributeError on dict emails payload.",
+      "remediation_dependencies": [],
+      "acceptance_criteria": [
+        "LLM and MongoDB clients enforce bounded connect/read/server-selection timeouts.",
+        "OAuth external API errors/timeouts redirect cleanly with safe error codes rather than 500 tracebacks.",
+        "Chat generation handles provider timeouts/429s gracefully with bounded retries and optional streaming cancellation."
+      ]
+    },
+    {
+      "id": "CON-001",
+      "title": "Synchronous PDF Parsing, Bcrypt Hashing, and Google JWKS Fetching Block Asyncio Event Loop",
+      "domain": "CON-01",
+      "severity": "HIGH",
+      "confidence": "HIGH",
+      "verification_status": "CONFIRMED_DYNAMICALLY",
+      "affected_files": ["backend/services.py", "backend/auth.py", "backend/main.py"],
+      "affected_functions": ["process_and_store_document", "extract_text_from_pdf", "hash_password", "verify_password", "google_callback"],
+      "exact_line_ranges": ["backend/services.py:44-63", "backend/services.py:102", "backend/auth.py:21-31", "backend/main.py:543", "backend/main.py:580-583", "backend/main.py:717"],
+      "current_behavior": "CPU-bound pypdf extraction, CPU-bound bcrypt hashing/verification, and synchronous requests-based Google certificate fetching inside id_token.verify_oauth2_token run directly on the FastAPI asyncio event loop thread, stalling all concurrent user traffic. All document chunks and embeddings are also held in RAM until a single insert_many.",
+      "expected_behavior": "Offload CPU-heavy PDF parsing, bcrypt, and synchronous Google token verification via asyncio.to_thread() (or a bounded ProcessPool/worker for large PDFs), and batch MongoDB inserts safely.",
+      "technical_root_cause": "Blocking synchronous libraries called directly from async def route/service coroutines.",
+      "evidence": "Local benchmark measured extract_text_from_pdf at 3,376.64 ms for a 200-page synthetic PDF and bcrypt hash/verify at 622.72 ms / 622.88 ms per call, each blocking the event loop.",
+      "remediation_dependencies": [],
+      "acceptance_criteria": [
+        "PDF parsing, bcrypt, and sync OAuth cert checks run off the event loop via asyncio.to_thread or bounded worker pool.",
+        "Concurrent /health and /chat requests remain responsive during 200-page PDF ingestion or login spikes."
+      ]
+    },
+    {
+      "id": "EVAL-001",
+      "title": "Absence of Objective RAG Evaluation Harness, Golden Dataset, and Quality Regression Gates",
+      "domain": "EVAL-01",
+      "severity": "HIGH",
+      "confidence": "HIGH",
+      "verification_status": "MISSING_CAPABILITY",
+      "affected_files": ["backend/verify_security.py", ".github/workflows/ci.yml"],
+      "affected_functions": [],
+      "exact_line_ranges": ["backend/verify_security.py:3217-3543", ".github/workflows/ci.yml:59-106"],
+      "current_behavior": "No evaluation dataset, retrieval benchmark (Recall@K, MRR, nDCG), faithfulness evaluation, abstention test suite, or citation precision/recall harness exists. All RAG tests in verify_security.py mock embeddings, MongoDB $vectorSearch, and LLM responses.",
+      "expected_behavior": "Maintain a version-controlled synthetic golden RAG dataset covering factual, numeric, multi-doc, multi-hop, follow-up, unanswerable, conflicting, and adversarial cases with automated deterministic and LLM-judge evaluation metrics.",
+      "technical_root_cause": "RAG optimizations were tested only via unit mocks and manual ad-hoc checks without building an offline evaluation suite.",
+      "evidence": "All 10 RAG tests in verify_security.py lines 3217-3543 patch services.collection.aggregate, embed_query, and chat.completions.create; no eval scripts or datasets exist in repository.",
+      "remediation_dependencies": [],
+      "acceptance_criteria": [
+        "Version-controlled synthetic golden corpus and Q&A ground-truth dataset exist in tests/evals/.",
+        "Automated evaluation harness measures Recall@K, MRR, Citation Precision/Recall, Abstention Precision/Recall, and Faithfulness with regression thresholds."
+      ]
+    },
+    {
+      "id": "OPS-001",
+      "title": "Unpinned Python Dependencies, Vulnerable npm Transitives, Root Containers, and Caddy/Vercel Drift",
+      "domain": "DEVOPS-01",
+      "severity": "HIGH",
+      "confidence": "HIGH",
+      "verification_status": "CONFIRMED_STATICALLY",
+      "affected_files": ["backend/requirements.txt", "backend/Dockerfile", "frontend/Dockerfile", "frontend/Caddyfile", "docker-compose.yml", ".github/workflows/ci.yml", "frontend/package-lock.json"],
+      "affected_functions": [],
+      "exact_line_ranges": ["backend/requirements.txt:1-15", "backend/Dockerfile:1-16", "frontend/Dockerfile:1-26", "frontend/Caddyfile:1-30", "docker-compose.yml:1-24", ".github/workflows/ci.yml:1-175"],
+      "current_behavior": "backend/requirements.txt contains unpinned packages (including unused passlib[bcrypt] and test-only pytest), leading to non-reproducible images and stale installed packages in local venv (pypdf 6.16.2, PyJWT 2.13.0). npm audit reports 13 vulnerabilities (1 high prod follow-redirects; 3 critical, 2 high, 7 moderate dev). Both Dockerfiles run as root without HEALTHCHECK; Caddyfile omits /privacy rewrites and all security headers present in vercel.json; CI lacks Python lint/type/SCA checks and uses mutable @v4/@v5 action tags.",
+      "expected_behavior": "Pin Python dependencies via lockfile/constraints, separate dev/test dependencies, remediate npm audit vulnerabilities, run containers as non-root with healthchecks and hardened Caddy headers, and enforce lint/type/vulnerability scans in CI.",
+      "technical_root_cause": "Rapid prototyping prioritized build simplicity over reproducible supply chain, container hardening, and parity between Caddy and Vercel configs.",
+      "evidence": "npm audit --omit=dev exited 1 with follow-redirects high (GHSA-q3jh-wrc6-jgq8, GHSA-8r9p-f939-6h3c, GHSA-mrwp-f3q8-3g9p); full npm audit reported 13 vulns; Dockerfile lacks USER and HEALTHCHECK; Caddyfile lacks security headers and /privacy.",
+      "remediation_dependencies": [],
+      "acceptance_criteria": [
+        "Production Python dependencies are pinned in a lockfile; unused passlib and dev-only pytest are removed from runtime image.",
+        "npm audit --omit=dev reports zero high/critical vulnerabilities; dev vulnerabilities are remediated.",
+        "Docker images run as non-root with HEALTHCHECK; Caddyfile mirrors vercel.json security headers and /privacy routes."
+      ]
+    },
+    {
+      "id": "SEC-005",
+      "title": "Weak Password Policy and Missing Input Length Bounds on Auth and Chat Payloads",
+      "domain": "SEC-01",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "verification_status": "CONFIRMED_DYNAMICALLY",
+      "affected_files": ["backend/main.py"],
+      "affected_functions": ["RegisterRequest", "TitleRequest", "ChatRequest"],
+      "exact_line_ranges": ["backend/main.py:476-493", "backend/main.py:533-571", "backend/main.py:1048-1060"],
+      "current_behavior": "RegisterRequest accepts empty ('') or trivial passwords; TitleRequest accepts empty ('') or arbitrarily large strings; ChatRequest.message and fullname have no max_length bounds, enabling token-exhaustion or payload-bloat abuse.",
+      "expected_behavior": "Enforce minimum password strength (e.g., min_length=8/10, max_length=128) and explicit Pydantic length bounds (min_length/max_length) on fullname, message, chat_id, and title.",
+      "technical_root_cause": "Pydantic request models define bare str types without Field constraints.",
+      "evidence": "Dynamic probes registered an account with password='' (200 OK) and patched a chat title to '' (200 OK).",
+      "remediation_dependencies": [],
+      "acceptance_criteria": [
+        "Empty or weak passwords (<8 chars) return 422 on /api/register.",
+        "Empty or oversized (>200 chars) titles and oversized chat messages (>16k chars) return 422."
+      ]
+    },
+    {
+      "id": "SEC-006",
+      "title": "Unhandled Server Exceptions Bypass CORS and Security Headers Middleware",
+      "domain": "API-01",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "verification_status": "CONFIRMED_DYNAMICALLY",
+      "affected_files": ["backend/main.py"],
+      "affected_functions": ["global_exception_handler"],
+      "exact_line_ranges": ["backend/main.py:117-123", "backend/main.py:451-474"],
+      "current_behavior": "When routes without local try/except (such as GET /api/documents, POST /api/login on invalid bcrypt salt, or github_callback) raise unhandled exceptions, Starlette ServerErrorMiddleware handles them outside CORSMiddleware and SecurityHeadersMiddleware, returning HTTP 500 without CORS or security headers.",
+      "expected_behavior": "Custom error-handling middleware inside CORSMiddleware/SecurityHeadersMiddleware must catch unexpected errors so all 500 responses preserve CORS and security headers without leaking stack traces.",
+      "technical_root_cause": "Starlette wraps ServerErrorMiddleware outside user-added middlewares; registering @app.exception_handler(Exception) binds to ServerErrorMiddleware rather than inner ExceptionMiddleware.",
+      "evidence": "Dynamic probe triggering RuntimeError in /api/documents with Origin: http://localhost:5173 returned 500 with access-control-allow-origin == null.",
+      "remediation_dependencies": [],
+      "acceptance_criteria": [
+        "Unhandled exceptions inside routes return structured 500 JSON with valid CORS and security headers for allowed origins."
+      ]
+    },
+    {
+      "id": "SEC-007",
+      "title": "Flat Per-User Document Namespace Without Knowledge Base Isolation and Mutable Email Foreign Keys",
+      "domain": "SEC-03",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "verification_status": "CONFIRMED_STATICALLY",
+      "affected_files": ["backend/services.py", "backend/main.py", "backend/database.py"],
+      "affected_functions": ["get_current_user", "process_and_store_document", "generate_chat_response", "get_documents", "delete_document"],
+      "exact_line_ranges": ["backend/main.py:531", "backend/main.py:967-985", "backend/services.py:170", "backend/services.py:302-312"],
+      "current_behavior": "Despite 'Knowledge Base' UI terminology, CYPHR maintains only a single flat document pool per user keyed by mutable user_email rather than an immutable user_id and knowledge_base_id. Users cannot isolate separate project corpora or safely change email addresses.",
+      "expected_behavior": "Associate documents, chunks, and chats with an immutable user_id (UUID/ObjectId) and support explicit knowledge_base_id scoping in schemas, APIs, and $vectorSearch filters.",
+      "technical_root_cause": "Initial v0.1 prototype stored email as the tenant identifier directly on chunk and chat documents.",
+      "evidence": "Static inspection of main.py and services.py confirms zero knowledge_base collections or kb_id fields; user_email is used as the sole foreign key.",
+      "remediation_dependencies": ["DATA-002", "ING-001"],
+      "acceptance_criteria": [
+        "All user-owned records reference immutable user_id.",
+        "Knowledge base scoping (default KB + multiple user KBs) isolates retrieval across KBs of the same user."
+      ]
+    },
+    {
+      "id": "SEC-008",
+      "title": "Permissive Vercel CSP ('unsafe-inline' & *.onrender.com) and Missing Caddy Security Headers",
+      "domain": "SEC-01",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "verification_status": "CONFIRMED_STATICALLY",
+      "affected_files": ["frontend/vercel.json", "frontend/Caddyfile", "frontend/index.html", "frontend/src/components/ChatMessage.jsx"],
+      "affected_functions": ["ChatMessage"],
+      "exact_line_ranges": ["frontend/vercel.json:8", "frontend/Caddyfile:1-30", "frontend/index.html:17-35", "frontend/src/components/ChatMessage.jsx:53"],
+      "current_behavior": "vercel.json permits script-src 'unsafe-inline' (required by inline script in index.html) and connect-src https://*.onrender.com wildcard. Caddyfile sets zero CSP or security headers and omits /privacy rewrites. Without CSP img-src restrictions, indirect prompt injection emitting Markdown external images ![x](https://attacker/leak) triggers browser fetches in Caddy deployments.",
+      "expected_behavior": "Externalize the theme init script in index.html to eliminate 'unsafe-inline', scope connect-src to explicit backend URL, enforce identical security headers + CSP in Caddyfile and vercel.json, and restrict/strip external images in ReactMarkdown.",
+      "technical_root_cause": "Inline boot script prevented strict CSP; Caddyfile was written only for reverse proxying without header parity to vercel.json.",
+      "evidence": "Read inspection of vercel.json line 8, index.html lines 17-35, and Caddyfile lines 1-30.",
+      "remediation_dependencies": [],
+      "acceptance_criteria": [
+        "CSP removes 'unsafe-inline' from script-src and wildcard *.onrender.com from connect-src.",
+        "Caddyfile sets CSP, X-Content-Type-Options, X-Frame-Options, Referrer-Policy, and /privacy rewrites.",
+        "ReactMarkdown disallows arbitrary third-party tracking images in assistant responses."
+      ]
+    },
+    {
+      "id": "PRIV-001",
+      "title": "Unverified Third-Party LLM Proxy Endpoints and Inaccurate Privacy Policy Disclosures",
+      "domain": "PRIV-01",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "verification_status": "CONFIRMED_STATICALLY",
+      "affected_files": ["backend/llm_providers.py", "frontend/public/privacy.html"],
+      "affected_functions": ["PROVIDER_REGISTRY"],
+      "exact_line_ranges": ["backend/llm_providers.py:48-92", "frontend/public/privacy.html:149-151", "frontend/public/privacy.html:178"],
+      "current_behavior": "PROVIDER_REGISTRY supports unverified third-party proxy endpoints (tokenforge.ai.studio, conduit.ozdoev.net, api.justwoker.icu, tabitoken.com) whose retention/no-training policies are unverified, while privacy.html asserts all AI providers do not train on inputs. privacy.html also states 'Argon2/bcrypt' and 'user ID' despite using SHA-256+bcrypt and user_email. No local/offline model option exists.",
+      "expected_behavior": "Separate vetted first-party providers from experimental/unverified proxies with clear data-residency/retention warnings, align privacy.html accurately with actual storage and cryptography, and support optional local OpenAI-compatible/Ollama endpoints for sensitive documents.",
+      "technical_root_cause": "Third-party proxy endpoints were added to the provider registry during experimentation without updating privacy governance or disclosures.",
+      "evidence": "llm_providers.py lines 48-92 define 4 non-official proxy base_urls; privacy.html lines 149-178 make inaccurate cryptographic and third-party retention claims.",
+      "remediation_dependencies": [],
+      "acceptance_criteria": [
+        "Privacy policy accurately reflects hashing (SHA-256+bcrypt), identifiers, and active external providers.",
+        "UI/config clearly distinguishes vetted providers vs unverified proxies, and supports optional local LLM/embedding URLs."
+      ]
+    },
+    {
+      "id": "CHUNK-001",
+      "title": "Noisy Section Header Regex, Page-Isolated Chunking, Character Windows, and Overlap Infinite Loop",
+      "domain": "CHUNK-01",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "verification_status": "CONFIRMED_DYNAMICALLY",
+      "affected_files": ["backend/services.py"],
+      "affected_functions": ["detect_section_header", "chunk_text", "process_and_store_document"],
+      "exact_line_ranges": ["backend/services.py:31-42", "backend/services.py:65-98", "backend/services.py:107-143"],
+      "current_behavior": "detect_section_header classifies any 3-40 char uppercase line ('HTTP 500', 'API KEY', 'Q1 2025') as a section header, flushing blocks mid-page. Chunking resets blocks at every page break without cross-page overlap, uses character lengths instead of tokens, and loops infinitely in chunk_text if overlap >= chunk_size.",
+      "expected_behavior": "Validate chunk_text bounds (overlap < chunk_size), avoid splitting blocks on false-positive short uppercase tokens, preserve cross-page continuity while tracking page spans, and align chunk sizing with token budgets.",
+      "technical_root_cause": "Overly permissive uppercase regex and page-by-page loop reset created to solve resume section propagation.",
+      "evidence": "Dynamic probes confirmed detect_section_header('HTTP 500')=='HTTP 500' and 'API KEY'/'Q1 2025'/'US-CERT'; chunk_text('A'*500, chunk_size=100, overlap=200) caused non-terminating loop requiring task cancellation.",
+      "remediation_dependencies": ["EVAL-001"],
+      "acceptance_criteria": [
+        "chunk_text raises ValueError when chunk_size <= 0 or overlap < 0 or overlap >= chunk_size.",
+        "Section detection requires contextual cues and does not trigger on short uppercase tokens/codes.",
+        "Cross-page sentences/paragraphs retain contextual continuity and accurate page-range metadata."
+      ]
+    },
+    {
+      "id": "CTX-001",
+      "title": "Unbudgeted Context Construction and Crude 400-Character History Truncation",
+      "domain": "CTX-01",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "verification_status": "CONFIRMED_STATICALLY",
+      "affected_files": ["backend/services.py", "backend/llm_providers.py"],
+      "affected_functions": ["generate_chat_response", "condense_query_with_history"],
+      "exact_line_ranges": ["backend/services.py:262-285", "backend/services.py:358-420", "backend/llm_providers.py:9-21"],
+      "current_behavior": "ModelDefinition tracks no context_window or max_output_tokens. generate_chat_response packs up to 12 chunks plus 10 messages without token budgeting, and truncates prior assistant messages at 400 chars and user messages at 500 chars regardless of model capacity or semantic completeness.",
+      "expected_behavior": "Define per-model context limits in the provider registry, reserve output tokens, budget retrieved chunks + history deterministically, and preserve essential multi-turn context without silent mid-fact truncation.",
+      "technical_root_cause": "Hardcoded character limits were added as a quick proxy to fit free-tier token limits.",
+      "evidence": "services.py lines 403-407 slice content[:400]/[:500]; llm_providers.py ModelDefinition has only id and name fields.",
+      "remediation_dependencies": ["EVAL-001"],
+      "acceptance_criteria": [
+        "Provider registry records context_window and max_output_tokens per model.",
+        "Context builder computes token budgets dynamically and preserves highest-scoring evidence within budget."
+      ]
+    },
+    {
+      "id": "CITE-002",
+      "title": "Frontend Citation Parser Strips Legitimate Markdown Sources Headings into Fake Document Chips",
+      "domain": "CITE-01",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "verification_status": "CONFIRMED_DYNAMICALLY",
+      "affected_files": ["frontend/src/lib/citations.js"],
+      "affected_functions": ["splitSources"],
+      "exact_line_ranges": ["frontend/src/lib/citations.js:16-65"],
+      "current_behavior": "splitSources matches any trailing '### Sources' heading followed by bullet items even when the '(Page N)' suffix is missing, deleting legitimate prose lists from the Markdown body and displaying non-existent filenames as citation chips.",
+      "expected_behavior": "Separate structured citations natively in the backend API response JSON (e.g., {response, citations: [...]}) rather than scraping Markdown text, with strict fallback parsing for legacy messages.",
+      "technical_root_cause": "Citations are serialized inline as Markdown text in MongoDB and parsed heuristically on the client with optional page groups.",
+      "evidence": "Dynamic node test confirmed '### Sources\\n- **Primary Literature**\\n- **Secondary Review**' was stripped from body and returned as two SourceList items with page=null.",
+      "remediation_dependencies": ["CITE-001"],
+      "acceptance_criteria": [
+        "Backend stores and returns structured citations alongside message content.",
+        "Legacy Markdown parser only parses citation blocks matching strict verified patterns and never corrupts general prose."
+      ]
+    },
+    {
+      "id": "LLM-001",
+      "title": "Hardcoded Groq Auto-Title/Condensation Fails When Disabled and Adds Sequential Latency",
+      "domain": "LLM-01",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "verification_status": "CONFIRMED_DYNAMICALLY",
+      "affected_files": ["backend/llm_providers.py", "backend/services.py", "backend/main.py"],
+      "affected_functions": ["generate_auto_title", "condense_query_with_history", "chat"],
+      "exact_line_ranges": ["backend/llm_providers.py:98-99", "backend/services.py:259-260", "backend/services.py:472-473", "backend/main.py:1103-1116"],
+      "current_behavior": "TITLE_PROVIDER='groq' and TITLE_MODEL='openai/gpt-oss-20b' are hardcoded for both auto-titling and query condensation, failing with ValueError whenever LLM_GROQ_ENABLED=false. Additionally, /chat awaits generate_auto_title before starting generate_chat_response, adding sequential latency to the first turn.",
+      "expected_behavior": "Make utility/title provider configurable with safe fallback to enabled providers/active request model, and run auto-titling concurrently or asynchronously after/alongside answer generation.",
+      "technical_root_cause": "Static module constants assumed Groq is always enabled; /chat awaited title generation serially.",
+      "evidence": "Dynamic probe disabling PROVIDER_REGISTRY['groq'].enabled triggered ValueError warnings in both generate_auto_title and condense_query_with_history.",
+      "remediation_dependencies": [],
+      "acceptance_criteria": [
+        "Auto-title and query condensation resolve an enabled configured utility model or fall back to the active enabled provider.",
+        "First-turn answer generation does not block waiting for title generation."
+      ]
+    },
+    {
+      "id": "EMB-002",
+      "title": "Quota Governor Leaks Tokens on Failed Calls, Batches Sequentially, and Lacks Caching",
+      "domain": "EMB-01",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "verification_status": "CONFIRMED_DYNAMICALLY",
+      "affected_files": ["backend/embeddings.py"],
+      "affected_functions": ["JinaQuotaGovernor", "JinaEmbeddingProvider.embed_documents", "JinaEmbeddingProvider._post_with_retry"],
+      "exact_line_ranges": ["backend/embeddings.py:63-99", "backend/embeddings.py:249-302", "backend/embeddings.py:361-393"],
+      "current_behavior": "JinaQuotaGovernor records estimated tokens before the HTTP request and retains phantom usage when calls fail (e.g., 422/network error). embed_documents processes sub_batches sequentially despite JINA_MAX_CONCURRENCY=2, and query embeddings have no TTL/LRU cache, repeating paid API requests on identical queries.",
+      "expected_behavior": "Avoid permanently penalizing TPM budgets on unfulfilled local/validation errors (or adjust accurately), bound concurrent sub-batch dispatch cleanly with semaphore+governor, and add a tenant-safe query embedding LRU cache.",
+      "technical_root_cause": "Token reservation occurs pre-call without rollback; batch loop uses sequential await instead of bounded gather; no embedding cache exists.",
+      "evidence": "Dynamic probe confirmed 172 phantom tokens remained in quota_governor.history after a mocked HTTP 422 failure.",
+      "remediation_dependencies": [],
+      "acceptance_criteria": [
+        "Failed requests that do not consume upstream tokens release or adjust reserved governor state cleanly.",
+        "Repeated identical queries hit a bounded in-memory query embedding cache (keyed by provider+model+dim+normalized text, zero cross-user leakage)."
+      ]
+    },
+    {
+      "id": "API-001",
+      "title": "Unpaginated List Queries, Inconsistent Route Prefixes, Null Filename Edge Case, and Memory Rate Limits",
+      "domain": "API-01",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "verification_status": "CONFIRMED_STATICALLY",
+      "affected_files": ["backend/main.py", "frontend/Caddyfile"],
+      "affected_functions": ["get_documents", "get_chats", "upload_document", "chat", "limiter"],
+      "exact_line_ranges": ["backend/main.py:58", "backend/main.py:967-994", "backend/main.py:1021-1025", "backend/main.py:1072"],
+      "current_behavior": "GET /api/documents and GET /api/chats call to_list(length=None) with no pagination or cap. /upload and /chat omit the /api prefix. upload_document calls file.filename.endswith('.pdf') without checking if file.filename is None. slowapi uses in-memory storage, making rate limits per-worker.",
+      "expected_behavior": "Add cursor/offset pagination to list endpoints, guard file.filename for None/empty, support /api/* canonical routes (with backward-compatible aliases if needed), and document/configure shared rate-limit storage if scaled beyond 1 worker.",
+      "technical_root_cause": "Early prototype endpoints grew organically without pagination or unified API versioning/prefixing.",
+      "evidence": "Static inspection of main.py lines 976, 991 (length=None), 1024 (file.filename.endswith), and 58 (default MemoryStorage).",
+      "remediation_dependencies": [],
+      "acceptance_criteria": [
+        "GET /api/chats and GET /api/documents support bounded pagination.",
+        "Null or empty UploadFile.filename returns HTTP 400 instead of AttributeError 500."
+      ]
+    },
+    {
+      "id": "ARCH-001",
+      "title": "Monolithic Routing/Service Modules and Import-Time Side Effects Impeding Dependency Injection",
+      "domain": "ARCH-01",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "verification_status": "CONFIRMED_STATICALLY",
+      "affected_files": ["backend/main.py", "backend/services.py", "backend/database.py", "backend/auth.py", "backend/llm_providers.py"],
+      "affected_functions": [],
+      "exact_line_ranges": ["backend/main.py:1-1144", "backend/services.py:1-490", "backend/database.py:9-20", "backend/auth.py:9-19", "backend/llm_providers.py:103-116"],
+      "current_behavior": "main.py (1,144 lines) mixes configuration, middleware, CSRF, OAuth, auth, document routes, chat routes, and schemas; services.py (490 lines) mixes PDF parsing, chunking, vector search, query rewriting, prompts, and citations. database.py, auth.py, and llm_providers.py validate environment variables and instantiate clients at module import time.",
+      "expected_behavior": "Decompose backend into clean routers, domain services, repositories, and typed settings validated during FastAPI lifespan, enabling clean dependency injection and isolated testing.",
+      "technical_root_cause": "Incremental feature additions accumulated in flat top-level modules without introducing package boundaries or FastAPI settings DI.",
+      "evidence": "Line count and import inspection across backend/*.py; importing main or database without MONGODB_URI/JWT_SECRET_KEY crashes immediately at import time.",
+      "remediation_dependencies": [],
+      "acceptance_criteria": [
+        "Backend uses modular routers, repositories, RAG pipeline components, and lifespan-initialized Settings without import-time crashes."
+      ]
+    },
+    {
+      "id": "UI-001",
+      "title": "Hardcoded 4-Second Auth Delay, Stale 401 UI State, Non-Streaming Chat, and Minor A11y Gaps",
+      "domain": "UI-01",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "verification_status": "CONFIRMED_STATICALLY",
+      "affected_files": ["frontend/src/utils/authDelay.js", "frontend/src/App.jsx", "frontend/src/main.jsx", "frontend/src/components/ThemeSelector.jsx", "frontend/src/components/ChatBox.jsx"],
+      "affected_functions": ["withAuthDelay", "App", "ThemeSelector", "ChatBox"],
+      "exact_line_ranges": ["frontend/src/utils/authDelay.js:1-12", "frontend/src/App.jsx:58-70", "frontend/src/App.jsx:127", "frontend/src/App.jsx:162", "frontend/src/main.jsx:143-145", "frontend/src/components/ThemeSelector.jsx:34-73", "frontend/src/components/ChatBox.jsx:152-219"],
+      "current_behavior": "withAuthDelay injects a mandatory 4,000 ms sleep on every page load, login, register, and logout. On HTTP 401, main.jsx clears token storage without resetting React user state, leaving the workspace stuck until refresh. Chat generation lacks streaming and request cancellation, and ThemeSelector lacks aria-expanded/menu keyboard navigation.",
+      "expected_behavior": "Remove the artificial 4s delay (use natural request latency + subtle spinner if >300ms), transition React auth state cleanly to AuthScreen on 401 session expiry, support streaming with AbortController cancellation, and add proper menu/Escape ARIA support to ThemeSelector.",
+      "technical_root_cause": "Artificial delay was added to display the wake-up animation; axios interceptor lacked an auth-expiry callback into React.",
+      "evidence": "authDelay.js line 3 hardcodes setTimeout(resolve, 4000); main.jsx line 144 calls clearAccessToken() without notifying App.jsx; ThemeSelector lacks role='menu' and Escape handler.",
+      "remediation_dependencies": [],
+      "acceptance_criteria": [
+        "Initial boot/login/logout incur zero artificial 4s sleep.",
+        "An expired session (401) automatically transitions the UI to AuthScreen with a clear message.",
+        "ThemeSelector supports Escape/ARIA menu semantics; in-flight chat generation can be cancelled."
+      ]
+    },
+    {
+      "id": "TEST-001",
+      "title": "All-Mocked Backend Tests, 120s Real-Sleep Penalty, and Test Blind Spots in Backend and Frontend",
+      "domain": "TEST-01",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "verification_status": "CONFIRMED_DYNAMICALLY",
+      "affected_files": ["backend/verify_security.py", "frontend/src/test/App.test.jsx", "frontend/vite.config.js"],
+      "affected_functions": ["test_39_patch_7a_rate_limit_spoofing", "test_patch_8c_corr_test_1_oversized_batch_splits", "test_patch_8c_corr_test_12_both_limits_applied"],
+      "exact_line_ranges": ["backend/verify_security.py:1012-1040", "backend/verify_security.py:2088-2120", "backend/verify_security.py:2278-2316", "frontend/src/test/App.test.jsx:74", "frontend/vite.config.js:14"],
+      "current_behavior": "Two backend governor tests sleep 60 real seconds each (120s of 149.6s total runtime) because asyncio.sleep is unpatched. test_39 checks Procfile/main.py for '*' while missing Dockerfile line 16. App.test.jsx mocks '/api/models' instead of '/api/llm/providers'. vite.config.js excludes src/main.jsx (CSRF/429/Bearer interceptors) from coverage. Zero live DB or E2E browser tests exist.",
+      "expected_behavior": "Mock time/sleep in governor unit tests so the suite runs in <5s; fix test_39 to assert Dockerfile hardening; align App.test.jsx mocks with '/api/llm/providers'; add tests for src/main.jsx interceptors and isolated DB/vector integration tests.",
+      "technical_root_cause": "Ad-hoc regression tests grew into a 3,717-line monolith without fixture factoring, realistic integration tests, or coverage audits.",
+      "evidence": "Observed 149.571s runtime for 178 unittest cases; grep of App.test.jsx lines 74/131/193 confirmed '/api/models' vs '/api/llm/providers' in useProviders.js:31.",
+      "remediation_dependencies": [],
+      "acceptance_criteria": [
+        "Backend unit suite executes in <10 seconds without real 60s sleeps.",
+        "src/main.jsx interceptors are included in Vitest coverage and tested.",
+        "CI runs isolated integration tests against local MongoDB/Atlas-local and verifies Dockerfile security invariants."
+      ]
+    },
+    {
+      "id": "OBS-001",
+      "title": "Unstructured Logging, Missing Trace Correlation, PII Query Logging, and Shallow /health",
+      "domain": "OBS-01",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "verification_status": "CONFIRMED_STATICALLY",
+      "affected_files": ["backend/main.py", "backend/services.py"],
+      "affected_functions": ["health_check", "condense_query_with_history", "generate_chat_response"],
+      "exact_line_ranges": ["backend/main.py:26", "backend/main.py:125-127", "backend/services.py:284"],
+      "current_behavior": "Logging uses basic plain text with no request correlation ID, no stage latency metrics (retrieval, embedding, LLM), no token/cost accounting, and logs raw user queries at INFO level (services.py:284). /health returns static 200 OK without verifying database connectivity.",
+      "expected_behavior": "Emit structured JSON logs with request_id correlation, latency/token/score telemetry (redacting raw user query text/PII in production logs), and provide both liveness (/health) and readiness (/ready) checks.",
+      "technical_root_cause": "Minimal logging.basicConfig setup with no middleware correlation or observability instrumentation.",
+      "evidence": "main.py line 26 configures plain-text logging; services.py line 284 logs raw query and condensed query; main.py line 125 returns hardcoded ok.",
+      "remediation_dependencies": [],
+      "acceptance_criteria": [
+        "Every request receives a correlation X-Request-ID propagated through structured logs.",
+        "Ingestion/retrieval/LLM stage latencies and token usage are recorded without logging confidential document/query text.",
+        "/ready verifies MongoDB connectivity with a bounded timeout."
+      ]
+    },
+    {
+      "id": "DR-001",
+      "title": "Missing Backup/Restore Procedures, Vector Index Recovery Scripts, and User Data Export",
+      "domain": "DR-01",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "verification_status": "CONFIRMED_STATICALLY",
+      "affected_files": ["README.md", "docker-compose.yml", "backend/database.py"],
+      "affected_functions": [],
+      "exact_line_ranges": ["README.md:38-45", "docker-compose.yml:1-24", "backend/database.py:1-27"],
+      "current_behavior": "No database backup/restore automation, no vector index recreation or re-embedding CLI/runbook, and no user-facing export endpoint exist. Original uploaded PDF binaries are discarded after ingestion, making full re-embedding impossible if the user switches embedding models without re-uploading every PDF.",
+      "expected_behavior": "Document and script automated MongoDB backup/restore verification, declarative vector index creation, and optional raw-document retention or chunk re-embedding + user data export.",
+      "technical_root_cause": "Disaster recovery, model migration re-embedding, and data portability were not designed in v0.1.",
+      "evidence": "Repository inspection shows zero backup scripts, zero export endpoints, and raw pdf_bytes discarded after process_and_store_document.",
+      "remediation_dependencies": ["DATA-002", "EMB-001"],
+      "acceptance_criteria": [
+        "Automated backup/restore runbook and vector-index bootstrap script exist and are verified against a test database.",
+        "Re-embedding pipeline can rebuild vectors from stored chunks or retained source files when embedding models change.",
+        "Users can export their chats and indexed document text/metadata."
+      ]
+    },
+    {
+      "id": "GEN-001",
+      "title": "Provider-Specific Prompt/Parameter Quirks and Lack of Structured Citation Output Schema",
+      "domain": "GEN-01",
+      "severity": "LOW",
+      "confidence": "HIGH",
+      "verification_status": "CONFIRMED_STATICALLY",
+      "affected_files": ["backend/services.py", "backend/llm_providers.py"],
+      "affected_functions": ["generate_auto_title", "generate_chat_response", "PROVIDER_REGISTRY"],
+      "exact_line_ranges": ["backend/services.py:416-422", "backend/services.py:483-485", "backend/llm_providers.py:70-80"],
+      "current_behavior": "generate_auto_title passes provider-specific reasoning_effort='low' to chat.completions.create (incompatible with non-reasoning providers if TITLE_PROVIDER becomes configurable). generate_chat_response relies on free-form text output rather than explicit chunk-ID reference formatting, and PROVIDER_REGISTRY includes an unverified domain spelling 'api.justwoker.icu'.",
+      "expected_behavior": "Gate provider-specific kwargs like reasoning_effort per provider/model capabilities, enforce explicit chunk-ID reference output ([C1], [C2]) validated deterministically, and audit/verify all provider URLs.",
+      "technical_root_cause": "Provider-specific Groq/GPT-OSS tuning parameter was hardcoded without capability abstraction.",
+      "evidence": "services.py line 484 passes reasoning_effort='low'; llm_providers.py line 75 specifies https://api.justwoker.icu/v1.",
+      "remediation_dependencies": ["LLM-001", "CITE-001"],
+      "acceptance_criteria": [
+        "ModelDefinition declares supported capabilities (e.g., reasoning_effort, structured_outputs).",
+        "Provider base URLs are verified against official provider documentation."
+      ]
+    },
+    {
+      "id": "FUT-001",
+      "title": "Optional Personal Knowledge Enhancements (OCR, Multi-Format Ingestion, Local Models, Contextual Retrieval)",
+      "domain": "FUTURE-01",
+      "severity": "ENHANCEMENT",
+      "confidence": "HIGH",
+      "verification_status": "OPTIONAL_ENHANCEMENT",
+      "affected_files": ["backend/services.py", "backend/embeddings.py", "backend/llm_providers.py"],
+      "affected_functions": ["extract_text_from_pdf", "get_embedding_provider", "PROVIDER_REGISTRY"],
+      "exact_line_ranges": ["backend/services.py:44-63", "backend/embeddings.py:401-413", "backend/llm_providers.py:23-93"],
+      "current_behavior": "CYPHR only supports text-extractable PDFs and cloud APIs (Jina + cloud LLMs). Scanned PDFs fail with 'no extractable text', and formats like Markdown, DOCX, and TXT are unsupported.",
+      "expected_behavior": "Once core security, data integrity, evaluation, and hybrid retrieval baselines are established, optionally add Markdown/TXT/DOCX loaders, OCR fallback for scanned PDFs, local OpenAI-compatible/Ollama inference, and parent-child/contextual retrieval.",
+      "technical_root_cause": "Deliberately scoped v0.1 MVP focused on text PDFs and cloud APIs.",
+      "evidence": "main.py line 1024 restricts to '.pdf'; services.py line 60 rejects image-only PDFs; README.md lines 142-146 list OCR/DOCX/XLSX on roadmap.",
+      "remediation_dependencies": ["ING-001", "EVAL-001", "RET-001"],
+      "acceptance_criteria": [
+        "Each future capability is evaluated against the golden RAG benchmark before rollout and keeps single-VPS resource constraints bounded."
+      ]
+    }
+  ]
+}

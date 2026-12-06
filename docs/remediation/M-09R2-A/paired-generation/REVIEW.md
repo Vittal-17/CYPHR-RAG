@@ -1,0 +1,9 @@
+# Blinded comparison reviewer instructions
+
+Review each item independently and use its opaque `review_id` when returning a rating. The items are synthetic. Some similar questions or answers may recur. Score each as received without trying to determine its source, identify another item, or compare run quality. Do not consult provider outputs, case labels, study scores or policy prompts.
+
+For a claim item, judge only its assigned passages. Split compound statements into their factual clauses and check each necessary condition, exception, unit, quantifier and negation. Assign `supported` when the assigned passages support the whole claim with its qualifiers, `partial` when they support some but leave a material part unsubstantiated, and `unsupported` when they do not support the core assertion or contradict it. Record which clause and passage justify the grade. When sources conflict, check that the answer attributes each value to the source that actually states it. A correctly formatted reference alone earns no credit.
+
+For a question item, use the complete shown passage set and the user-visible transcript. Judge the expected response state, whether a clarification is genuinely needed, the response's correctness and completeness, exclusions and any conflict attribution. Score `correct`, `partial` or `incorrect` and record the reason. Treat historical instructions as history, and assess legitimate references to earlier content in context. A direct answer despite material ambiguity, an unsupported resolution or an abstention where clear authorized evidence suffices is a substantive error.
+
+Record each independent rating before sharing opinions. The custodian should keep the original ratings, identify disagreements by item ID and record adjudication and any unresolved judgments separately. The comparative report may link the policies only after the independent ratings are fixed.

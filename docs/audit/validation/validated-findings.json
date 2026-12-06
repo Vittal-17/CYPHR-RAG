@@ -1,0 +1,58 @@
+{
+  "validation_metadata": {
+    "project": "CYPHR-RAG",
+    "branch": "feat/enterprise-security-dual-auth",
+    "commit_sha": "8295d4e3a6bb671e3664d80ae24fd9ad33214fa9",
+    "validation_date": "2026-11-25",
+    "decision": "APPROVED_FOR_REVISED_M01",
+    "total_findings": 34,
+    "revised_counts_by_severity": {
+      "CRITICAL": 2,
+      "HIGH": 13,
+      "MEDIUM": 17,
+      "LOW": 1,
+      "ENHANCEMENT": 1
+    },
+    "counts_by_outcome": {
+      "CONFIRMED": 32,
+      "PARTIALLY_CONFIRMED": 1,
+      "RECLASSIFIED": 1
+    }
+  },
+  "findings": [
+    {"id": "SEC-001", "original_severity": "CRITICAL", "revised_severity": "CRITICAL", "outcome": "CONFIRMED", "priority": "P0", "reason": "Confirmed VERCEL_ORIGIN_REGEX OAuth /#token= exfiltration, unbound CSRF Mode B, missing Origin skip, and unverified Mode A HMAC."},
+    {"id": "SEC-002", "original_severity": "CRITICAL", "revised_severity": "CRITICAL", "outcome": "CONFIRMED", "priority": "P0", "reason": "Confirmed unverified /api/register + implicit OAuth email linking pre-account takeover and GitHub callback defects."},
+    {"id": "SEC-003", "original_severity": "HIGH", "revised_severity": "HIGH", "outcome": "CONFIRMED", "priority": "P1", "reason": "Confirmed localStorage + /#token= JWTs and non-revocable logout; M-02 must preserve cross-origin privacy-browser fallback."},
+    {"id": "SEC-004", "original_severity": "HIGH", "revised_severity": "HIGH", "outcome": "CONFIRMED", "priority": "P0", "reason": "Confirmed Dockerfile --forwarded-allow-ips *, X-Forwarded-Host OAuth poisoning, and dynamic_key_func stale-cookie fallback."},
+    {"id": "SEC-009", "original_severity": "HIGH", "revised_severity": "HIGH", "outcome": "CONFIRMED", "priority": "P1", "reason": "Confirmed raw <context> & query in system role; moving to user role is boundary hygiene, not a complete injection cure."},
+    {"id": "CITE-001", "original_severity": "HIGH", "revised_severity": "HIGH", "outcome": "CONFIRMED", "priority": "P1", "reason": "Confirmed forced i==0 citation on abstentions and un-deduplicated chunk_words overlap bug."},
+    {"id": "RET-001", "original_severity": "HIGH", "revised_severity": "HIGH", "outcome": "PARTIALLY_CONFIRMED", "priority": "P1", "reason": "Ignored vectorSearchScore confirmed; hybrid BM25/RRF/reranking necessity unverified until M-07 corpus evaluation."},
+    {"id": "RET-002", "original_severity": "HIGH", "revised_severity": "HIGH", "outcome": "CONFIRMED", "priority": "P1", "reason": "Confirmed substring stem collisions, 1-doc filter cap, and broad follow_up_tokens affinity lock."},
+    {"id": "EMB-001", "original_severity": "HIGH", "revised_severity": "HIGH", "outcome": "CONFIRMED", "priority": "P1", "reason": "Confirmed missing embedding_model/dimensions filter, duplicate JinaEmbeddingProvider (L100, L211), and bool acceptance."},
+    {"id": "ING-001", "original_severity": "HIGH", "revised_severity": "HIGH", "outcome": "CONFIRMED", "priority": "P1", "reason": "Confirmed missing documents registry, duplicate chunk pollution, encrypted PDF 500, and slash-filename delete 404."},
+    {"id": "DATA-001", "original_severity": "HIGH", "revised_severity": "HIGH", "outcome": "CONFIRMED", "priority": "P1", "reason": "Confirmed pre-generation chat insert (orphan chats) and missing CAS concurrency control."},
+    {"id": "DATA-002", "original_severity": "HIGH", "revised_severity": "HIGH", "outcome": "CONFIRMED", "priority": "P1", "reason": "Confirmed missing programmatic indexes and checked-in vector_index.json; deployed Atlas index state unverified."},
+    {"id": "REL-001", "original_severity": "HIGH", "revised_severity": "HIGH", "outcome": "CONFIRMED", "priority": "P1", "reason": "Confirmed 600s AsyncOpenAI default, 30s/None Motor timeouts, non-streaming /chat, and unhandled OAuth JSON/HTTP errors."},
+    {"id": "CON-001", "original_severity": "HIGH", "revised_severity": "HIGH", "outcome": "CONFIRMED", "priority": "P1", "reason": "Confirmed sync pypdf, bcrypt, and google_requests block event loop; bounded to_thread is sufficient."},
+    {"id": "EVAL-001", "original_severity": "HIGH", "revised_severity": "HIGH", "outcome": "CONFIRMED", "priority": "P1", "reason": "Confirmed zero RAG evaluation harness or golden dataset (engineering maturity gap)."},
+    {"id": "OPS-001", "original_severity": "HIGH", "revised_severity": "MEDIUM", "outcome": "RECLASSIFIED", "priority": "P2", "reason": "Reclassified HIGH -> MEDIUM: 3 Critical npm CVEs are dev-only vitest, follow-redirects is Node-only in browser SPA, and PyJWT uses HS256 only."},
+    {"id": "SEC-005", "original_severity": "MEDIUM", "revised_severity": "MEDIUM", "outcome": "CONFIRMED", "priority": "P0", "reason": "Confirmed empty password/title accepted and unbounded ChatRequest.message."},
+    {"id": "SEC-006", "original_severity": "MEDIUM", "revised_severity": "MEDIUM", "outcome": "CONFIRMED", "priority": "P0", "reason": "Confirmed unhandled 500s (incl. corrupted bcrypt hash) bypass CORS and SecurityHeadersMiddleware."},
+    {"id": "SEC-007", "original_severity": "MEDIUM", "revised_severity": "MEDIUM", "outcome": "CONFIRMED", "priority": "P2", "reason": "Confirmed flat per-user document pool and mutable user_email foreign keys."},
+    {"id": "SEC-008", "original_severity": "MEDIUM", "revised_severity": "MEDIUM", "outcome": "CONFIRMED", "priority": "P2", "reason": "Confirmed vercel.json 'unsafe-inline' + *.onrender.com, missing Caddy CSP, and unblocked Markdown images."},
+    {"id": "PRIV-001", "original_severity": "MEDIUM", "revised_severity": "MEDIUM", "outcome": "CONFIRMED", "priority": "P1", "reason": "Confirmed unverified proxy LLM endpoints conflict with privacy.html; promote quarantine ahead of M-13."},
+    {"id": "CHUNK-001", "original_severity": "MEDIUM", "revised_severity": "MEDIUM", "outcome": "CONFIRMED", "priority": "P2", "reason": "Confirmed noisy header regex, page-isolated flush, char windows, and overlap >= chunk_size infinite loop."},
+    {"id": "CTX-001", "original_severity": "MEDIUM", "revised_severity": "MEDIUM", "outcome": "CONFIRMED", "priority": "P2", "reason": "Confirmed missing context_window budgeting and 400-char assistant history truncation."},
+    {"id": "CITE-002", "original_severity": "MEDIUM", "revised_severity": "MEDIUM", "outcome": "CONFIRMED", "priority": "P2", "reason": "Confirmed via Node probe that splitSources strips prose ### Sources headings into fake chips."},
+    {"id": "LLM-001", "original_severity": "MEDIUM", "revised_severity": "MEDIUM", "outcome": "CONFIRMED", "priority": "P2", "reason": "Confirmed hardcoded TITLE_PROVIDER='groq' fails when Groq disabled and adds serial Turn 1 latency."},
+    {"id": "EMB-002", "original_severity": "MEDIUM", "revised_severity": "MEDIUM", "outcome": "CONFIRMED", "priority": "P2", "reason": "Confirmed quota governor records tokens before HTTP call (leaks on 422), sequential sub-batches, no query cache."},
+    {"id": "API-001", "original_severity": "MEDIUM", "revised_severity": "MEDIUM", "outcome": "CONFIRMED", "priority": "P2", "reason": "Confirmed unbounded to_list(None), inconsistent /upload & /chat prefixes, None filename edge case, in-memory slowapi."},
+    {"id": "ARCH-001", "original_severity": "MEDIUM", "revised_severity": "MEDIUM", "outcome": "CONFIRMED", "priority": "P2", "reason": "Confirmed 1,144-line main.py, 490-line services.py, and import-time env crashes."},
+    {"id": "UI-001", "original_severity": "MEDIUM", "revised_severity": "MEDIUM", "outcome": "CONFIRMED", "priority": "P2", "reason": "Confirmed 4s withAuthDelay, 401 token clear without React user reset, ThemeSelector a11y gaps, non-streaming UX."},
+    {"id": "TEST-001", "original_severity": "MEDIUM", "revised_severity": "MEDIUM", "outcome": "CONFIRMED", "priority": "P1", "reason": "Confirmed 120s real sleeps, test_4 locking in i==0 bug, App.test.jsx /api/models mock, main.jsx excluded."},
+    {"id": "OBS-001", "original_severity": "MEDIUM", "revised_severity": "MEDIUM", "outcome": "CONFIRMED", "priority": "P2", "reason": "Confirmed plain-text logs, no request_id, INFO-level query logging, shallow /health."},
+    {"id": "DR-001", "original_severity": "MEDIUM", "revised_severity": "MEDIUM", "outcome": "CONFIRMED", "priority": "P2", "reason": "Confirmed missing backup/restore, re-embed CLI, and user export/delete endpoints."},
+    {"id": "GEN-001", "original_severity": "LOW", "revised_severity": "LOW", "outcome": "CONFIRMED", "priority": "P3", "reason": "Confirmed hardcoded reasoning_effort='low', unverified api.justwoker.icu spelling, free-form citations."},
+    {"id": "FUT-001", "original_severity": "ENHANCEMENT", "revised_severity": "ENHANCEMENT", "outcome": "CONFIRMED", "priority": "P3", "reason": "Confirmed optional multi-format loaders, local Ollama, OCR, and eval-gated enhancements."}
+  ]
+}

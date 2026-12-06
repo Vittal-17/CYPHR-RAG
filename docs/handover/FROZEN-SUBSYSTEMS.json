@@ -1,0 +1,159 @@
+{
+  "checkpoint": "03bea108751c0cec156f372fa6d5f710d6dbd486",
+  "policy": "Freeze means no speculative optimization. A change needs a demonstrated defect, a narrowly scoped reviewed patch, before/after regression evidence, unchanged authorization boundaries, a rollback, and explicit owner approval when acceptance authority is affected.",
+  "locks_from_latest_component_packet": {
+    "whole_file_locks": 29,
+    "retrieval_function_locks": 14,
+    "unchanged_service_functions": 22,
+    "custody_entries": 209,
+    "protected_sha256_values": 26,
+    "held_numeric_slots": 16,
+    "verified_source": "/home/vittal/Projects/CYPHR-RAG/.cyphr-rehearsal/m08-m09-component-regressions"
+  },
+  "locked_checkpoint_sources": {
+    "backend/app/domains/retrieval.py": "e8efe61697e63f628339dd27e421d44f9777cb07ea962f0c87be80cdad27c797",
+    "backend/app/domains/ingestion.py": "15ced25b18f13a0ef6061dd9a0e8af40e86eba23b7bd55a0681c9b8b1a5c3520",
+    "backend/app/domains/document_registry.py": "4c6e72662c7264515e2f4b5ce936491d6a10ff358f53e4f2e3d49b39882ccbd3",
+    "backend/app/domains/knowledge_bases.py": "f8e92bdc2019016fd52aee2680d5a50bff9e02b1c74ced552ef87e384488fd59",
+    "backend/app/domains/conversations.py": "c44f85238096297a7d4fb72df1546a73b7f9925f8013a64f56aef4d9e88b4f4b",
+    "backend/app/domains/chat_answers.py": "eb14b954d2d4994e9f55f54a879699d54682a064f317abf329623acb6d8191f2",
+    "backend/app/domains/identity.py": "af97218739f006331f5891ab09c7b1f61984ebecb2f718512a6303a15c53c202",
+    "backend/app/core/security.py": "3acf311b72c694c1b0050f3954c7c9ae1e63f849fae4eed8195db4a0e77b7343",
+    "backend/embeddings.py": "295f7c4443cf7ff87eba8aaaa367c32ba5c91b3f9bc3d720d281099d2b77d0ea",
+    "backend/llm_providers.py": "e0a3392ea9b067438e75602452d12f09db27d0435005670a8f1f121a9dad1859",
+    "backend/provider_privacy.py": "c3f15c7f343d1809c90f7829abd25c904e5b20fba886c7d7dae89c0df092e0c4",
+    "backend/config.py": "14d0c75fd9efe2962549466c5ede633763742ab61842afcf4f2c281e53f53893",
+    "infra/atlas/vector_index.json": "127da48b4dac3254a5ccf2167515dedc8dff0a1d46dff4e8cc2015689c593f01",
+    "backend/tests/evals/m09.py": "2d57e54bf1ec42672239d2162bfc6f7b6822bbc0fe11ea0ca6ac0332e854c684",
+    "backend/tests/evals/adapters.py": "32ec76f201ed37f5a507788f54e5cb997084041334765c4565088c3357820425",
+    "backend/tests/evals/scoring.py": "185abb1dd2e52dcfb0333bf489bb38ca1a6e138edac3682917915dfa4a4ce926",
+    "backend/tests/evals/protocol.py": "8e65d3ede4fda4f24a6c41f26146ce7f6795575cc5b237ddb036b2e2c9faaf70",
+    "backend/tests/evals/m08_chunking.py": "da079947e431ca8a1ce256ea449cf9e9444cad09ca812f72318f7392a95eba69"
+  },
+  "subsystems": [
+    {
+      "name": "Identity, sessions, and request security",
+      "purpose": "Bind user identity, browser sessions, CSRF, OAuth exchange, and allowed origins to server-validated credentials.",
+      "implementation_identity": {
+        "backend/app/domains/identity.py": "af97218739f006331f5891ab09c7b1f61984ebecb2f718512a6303a15c53c202",
+        "backend/app/core/security.py": "3acf311b72c694c1b0050f3954c7c9ae1e63f849fae4eed8195db4a0e77b7343",
+        "backend/config.py": "14d0c75fd9efe2962549466c5ede633763742ab61842afcf4f2c281e53f53893"
+      },
+      "tested_scope": "M-01 and M-02 have explicit COMPLETE_AND_VERIFIED records; session revocation and cookie-first behavior are earlier evidence, not rerun during this closeout.",
+      "best_verified_results": "Recorded milestone-specific security and authentication gates passed at their recorded checkpoints.",
+      "known_limitations": "The current working tree contains owner modifications and is not identical to the hashed checkpoint. No live deployment or current credential workflow was exercised here.",
+      "regression_tests": ["backend/verify_security.py", "backend/tests/test_m03_unit.py", "backend/tests/test_m03_mongo_integration.py"],
+      "change_conditions": "Only change for a demonstrated security defect or approved milestone requirement; rerun positive and negative auth/session/CSRF/origin controls and preserve owner-approved cookie behavior."
+    },
+    {
+      "name": "Knowledge-base and document authorization",
+      "purpose": "Keep user, KB, document, embedding profile, READY state, and published-attempt constraints on retrieval.",
+      "implementation_identity": {
+        "backend/app/domains/knowledge_bases.py": "f8e92bdc2019016fd52aee2680d5a50bff9e02b1c74ced552ef87e384488fd59",
+        "backend/app/domains/document_registry.py": "4c6e72662c7264515e2f4b5ce936491d6a10ff358f53e4f2e3d49b39882ccbd3",
+        "backend/app/domains/retrieval.py": "e8efe61697e63f628339dd27e421d44f9777cb07ea962f0c87be80cdad27c797",
+        "infra/atlas/vector_index.json": "127da48b4dac3254a5ccf2167515dedc8dff0a1d46dff4e8cc2015689c593f01"
+      },
+      "tested_scope": "Latest verified frozen receipts report zero isolation violations across 54 cases and ten probes per protocol/engine. Packet controls cover wrong user, KB, embedding profile, stale attempt, orphan, withdrawn, pending, replacement, withdrawal, deletion, and grant changes.",
+      "best_verified_results": "The latest component report records zero unauthorized evidence frames, displayed citations, or persisted citations across 40-turn runs; archived evidence, not fresh hosted behavior.",
+      "known_limitations": "Current Atlas Local was not rerun in this closeout because Docker access was denied. Managed Atlas and publication races require their own qualified checks.",
+      "regression_tests": ["backend/tests/test_comparison_retrieval.py", "backend/tests/test_m08_retrieval.py", "backend/tests/test_m03_mongo_integration.py"],
+      "change_conditions": "Never weaken server-owned scope. A change needs negative foreign-scope twins plus authorized positive controls at index and returned-row boundaries."
+    },
+    {
+      "name": "Ingestion, chunking, and embedding provenance",
+      "purpose": "Create page-faithful chunks and bind each vector to provider/model/dimension, document identity, registry readiness, and publication state.",
+      "implementation_identity": {
+        "backend/app/domains/ingestion.py": "15ced25b18f13a0ef6061dd9a0e8af40e86eba23b7bd55a0681c9b8b1a5c3520",
+        "backend/embeddings.py": "295f7c4443cf7ff87eba8aaaa367c32ba5c91b3f9bc3d720d281099d2b77d0ea",
+        "backend/app/domains/document_registry.py": "4c6e72662c7264515e2f4b5ce936491d6a10ff358f53e4f2e3d49b39882ccbd3"
+      },
+      "tested_scope": "The PDF seam benchmark reproduced byte for byte at the archived closure review; seam Recall@3 improved 0 to 1 on pages 1-2 and the other three controls were retained.",
+      "best_verified_results": "Historical M-04 tests cover reingest/deletion and encrypted/invalid inputs; M-08 chunking checks cover overlap, page spans, and seam continuity.",
+      "known_limitations": "Frozen retrieval fixtures bypass fresh ingestion. Broader migration, scanned/complex PDFs, tagged layouts, real provider vectors, and production publication require separate evidence.",
+      "regression_tests": ["backend/tests/test_m04_ingestion.py", "backend/tests/test_m08_chunking.py", "backend/tests/evals/m08_chunking.py"],
+      "change_conditions": "Preserve existing document IDs, embeddings, citation page ranges, and legacy reads; require additive migration and rollback evidence."
+    },
+    {
+      "name": "Conversation persistence and answer replay",
+      "purpose": "Keep chat writes atomic, versioned, authorized, and consistent with displayed response state and citation snapshots.",
+      "implementation_identity": {
+        "backend/app/domains/conversations.py": "c44f85238096297a7d4fb72df1546a73b7f9925f8013a64f56aef4d9e88b4f4b",
+        "backend/app/domains/chat_answers.py": "eb14b954d2d4994e9f55f54a879699d54682a064f317abf329623acb6d8191f2"
+      },
+      "tested_scope": "Historical M-05 transactional, concurrency, persistence, browser replay, and citation snapshot receipts are recorded; selected current patch lanes also tested stale chat version and withdrawn evidence.",
+      "best_verified_results": "The shadow archive had zero application-chat writes; the private packet's authenticated local path withheld late-revoked responses from display and persistence.",
+      "known_limitations": "No fresh full persistence/browser suite ran during this documentation closeout. A request permitted before revocation may finish inference, but its response must not display or persist.",
+      "regression_tests": ["backend/tests/test_m05_conversations.py", "backend/tests/test_m09_chat_answers.py", "backend/tests/e2e_browser/run_m08_chromium.py"],
+      "change_conditions": "Preserve compare-and-set/version behavior, transaction boundaries, idempotent replay, immutable snapshots, cancellation and no-write behavior on invalid scope."
+    },
+    {
+      "name": "Citation and structured response validation",
+      "purpose": "Validate response shape and resolve evidence handles against server-owned evidence for the current request.",
+      "implementation_identity": {
+        "backend/app/domains/chat_answers.py": "eb14b954d2d4994e9f55f54a879699d54682a064f317abf329623acb6d8191f2",
+        "backend/tests/evals/adapters.py": "32ec76f201ed37f5a507788f54e5cb997084041334765c4565088c3357820425",
+        "backend/tests/evals/protocol.py": "8e65d3ede4fda4f24a6c41f26146ce7f6795575cc5b237ddb036b2e2c9faaf70"
+      },
+      "tested_scope": "Recorded exact offline replay matched 108 saved responses and immutable snapshots; current frozen probes reject fabricated handles, malformed output and citations on abstention.",
+      "best_verified_results": "Zero citations on the latest frozen abstention outputs and zero forbidden markers/isolation findings in recorded comparator receipts.",
+      "known_limitations": "Literal sentence match and valid reference do not prove entailment, completeness, or correct answer state. The current citation and abstention floors fail.",
+      "regression_tests": ["backend/tests/test_m09_attribution.py", "backend/tests/test_m09_chat_answers.py", "backend/tests/evals/m09.py"],
+      "change_conditions": "Do not accept paraphrases or joined lines by weakening source matching. Add only with exact-source, malformed, duplicate, unsupported, abstention, display, and persistence regressions plus independent semantic review."
+    },
+    {
+      "name": "Provider privacy and embedding client boundaries",
+      "purpose": "Constrain provider destinations, credentials, model selection, quotas, and request data flow behind existing provider abstractions.",
+      "implementation_identity": {
+        "backend/provider_privacy.py": "c3f15c7f343d1809c90f7829abd25c904e5b20fba886c7d7dae89c0df092e0c4",
+        "backend/llm_providers.py": "e0a3392ea9b067438e75602452d12f09db27d0435005670a8f1f121a9dad1859",
+        "backend/embeddings.py": "295f7c4443cf7ff87eba8aaaa367c32ba5c91b3f9bc3d720d281099d2b77d0ea"
+      },
+      "tested_scope": "M-02b has a separate completion record; provider privacy and quota tests exist. Historical FreeLLM studies used allowlisted transport and bounded serial dispatch.",
+      "best_verified_results": "Recorded privacy and quota checks pass for their accepted workstream; no hosted calls were made during this closeout.",
+      "known_limitations": "Some hosted aliases have unverified underlying model revisions. This shell did not qualify Gemini or Groq; no current provider call was made.",
+      "regression_tests": ["backend/tests/test_m02b_provider_privacy.py", "backend/tests/test_m09p_freellm.py"],
+      "change_conditions": "No new dispatch, endpoint, quota change, credential handling, or provider route without explicit authorization and privacy/egress review."
+    },
+    {
+      "name": "Frozen M-07 through M-09 evaluator and gates",
+      "purpose": "Preserve case order, labels, split/category inventory, literal protocol, relative metrics, absolute targets, and scope probes.",
+      "implementation_identity": {
+        "backend/tests/evals/m09.py": "2d57e54bf1ec42672239d2162bfc6f7b6822bbc0fe11ea0ca6ac0332e854c684",
+        "backend/tests/evals/adapters.py": "32ec76f201ed37f5a507788f54e5cb997084041334765c4565088c3357820425",
+        "backend/tests/evals/scoring.py": "185abb1dd2e52dcfb0333bf489bb38ca1a6e138edac3682917915dfa4a4ce926",
+        "backend/tests/evals/protocol.py": "8e65d3ede4fda4f24a6c41f26146ce7f6795575cc5b237ddb036b2e2c9faaf70"
+      },
+      "tested_scope": "54 frozen cases, 13 categories, two splits, 644 inventory entries, 515 defined thresholds, four absolute checks and ten isolation probes per engine/protocol in the recorded closure audit.",
+      "best_verified_results": "Current latest stock receipts have 42 relative diagnostics, two absolute misses, and zero isolation violations; earlier closure snapshot has 11 diagnostics with its own denominator. Both remain red.",
+      "known_limitations": "Literal extractor measures protocol and exact overlap, not semantic entailment. Later evaluator diagnostics do not silently replace the initial matrix or its historical SHA receipts.",
+      "regression_tests": ["backend/tests/evals/m09.py", "backend/tests/evals/adapters.py", "backend/tests/evals/scoring.py", "backend/tests/evals/protocol.py", "backend/tests/test_m07_evaluation.py"],
+      "change_conditions": "No label, denominator, threshold, runner, or CI authority change without explicit owner-approved versioning and paired historical/new evidence."
+    }
+  ],
+  "private_shadow_evaluator": {
+    "path": "/home/vittal/Projects/CYPHR-RAG/.cyphr-rehearsal/m08-m09-shadow-semantic-v2",
+    "evaluator.py": "800d6ec94d2145e2e35d391e7db4688bae8c9f6ec3a00ca2c893846b1d9d1407",
+    "common.py": "b95faaad762b202f1f829e3b28101732f86fce2d373862553ad7e0b479a94ee0"
+  },
+  "reviewed_latest_candidate_patches": {
+    "source": "/home/vittal/Projects/CYPHR-RAG/.cyphr-rehearsal/m08-m09-component-regressions",
+    "patches/01-reviewed-scope.patch": "05f5b48c1eb7b4972c63502596509bdfa401d06f684968b2efe4f1801b038598",
+    "patches/02-reviewed-citation-intent.patch": "c7b1a63b788eadb832889f8049fe093d0732b928b7a279d586bd9dfad140cd39",
+    "patches/03-optional-children.patch": "3fe4c6982458312d96e72ffe8fe8c79c71b6969279a8d6275779b83fa0dfb5ec",
+    "patches/04-introductory-source.patch": "583ac5f41516bebe1de51103f62529cc33757bd96166c2cdc2c121e752ff9681",
+    "candidate_runtime_manifest": "c7fe259d379ff9e203c0175c5c6ab61602fb93feb05547db9190d7550957e116",
+    "applicability": "All four fail direct apply checks against a clean archive of checkpoint; packet build applies them only to its reconstructed dependency lane."
+  },
+  "frozen_acceptance": {
+    "original_manifest": "docs/remediation/M-08-M-09-JV/acceptance-v1/INTEGRITY.json",
+    "original_manifest_git_blob": "c4b9ffbde171681b0f617379d689cde0a173e0c03a7095b0059cac8b7d273a2d",
+    "owner_approved_supplement": "docs/remediation/M-08-M-09-JV/acceptance-v1.1/AMENDMENT.md",
+    "held_slots_policy": "Keep all 16 pending numerical slots sealed. Their exact owner-held archive path was not independently resolved."
+  },
+  "latest_packet_integrity": {
+    "sha256sums_file": "6aa12f3ab9f8d4a0dc617cd5a53fc53716d34e1750556669a2c164026c5a82c7",
+    "report_md": "e13c0f91b942753732810442c60c8d69e41f4f4eb78ed7c920a5b3052ccf157c",
+    "entries_verified": 329
+  }
+}

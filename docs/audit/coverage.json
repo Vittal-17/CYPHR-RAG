@@ -1,0 +1,210 @@
+{
+  "audit_metadata": {
+    "repository_root": "/home/vittal/Projects/CYPHR-RAG/CYPHR-RAG",
+    "branch": "feat/enterprise-security-dual-auth",
+    "commit_sha": "8295d4e3a6bb671e3664d80ae24fd9ad33214fa9",
+    "audit_date": "2026-11-25",
+    "working_tree_untracked": ["brag-output/"],
+    "tracked_file_count": 72,
+    "first_party_source_files_reviewed": 68
+  },
+  "inspected_files": {
+    "root_and_ci": [
+      ".github/workflows/ci.yml",
+      ".gitignore",
+      "README.md",
+      "docker-compose.yml"
+    ],
+    "backend": [
+      "backend/.dockerignore",
+      "backend/.env.example",
+      "backend/Dockerfile",
+      "backend/Procfile",
+      "backend/auth.py",
+      "backend/config.py",
+      "backend/database.py",
+      "backend/embeddings.py",
+      "backend/llm_providers.py",
+      "backend/main.py",
+      "backend/requirements.txt",
+      "backend/services.py",
+      "backend/verify_security.py"
+    ],
+    "frontend_config_and_public": [
+      "frontend/.dockerignore",
+      "frontend/.env.example",
+      "frontend/.eslintrc.cjs",
+      "frontend/Caddyfile",
+      "frontend/Dockerfile",
+      "frontend/index.html",
+      "frontend/package.json",
+      "frontend/postcss.config.js",
+      "frontend/public/privacy.html",
+      "frontend/tailwind.config.js",
+      "frontend/vercel.json",
+      "frontend/vite.config.js"
+    ],
+    "frontend_src": [
+      "frontend/src/App.jsx",
+      "frontend/src/index.css",
+      "frontend/src/main.jsx",
+      "frontend/src/components/AuthLoadingOverlay.jsx",
+      "frontend/src/components/AuthScreen.jsx",
+      "frontend/src/components/ChatBox.jsx",
+      "frontend/src/components/ChatMessage.jsx",
+      "frontend/src/components/Composer.jsx",
+      "frontend/src/components/EmptyChatState.jsx",
+      "frontend/src/components/FileUpload.jsx",
+      "frontend/src/components/KnowledgeBaseModal.jsx",
+      "frontend/src/components/ProviderSelector.jsx",
+      "frontend/src/components/Sidebar.jsx",
+      "frontend/src/components/SourceList.jsx",
+      "frontend/src/components/ThemeSelector.jsx",
+      "frontend/src/components/TopBar.jsx",
+      "frontend/src/components/ui/Atmosphere.jsx",
+      "frontend/src/components/ui/CyphrMark.jsx",
+      "frontend/src/components/ui/Modal.jsx",
+      "frontend/src/hooks/useDocumentUpload.js",
+      "frontend/src/hooks/useMediaQuery.js",
+      "frontend/src/hooks/useProviders.js",
+      "frontend/src/hooks/useTheme.js",
+      "frontend/src/lib/citations.js",
+      "frontend/src/lib/errors.js",
+      "frontend/src/lib/focus.js",
+      "frontend/src/lib/format.js",
+      "frontend/src/utils/authDelay.js",
+      "frontend/src/utils/token.js"
+    ],
+    "frontend_tests": [
+      "frontend/src/test/App.test.jsx",
+      "frontend/src/test/AuthScreen.test.jsx",
+      "frontend/src/test/ChatBox.test.jsx",
+      "frontend/src/test/Sidebar.test.jsx",
+      "frontend/src/test/components.test.jsx",
+      "frontend/src/test/hooks.test.jsx",
+      "frontend/src/test/lib.test.js",
+      "frontend/src/test/setup.js",
+      "frontend/src/test/utils.test.js"
+    ]
+  },
+  "excluded_files": [
+    {
+      "path": "frontend/package-lock.json",
+      "reason": "Generated npm lockfile (330KB); queried programmatically for exact locked package versions rather than line-by-line reading."
+    },
+    {
+      "path": "frontend/public/favicon.png",
+      "reason": "Binary image asset."
+    },
+    {
+      "path": "frontend/public/logo-120x120.png",
+      "reason": "Binary image asset."
+    },
+    {
+      "path": ".env, backend/.env, frontend/.env",
+      "reason": "Untracked secret files; inventoried by variable names ONLY per Rule R02 to prevent secret exposure."
+    },
+    {
+      "path": "frontend/node_modules/, frontend/dist/, frontend/coverage/, backend/__pycache__/, .pytest_cache/",
+      "reason": "Generated dependency and build output directories."
+    },
+    {
+      "path": "brag-output/",
+      "reason": "Untracked media generation directory unrelated to CYPHR application runtime."
+    }
+  ],
+  "endpoints_audited": [
+    "GET /health",
+    "GET /api/csrf",
+    "POST /api/register",
+    "POST /api/login",
+    "GET /api/auth/google/login",
+    "GET /api/auth/google/callback",
+    "GET /api/auth/github/login",
+    "GET /api/auth/github/callback",
+    "POST /api/logout",
+    "GET /api/me",
+    "GET /api/llm/providers",
+    "GET /api/documents",
+    "DELETE /api/documents/{filename}",
+    "GET /api/chats",
+    "POST /api/chats/new",
+    "GET /api/chats/{chat_id}",
+    "PATCH /api/chats/{chat_id}/title",
+    "DELETE /api/chats/{chat_id}",
+    "POST /upload",
+    "POST /chat"
+  ],
+  "checks_executed": [
+    {
+      "name": "frontend_eslint",
+      "command": "cd frontend && npm run lint",
+      "exit_code": 0,
+      "summary": "0 errors, 0 warnings (--max-warnings 0)"
+    },
+    {
+      "name": "frontend_vitest_coverage",
+      "command": "cd frontend && npx vitest run --coverage --coverage.reportsDirectory=/tmp/cyphr-audit-coverage",
+      "exit_code": 0,
+      "summary": "8 test files, 86 tests passed; 90.5% lines/stmts, 80.81% branch, 77.41% funcs (src/main.jsx excluded)"
+    },
+    {
+      "name": "frontend_vite_build",
+      "command": "cd frontend && npx vite build --outDir /tmp/cyphr-audit-dist",
+      "exit_code": 0,
+      "summary": "1695 modules transformed; JS 453.47 kB (143.08 kB gzip), CSS 57.34 kB (10.27 kB gzip)"
+    },
+    {
+      "name": "frontend_npm_audit_full",
+      "command": "cd frontend && npm audit --json",
+      "exit_code": 1,
+      "summary": "13 vulnerabilities total: 3 critical, 3 high, 7 moderate"
+    },
+    {
+      "name": "frontend_npm_audit_prod",
+      "command": "cd frontend && npm audit --omit=dev --json",
+      "exit_code": 1,
+      "summary": "1 high vulnerability in production dependency tree (follow-redirects via axios)"
+    },
+    {
+      "name": "backend_py_compile",
+      "command": "ragenv/bin/python -m py_compile backend/*.py",
+      "exit_code": 0,
+      "summary": "All backend Python files compile cleanly"
+    },
+    {
+      "name": "backend_unittest_verify_security",
+      "command": "cd backend && env -i ... ragenv/bin/python -m unittest verify_security.py -v",
+      "exit_code": 0,
+      "summary": "178 tests passed in 149.571s (100% mocked DB/embeddings/LLMs; includes 120s real sleep in 2 governor tests)"
+    },
+    {
+      "name": "adversarial_probes_and_local_benchmarks",
+      "command": "Isolated scripts in /tmp/cyphr_adversarial/ (run_adversarial.py, run_adversarial_2.py, run_adversarial_3.py, perf_bench.py, test_frontend_edge.mjs, VERCEL_ORIGIN_REGEX probe)",
+      "exit_code": 0,
+      "summary": "Confirmed critical/high security bypasses, RAG citation/routing bugs, event-loop blocks, and synthetic PDF timings"
+    }
+  ],
+  "unverified_areas": [
+    {
+      "area": "Live MongoDB Atlas $vectorSearch Execution & Index Definition",
+      "reason": "No local MongoDB Atlas instance running; production Atlas cluster untouched per Rules R03/R04."
+    },
+    {
+      "area": "Live Jina Embeddings v3 and External LLM Provider API Behavior",
+      "reason": "Forbidden from making paid external API calls without approval per Rule R05; verified via mocks and SDK inspection."
+    },
+    {
+      "area": "Live Browser Visual/DOM E2E Interaction & Real OAuth Provider Flows",
+      "reason": "No live running backend+MongoDB stack or browser OAuth credentials tested per Rules R04/R05; verified via Vitest jsdom + unit/API probes."
+    },
+    {
+      "area": "Python Static Linter (ruff), Type Checker (mypy/pyright), and pip-audit",
+      "reason": "Not installed in ragenv or host Python; installing packages disallowed per Rule R01."
+    },
+    {
+      "area": "Docker Image Build & Live Caddy Container Execution",
+      "reason": "Avoided modifying local Docker image/container state or pulling base images per Rule R01; audited Dockerfiles/Compose/Caddyfile statically."
+    }
+  ]
+}
