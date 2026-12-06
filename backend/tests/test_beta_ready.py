@@ -26,6 +26,8 @@ from main import create_app
 @pytest.fixture
 def beta_env(tmp_path, monkeypatch):
     beta = configured(tmp_path, monkeypatch)
+    for key in ("GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "GITHUB_CLIENT_ID", "GITHUB_CLIENT_SECRET"):
+        monkeypatch.delenv(key, raising=False)
     for key, value in {
         "ENVIRONMENT": "production", "BETA_MODE": "true", "BETA_ALLOWED_USER_IDS": "invite-a,invite-b",
         "BETA_TEST_MANIFEST_PATH": beta.manifest_path, "WEB_CONCURRENCY": "1", "COOKIE_SAMESITE": "lax",
