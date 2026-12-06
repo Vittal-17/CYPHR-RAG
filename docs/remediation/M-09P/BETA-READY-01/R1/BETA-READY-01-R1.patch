@@ -1,0 +1,1549 @@
+diff --git a/backend/.env.example b/backend/.env.example
+index 68a3250..40bcc56 100644
+--- a/backend/.env.example
++++ b/backend/.env.example
+@@ -69,7 +69,9 @@ LLM_GROQ_ENABLED=false
+ LLM_DEFAULT_PROVIDER=groq
+ LLM_DEFAULT_MODEL=openai/gpt-oss-20b
+ 
+-# Dedicated invite-only beta. See docs/remediation/M-09P/REPORT.md.
++# Dedicated invite-only beta. See docs/remediation/M-09P/BETA-READY-01/RUNBOOK.md.
++# Production beta requires https://beta.cyphr.cfd, https://api.beta.cyphr.cfd,
++# COOKIE_SAMESITE=lax, one instance and one Uvicorn worker.
+ # Use an isolated MongoDB database and operator-reviewed synthetic test material.
+ BETA_MODE=false
+ BETA_ALLOWED_USER_IDS=
+diff --git a/backend/Procfile b/backend/Procfile
+index 93ba7e8..7b001c0 100644
+--- a/backend/Procfile
++++ b/backend/Procfile
+@@ -1 +1 @@
+-web: uvicorn main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips="${FORWARDED_ALLOW_IPS:-127.0.0.1}"
++web: exec uvicorn main:app --host 0.0.0.0 --port $PORT --workers 1 --proxy-headers --forwarded-allow-ips="${FORWARDED_ALLOW_IPS:-127.0.0.1}"
+diff --git a/backend/app/core/lifecycle.py b/backend/app/core/lifecycle.py
+index 048be35..4aebc0c 100644
+--- a/backend/app/core/lifecycle.py
++++ b/backend/app/core/lifecycle.py
+@@ -26,7 +26,8 @@ class Runtime:
+         self.identity = IdentityService(mongo, self.security)
+         self.kbs = KnowledgeBaseService(mongo)
+         self.llm = ProviderClients(settings.llm)
+-        self.beta = FreeLLMBeta(mongo, self.llm, settings.beta)
++        self.beta = FreeLLMBeta(mongo, self.llm, settings.beta,
++                              require_worker=settings.is_production and settings.beta.enabled)
+         self.embeddings = EmbeddingClients(settings.embedding)
+         self.ingestion = IngestionService(mongo, self.embeddings, settings.ingestion)
+         self.retrieval = RetrievalService(
+@@ -71,6 +72,9 @@ async def lifespan(app):
+         if not settings.is_production and settings.google_client_id and not settings.google_client_secret:
+             logger.warning("WARNING: GOOGLE_CLIENT_SECRET is not set. Google OAuth code exchange will fail until added to .env.")
+         await runtime.mongo.check_connection()
++        if settings.is_production and settings.beta.enabled:
++            await runtime.beta.verify_provisioned_accounts()
++            await runtime.beta.quota.claim_worker()
+         await runtime.mongo.ensure_indexes()
+         yield
+     finally:
+diff --git a/backend/app/core/middleware.py b/backend/app/core/middleware.py
+index 0848e39..b09ff4e 100644
+--- a/backend/app/core/middleware.py
++++ b/backend/app/core/middleware.py
+@@ -2,6 +2,7 @@
+ 
+ import hmac
+ import logging
++from config import BETA_API_HOST
+ from app.core.context import get_runtime
+ from app.core.security import _extract_request_origin, set_secure_cookie
+ from fastapi import Request
+@@ -49,6 +50,9 @@ class CSRFMiddleware(BaseHTTPMiddleware):
+             return await call_next(request)
+ 
+         security = get_runtime(request).security
++        if (security.settings.is_production and security.settings.beta.enabled
++                and request.method == "GET" and request.url.path == "/health"):
++            return await call_next(request)
+         creds = security.resolve_request_credentials(request)
+         if creds["status"] == "conflict":
+             logger.warning("Auth/CSRF validation failed: conflicting credentials")
+@@ -167,7 +171,13 @@ class CORSMiddleware:
+         if scope["type"] != "http":
+             await self.app(scope, receive, send)
+             return
+-        origins = tuple(scope["app"].state.runtime.cors_origins)
++        runtime = scope["app"].state.runtime
++        if runtime.settings.is_production and runtime.settings.beta.enabled:
++            hosts = Request(scope).headers.getlist("host")
++            if hosts != [BETA_API_HOST] and not (scope["method"] == "GET" and scope["path"] == "/health"):
++                await JSONResponse({"detail": "Invalid beta host."}, status_code=400)(scope, receive, send)
++                return
++        origins = tuple(runtime.cors_origins)
+         if self._cors is None or self._origins != origins:
+             self._cors = StarletteCORSMiddleware(
+                 self.app,
+diff --git a/backend/app/core/security.py b/backend/app/core/security.py
+index a4567ac..1a24be8 100644
+--- a/backend/app/core/security.py
++++ b/backend/app/core/security.py
+@@ -212,6 +212,8 @@ class RequestSecurity:
+         - If request comes from configured *.vercel.app (or external production origin): returns 'none'.
+         - If COOKIE_SAMESITE is explicitly configured to 'strict' or modified by tests, preserve it.
+         """
++        if self.settings.is_production and self.settings.beta.enabled:
++            return "lax"
+         if self.settings.cookie_samesite == "strict":
+             return "strict"
+         if request:
+diff --git a/backend/app/domains/freellm_beta.py b/backend/app/domains/freellm_beta.py
+index 9847ac9..ce53938 100644
+--- a/backend/app/domains/freellm_beta.py
++++ b/backend/app/domains/freellm_beta.py
+@@ -161,13 +161,36 @@ def _minimum_reserve():
+ 
+ 
+ class FreeLLMBeta:
+-    def __init__(self, mongo, llm, settings):
++    def __init__(self, mongo, llm, settings, *, require_worker=False):
+         self.mongo = mongo
+         self.llm = llm
+         self.accounts = _load_manifest(settings)
++        if require_worker and self.accounts.keys() != settings.users:
++            raise ValueError("The beta manifest must cover exactly the invited accounts.")
+         self.quota = FreeLLMQuota(mongo.db.get_collection(
+             "freellm_quota", write_concern=WriteConcern(w="majority"), read_concern=ReadConcern("majority"),
+-        ), settings, minimum_reserve=_minimum_reserve()) if settings.enabled else None
++        ), settings, minimum_reserve=_minimum_reserve(), require_worker=require_worker) if settings.enabled else None
++
++    async def verify_provisioned_accounts(self):
++        cap = len(self.accounts) + 1
++        users = await self.mongo.users_collection.find({}, {
++            "user_id": 1, "auth_provider": 1, "provider_id": 1, "oauth_providers": 1,
++        }).limit(cap).to_list(length=cap)
++        kbs = await self.mongo.knowledge_bases_collection.find({}, {
++            "user_id": 1, "kb_id": 1, "is_default": 1, "status": 1,
++        }).limit(cap).to_list(length=cap)
++        expected_kbs = {user: corpus.kb_id for user, corpus in self.accounts.items()}
++        active_defaults = {row.get("user_id"): row.get("kb_id") for row in kbs
++                           if row.get("is_default") is True and row.get("status") == "active"}
++        password_count = await self.mongo.users_collection.count_documents({
++            "$expr": {"$eq": [{"$type": "$hashed_password"}, "string"]}, "hashed_password": {"$ne": ""},
++        }, limit=cap)
++        if (len(users) != len(self.accounts) or len(kbs) != len(self.accounts)
++                or {row.get("user_id") for row in users} != self.accounts.keys()
++                or any(row.get("auth_provider") != "password" or row.get("provider_id")
++                       or row.get("oauth_providers") for row in users)
++                or active_defaults != expected_kbs or password_count != len(self.accounts)):
++            raise RuntimeError("The beta database must contain the invited password accounts and approved Default KBs.")
+ 
+     def enabled_for(self, user):
+         if user not in self.accounts:
+diff --git a/backend/app/domains/freellm_quota.py b/backend/app/domains/freellm_quota.py
+index 9f6ff90..138ba6c 100644
+--- a/backend/app/domains/freellm_quota.py
++++ b/backend/app/domains/freellm_quota.py
+@@ -20,6 +20,7 @@ COOLDOWN_WRITE_SECONDS = 5
+ STATE_ID = "freellm-v1"
+ EMPTY = {"requests": 0, "tokens": 0}
+ STORE_FAILURE = "FreeLLM quota service is unavailable."
++WORKER_FAILURE = "Beta worker start blocked. Verify the paused ledger and previous worker before recovery."
+ 
+ 
+ def next_midnight(now):
+@@ -42,20 +43,48 @@ def limited(detail, delay_ms, reason=None):
+ class FreeLLMQuota:
+     """A single majority-acknowledged, versioned ledger for the deployment."""
+ 
+-    def __init__(self, records, settings, *, minimum_reserve=1):
++    def __init__(self, records, settings, *, minimum_reserve=1, require_worker=False):
+         self.records = records
+         self.settings = settings
+         self.minimum_reserve = minimum_reserve
+         self.pending_cooldowns = set()
+         self.cooldown_unconfirmed = False
++        self.require_worker = require_worker
++        self.worker_id = None
++
++    async def claim_worker(self):
++        """Claim an operator-paused ledger once. Never expire or release it automatically."""
++        worker_id = uuid4().hex
++        try:
++            async with asyncio.timeout(COOLDOWN_WRITE_SECONDS):
++                result = await self.records.update_one(
++                    {"_id": STATE_ID, "paused": True, "worker_id": {"$exists": False}},
++                    {"$set": {"worker_id": worker_id}, "$currentDate": {"worker_started_at": True},
++                     "$inc": {"revision": 1}},
++                )
++            if result.matched_count == 1:
++                self.worker_id = worker_id
++                return
++        except (PyMongoError, TimeoutError):
++            pass  # An unacknowledged write may have landed. Require operator recovery.
++        raise RuntimeError(WORKER_FAILURE) from None
++
++    def _ledger_match(self):
++        if not self.require_worker:
++            return {"_id": STATE_ID}
++        if self.worker_id is None:
++            raise ValueError(WORKER_FAILURE)
++        return {"_id": STATE_ID, "worker_id": self.worker_id}
+ 
+     async def _snapshot(self):
+         pipeline = [
+-            {"$match": {"_id": STATE_ID}},
++            {"$match": self._ledger_match()},
+             {"$set": {"clock": {"$toLong": "$$NOW"}}},
+         ]
+         rows = await self.records.aggregate(pipeline).to_list(length=1)
+         if not rows:
++            if self.require_worker:
++                raise ValueError(WORKER_FAILURE)
+             try:
+                 await self.records.update_one({"_id": STATE_ID}, {"$setOnInsert": {
+                     "revision": 0, "days": {}, "active": {}, "next_start": 0,
+@@ -81,7 +110,7 @@ class FreeLLMQuota:
+         return day.get("users", {}).get(user, EMPTY), day.get("total", EMPTY)
+ 
+     async def _save(self, state, *, ticket):
+-        match = {"_id": STATE_ID, "revision": state["revision"]}
++        match = {**self._ledger_match(), "revision": state["revision"]}
+         fields = {key: state[key] for key in ("days", "active", "next_start", "cooldown")}
+         # Keep reservations on the correct UTC day and anchor pacing at the write.
+         clock = {"$toLong": "$$NOW"}
+@@ -169,7 +198,7 @@ class FreeLLMQuota:
+     async def settle(self, ticket, *, usage=None, unsent=False):
+         try:
+             field = f"active.{ticket}"
+-            match = {"_id": STATE_ID, field: {"$exists": True}}
++            match = {**self._ledger_match(), field: {"$exists": True}}
+             increment = {"revision": 1}
+             if usage is not None:
+                 state = await self._snapshot()
+@@ -203,7 +232,7 @@ class FreeLLMQuota:
+         for _ in range(2):
+             try:
+                 async with asyncio.timeout(COOLDOWN_WRITE_SECONDS):
+-                    result = await self.records.update_one({"_id": STATE_ID}, [
++                    result = await self.records.update_one(self._ledger_match(), [
+                         {"$set": {
+                             "cooldown": {"$max": ["$cooldown", {"$add": [{"$toLong": "$$NOW"}, delay * 1000]}]},
+                             "revision": {"$add": ["$revision", 1]},
+@@ -212,7 +241,7 @@ class FreeLLMQuota:
+                     ])
+                 if result.matched_count == 1:
+                     return True
+-            except (PyMongoError, TimeoutError):
++            except (PyMongoError, TimeoutError, ValueError):
+                 pass
+         self.cooldown_unconfirmed = True
+         logger.error("FreeLLM upstream cooldown could not be persisted. Paused this worker.")
+diff --git a/backend/config.py b/backend/config.py
+index eae62b4..4b7cae9 100644
+--- a/backend/config.py
++++ b/backend/config.py
+@@ -9,6 +9,11 @@ from urllib.parse import urlparse
+ import dotenv
+ 
+ 
++BETA_FRONTEND_ORIGIN = "https://beta.cyphr.cfd"
++BETA_API_HOST = "api.beta.cyphr.cfd"
++BETA_BACKEND_ORIGIN = f"https://{BETA_API_HOST}"
++
++
+ def load_environment() -> None:
+     dotenv.load_dotenv()
+ 
+@@ -153,17 +158,36 @@ class Settings:
+         )
+ 
+     def validate_startup(self) -> None:
+-        if int(os.getenv("WEB_CONCURRENCY", "1") or "1") > 1:
++        workers = int(os.getenv("WEB_CONCURRENCY", "1") or "1")
++        if workers > 1:
+             raise RuntimeError(
+                 "FATAL: WEB_CONCURRENCY > 1 is not supported with process-local OAuth state store. "
+                 "Run single-worker uvicorn."
+             )
++        if self.llm.freellm_enabled and not self.beta.enabled:
++            raise ValueError("FreeLLM requires invite-only beta mode.")
++        beta_origins = self.frontend_url == BETA_FRONTEND_ORIGIN or self.backend_url == BETA_BACKEND_ORIGIN
++        beta_database = self.mongo.db_name.startswith("cyphr_beta_")
++        if (beta_origins or beta_database) and not self.is_production:
++            raise ValueError("Beta origins and databases require production HTTPS settings.")
+         if self.is_production:
++            if not self.beta.enabled and (beta_origins or beta_database):
++                raise ValueError("Beta origins and databases require invite-only beta mode.")
+             if self.beta.enabled:
+-                if self.frontend_url != "https://beta.cyphr.cfd":
+-                    raise ValueError("Beta mode requires the dedicated beta frontend origin.")
+-                if not self.mongo.db_name.startswith("cyphr_beta_"):
++                if self.frontend_url != BETA_FRONTEND_ORIGIN or self.backend_url != BETA_BACKEND_ORIGIN:
++                    raise ValueError("Beta mode requires the dedicated frontend and API origins.")
++                if not beta_database or self.mongo.db_name == "cyphr_beta_":
+                     raise ValueError("Beta mode requires a dedicated cyphr_beta_ MongoDB database.")
++                if self.mongo.collection_name != "documents":
++                    raise ValueError("Beta mode requires the isolated documents collection.")
++                if workers != 1 or self.cookie_samesite != "lax":
++                    raise ValueError("Beta mode requires one worker and SameSite=lax.")
++                if not self.beta.users or not self.beta.manifest_path:
++                    raise ValueError("Beta mode requires invited accounts and a matching manifest.")
++                if (self.embedding.provider, self.embedding.dimensions, jina_embedding_model()) != (
++                    "jina", 768, "jina-embeddings-v3",
++                ):
++                    raise ValueError("Beta mode requires the approved Jina model and dimensions.")
+             validate_production_backend_url(self.backend_url)
+             validate_production_origin_url(self.frontend_url, "FRONTEND_URL")
+             if self.google_client_id and not self.google_client_secret:
+@@ -207,8 +231,11 @@ class BetaSettings:
+ 
+     @classmethod
+     def from_env(cls):
++        mode = os.getenv("BETA_MODE", "false").lower()
++        if mode not in {"true", "false"}:
++            raise ValueError("BETA_MODE must be true or false.")
+         return cls(
+-            os.getenv("BETA_MODE", "false").lower() == "true",
++            mode == "true",
+             frozenset(item.strip() for item in os.getenv("BETA_ALLOWED_USER_IDS", "").split(",") if item.strip()),
+             os.getenv("BETA_TEST_MANIFEST_PATH", ""),
+             _positive_int("FREELLM_USER_TOKENS_PER_DAY", 1_000_000),
+diff --git a/backend/tests/test_beta_ready.py b/backend/tests/test_beta_ready.py
+new file mode 100644
+index 0000000..35c31c8
+--- /dev/null
++++ b/backend/tests/test_beta_ready.py
+@@ -0,0 +1,260 @@
++"""Production beta startup and operator recovery on disposable local MongoDB."""
++
++import asyncio
++from dataclasses import replace
++from importlib.util import module_from_spec, spec_from_file_location
++import json
++from pathlib import Path
++from types import SimpleNamespace
++from unittest.mock import AsyncMock
++
++import httpx
++import pytest
++from fastapi import HTTPException
++from pymongo.errors import AutoReconnect
++
++from app.domains.freellm_beta import FreeLLMBeta
++from app.domains.freellm_quota import STATE_ID, WORKER_FAILURE, FreeLLMQuota
++from app.domains.ingestion import IngestionService
++from app.api.schemas import RegisterRequest
++from auth import hash_password
++from config import BETA_BACKEND_ORIGIN, BETA_FRONTEND_ORIGIN, BetaSettings, IngestionSettings, Settings
++from tests.test_m09p_freellm import URI, configured, event_db
++from main import create_app
++
++
++@pytest.fixture
++def beta_env(tmp_path, monkeypatch):
++    beta = configured(tmp_path, monkeypatch)
++    for key, value in {
++        "ENVIRONMENT": "production", "BETA_MODE": "true", "BETA_ALLOWED_USER_IDS": "invite-a,invite-b",
++        "BETA_TEST_MANIFEST_PATH": beta.manifest_path, "WEB_CONCURRENCY": "1", "COOKIE_SAMESITE": "lax",
++        "FRONTEND_URL": BETA_FRONTEND_ORIGIN, "BACKEND_URL": BETA_BACKEND_ORIGIN,
++        "MONGODB_URI": URI, "MONGODB_DB_NAME": "cyphr_beta_validation_fixture", "MONGODB_COLLECTION_NAME": "documents",
++        "JWT_SECRET_KEY": "synthetic-readiness-signing-fixture-12345", "LLM_FREELLM_ENABLED": "false",
++    }.items():
++        monkeypatch.setenv(key, value)
++
++
++@pytest.mark.parametrize(("key", "value", "reason"), [
++    ("BETA_MODE", "yes", "BETA_MODE must be"),
++    ("BETA_MODE", "false", "require invite-only beta mode"),
++    ("ENVIRONMENT", "development", "production HTTPS settings"),
++    ("FRONTEND_URL", "https://cyphr.cfd", "dedicated frontend and API"),
++    ("BACKEND_URL", "https://api.cyphr.cfd", "dedicated frontend and API"),
++    ("MONGODB_DB_NAME", "vault_ai", "dedicated cyphr_beta_"),
++    ("MONGODB_DB_NAME", "cyphr_beta_", "dedicated cyphr_beta_"),
++    ("MONGODB_COLLECTION_NAME", "prod_chunks", "isolated documents"),
++    ("WEB_CONCURRENCY", "2", "WEB_CONCURRENCY > 1"),
++    ("WEB_CONCURRENCY", "0", "one worker"),
++    ("COOKIE_SAMESITE", "none", "SameSite=lax"),
++    ("BETA_ALLOWED_USER_IDS", "", "invited accounts"),
++    ("BETA_TEST_MANIFEST_PATH", "", "matching manifest"),
++    ("EMBEDDING_DIMENSIONS", "384", "approved Jina model and dimensions"),
++])
++def test_invalid_deployment_settings_block_startup(beta_env, monkeypatch, key, value, reason):
++    Settings.from_env().validate_startup()
++    monkeypatch.setenv(key, value)
++    with pytest.raises((ValueError, RuntimeError), match=reason):
++        Settings.from_env().validate_startup()
++
++
++def test_manifest_must_cover_all_invited_accounts(beta_env):
++    beta = Settings.from_env().beta
++    with pytest.raises(ValueError, match="exactly the invited accounts"):
++        FreeLLMBeta(None, None, replace(beta, users=beta.users | {"missing"}), require_worker=True)
++
++
++def seed_ledger():
++    return {"_id": STATE_ID, "revision": 0, "paused": True, "days": {}, "active": {},
++            "next_start": 0, "cooldown": 0}
++
++
++def test_worker_claim_is_exclusive_and_survives_close(event_db):
++    async def scenario(db, other):
++        first = FreeLLMQuota(db.freellm_quota, BetaSettings(), require_worker=True)
++        second = FreeLLMQuota(other.freellm_quota, BetaSettings(), require_worker=True)
++        with pytest.raises(RuntimeError, match="worker start blocked"):
++            await first.claim_worker()
++        assert await db.freellm_quota.count_documents({}) == 0
++        await db.freellm_quota.insert_one({**seed_ledger(), "paused": False})
++        with pytest.raises(RuntimeError, match="worker start blocked"):
++            await first.claim_worker()
++        await db.freellm_quota.update_one({"_id": STATE_ID}, {"$set": {"paused": True}})
++        results = await asyncio.gather(first.claim_worker(), second.claim_worker(), return_exceptions=True)
++        assert sum(isinstance(result, RuntimeError) for result in results) == 1
++        winner = first if results[0] is None else second
++        await winner.close()
++        assert (await db.freellm_quota.find_one({"_id": STATE_ID}))["worker_id"] == winner.worker_id
++        with pytest.raises(RuntimeError, match="worker start blocked"):
++            await FreeLLMQuota(other.freellm_quota, BetaSettings(), require_worker=True).claim_worker()
++
++    event_db(scenario)
++
++
++def test_unconfirmed_cooldown_requires_operator_recovery(event_db, caplog):
++    async def scenario(db, other):
++        records = db.freellm_quota
++        await records.insert_one(seed_ledger())
++        quota = FreeLLMQuota(records, BetaSettings(), require_worker=True)
++        await quota.claim_worker()
++        await records.update_one({"_id": STATE_ID}, {"$set": {"paused": False}, "$inc": {"revision": 1}})
++        ticket, _ = await quota.reserve("invite-a", 600)
++        failing = AsyncMock(side_effect=AutoReconnect("opaque test detail"))
++        quota.records = SimpleNamespace(aggregate=records.aggregate, update_one=failing)
++        assert not await quota.observe_cooldown(ticket, 90)
++        assert failing.await_count == 2
++        assert (await quota.usage("invite-a"))["availability"] == "unavailable"
++        await quota.close()
++
++        restart = FreeLLMQuota(other.freellm_quota, BetaSettings(), require_worker=True)
++        with pytest.raises(RuntimeError, match="worker start blocked"):
++            await restart.claim_worker()
++        with pytest.raises(HTTPException) as denied:
++            await restart.reserve("invite-b", 100)
++        assert denied.value.status_code == 503
++        saved = await records.find_one({"_id": STATE_ID})
++        assert saved["active"][ticket]["tokens"] == 600 and saved["cooldown"] == 0
++
++        # Simulate the manual action after prior process termination and review.
++        await records.update_one({"_id": STATE_ID, "worker_id": quota.worker_id}, {
++            "$set": {"paused": True}, "$unset": {"worker_id": ""}, "$inc": {"revision": 1},
++        })
++        await restart.claim_worker()
++        assert (await restart.usage("invite-a"))["tokens_used"] == 600
++        assert (await restart.usage("invite-a"))["availability"] == "disabled"
++        with pytest.raises(HTTPException) as old_worker:
++            await quota.usage("invite-a")
++        assert old_worker.value.status_code == 503
++
++    event_db(scenario)
++    assert "opaque test detail" not in caplog.text
++
++
++def test_lost_claim_acknowledgment_leaves_worker_locked(event_db):
++    async def scenario(db, other):
++        records = db.freellm_quota
++        await records.insert_one(seed_ledger())
++
++        async def lose_ack(*args):
++            await records.update_one(*args)
++            raise AutoReconnect("opaque test detail")
++
++        lost = FreeLLMQuota(SimpleNamespace(update_one=lose_ack), BetaSettings(), require_worker=True)
++        other_worker = FreeLLMQuota(other.freellm_quota, BetaSettings(), require_worker=True)
++        for quota in (lost, other_worker):
++            with pytest.raises(RuntimeError, match="worker start blocked") as error:
++                await quota.claim_worker()
++            assert str(error.value) == WORKER_FAILURE and quota.worker_id is None
++
++    event_db(scenario)
++
++
++def test_beta_lifespan_host_cookies_and_cors(beta_env, event_db, monkeypatch):
++    async def scenario(db, _):
++        name = f"cyphr_beta_{db.name}"
++        db = db.client[name]
++        monkeypatch.setenv("MONGODB_DB_NAME", name)
++        await db.freellm_quota.insert_one(seed_ledger())
++        app, overlapping = create_app(), create_app()
++        try:
++            with pytest.raises(RuntimeError, match="invited password accounts"):
++                async with app.router.lifespan_context(app):
++                    pytest.fail("Missing accounts completed startup")
++            secret = "wholly-synthetic-qa-passphrase"
++            for suffix in ("a", "b"):
++                await db.users.insert_one({"user_id": f"invite-{suffix}", "auth_provider": "password",
++                                           "email": f"invite-{suffix}@example.com", "fullname": "Beta Fixture",
++                                           "hashed_password": hash_password(secret)})
++                await db.knowledge_bases.insert_one({"user_id": f"invite-{suffix}", "kb_id": f"kb-{suffix}",
++                                                    "name": "Default", "is_default": True, "status": "active"})
++            async with app.router.lifespan_context(app):
++                with pytest.raises(RuntimeError, match="worker start blocked"):
++                    async with overlapping.router.lifespan_context(overlapping):
++                        pytest.fail("An overlapping worker completed startup")
++                transport = httpx.ASGITransport(app=app)
++                async with httpx.AsyncClient(transport=transport, base_url=BETA_BACKEND_ORIGIN) as client:
++                    origin = {"Origin": BETA_FRONTEND_ORIGIN}
++                    policy = await client.get("/api/auth/policy", headers=origin)
++                    assert policy.json() == {"invite_only": True}
++                    cookie = policy.headers["set-cookie"].lower()
++                    assert "secure" in cookie and "samesite=lax" in cookie and "domain=" not in cookie
++                    assert policy.headers["access-control-allow-origin"] == BETA_FRONTEND_ORIGIN
++                    assert policy.headers["access-control-allow-credentials"] == "true"
++                    denied = await client.post("/api/login", headers={"Origin": "https://cyphr.cfd"}, json={})
++                    assert denied.status_code == 403 and "access-control-allow-origin" not in denied.headers
++                    csrf = (await client.get("/api/csrf", headers=origin)).json()["csrf_token"]
++                    login = await client.post("/api/login", headers={**origin, "X-CSRF-Token": csrf}, json={
++                        "email": "invite-a@example.com", "password": secret,
++                    })
++                    assert login.status_code == 200
++                    access = next(value.lower() for value in login.headers.get_list("set-cookie")
++                                  if value.startswith("access_token="))
++                    assert all(flag in access for flag in ("httponly", "secure", "samesite=lax", "path=/"))
++                    assert "domain=" not in access and "partitioned" not in access
++                    for method in ("GET", "OPTIONS"):
++                        alias = await client.request(method, "https://mirror.onrender.com/api/csrf", headers={
++                            **origin, "Access-Control-Request-Method": "GET",
++                        })
++                        assert alias.status_code == 400 and "set-cookie" not in alias.headers
++                    health = await client.get("https://mirror.onrender.com/health")
++                    assert health.json() == {"status": "ok", "service": "CYPHR-RAG"}
++                    assert "set-cookie" not in health.headers
++        finally:
++            await db.client.drop_database(db)
++
++    event_db(scenario)
++
++
++def test_offline_invites_and_manifest_from_managed_ingestion(event_db, tmp_path):
++    path = Path(__file__).resolve().parents[2] / "infra" / "beta" / "prepare.py"
++    spec = spec_from_file_location("prepare_beta", path)
++    prepare = module_from_spec(spec)
++    spec.loader.exec_module(prepare)
++    corpus = json.loads(prepare.CORPUS.read_bytes())
++    invites = [RegisterRequest(email=f"BETA-QA-{index}@example.com", fullname="Synthetic QA",
++                               password=f"synthetic-qa-unique-passphrase-{index}") for index in range(3)]
++    bundle = prepare.account_records(invites)
++    assert len(bundle["users"]) == len(bundle["knowledge_bases"]) == 3
++    assert all("password" not in user and user["email"] == user["email"].lower() for user in bundle["users"])
++    with pytest.raises(ValueError):
++        prepare.account_records([invites[0]] * 3)
++    for name, lines in corpus["documents"].items():
++        target = tmp_path / name
++        prepare.write_private(target, prepare.source_pdf(lines))
++        assert target.stat().st_mode & 0o777 == 0o600
++        with pytest.raises(FileExistsError):
++            prepare.write_private(target, b"overwrite")
++
++    async def scenario(db, _):
++        store = SimpleNamespace(collection=db.documents, document_registry=db.document_registry)
++        provider = SimpleNamespace(provider_id="jina", model_id="jina-embeddings-v3", dimensions=768,
++                                   embed_documents=AsyncMock(return_value=[[1.0] + [0.0] * 767]))
++        embeddings = SimpleNamespace(get_embedding_provider=lambda: provider, settings=SimpleNamespace(batch_size=1))
++        ingestion = IngestionService(store, embeddings, IngestionSettings(1, 1))
++        for kb in bundle["knowledge_bases"]:
++            for filename in corpus["documents"]:
++                await ingestion.process_and_store_document(filename, (tmp_path / filename).read_bytes(),
++                                                           kb["user_id"], kb["kb_id"])
++        publication = {"registry": await db.document_registry.find().to_list(length=6),
++                       "chunks": await db.documents.find().to_list(length=6)}
++        result = prepare.build_manifest(corpus, bundle, publication, tmp_path)
++        out = tmp_path / "manifest.json"
++        prepare.write_private(out, json.dumps(result).encode())
++        settings = BetaSettings(enabled=True, users=frozenset(result["accounts"]), manifest_path=str(out))
++        beta = FreeLLMBeta(SimpleNamespace(db=db), None, settings, require_worker=True)
++        assert all(len(corpus.documents) == 2 and len(corpus.questions) == 3 for corpus in beta.accounts.values())
++        assert provider.embed_documents.await_count == 6
++
++        expected = publication["chunks"][0].copy()
++        for key, value in {"user_id": "other-scope", "page_end": 2, "text": "Unreviewed text",
++                           "ingestion_attempt": "stale-attempt"}.items():
++            publication["chunks"][0] = {**expected, key: value}
++            with pytest.raises(ValueError, match="provenance differs"):
++                prepare.build_manifest(corpus, bundle, publication, tmp_path)
++        publication["chunks"][0] = expected
++        publication["registry"][0]["status"] = "failed"
++        with pytest.raises(ValueError, match="provenance differs"):
++            prepare.build_manifest(corpus, bundle, publication, tmp_path)
++
++    event_db(scenario)
+diff --git a/backend/tests/test_beta_restricted_mongo.py b/backend/tests/test_beta_restricted_mongo.py
+new file mode 100644
+index 0000000..99c9296
+--- /dev/null
++++ b/backend/tests/test_beta_restricted_mongo.py
+@@ -0,0 +1,351 @@
++"""Production beta ASGI verification against authorization-enabled local Atlas binaries."""
++
++import asyncio
++import json
++import os
++from dataclasses import replace
++from runpy import run_path
++from uuid import uuid4
++
++import httpx
++import pytest
++from motor.motor_asyncio import AsyncIOMotorClient
++from pymongo.errors import OperationFailure
++from pymongo.operations import SearchIndexModel
++from pymongo.write_concern import WriteConcern
++
++from app.api.schemas import RegisterRequest
++from app.domains.chat_answers import ANSWER_INSTRUCTIONS_V2
++from app.domains.freellm_quota import STATE_ID
++from config import BETA_BACKEND_ORIGIN, BETA_FRONTEND_ORIGIN, BetaSettings, MongoSettings, Settings
++from database import MongoStore
++from main import Runtime, create_app
++from tests.evals.adapters import INDEX_PATH
++from tests.evals.protocol import response_json
++from tests.test_beta_ready import seed_ledger
++from tests.test_m09p_freellm import ENDPOINT, response
++
++
++pytestmark = pytest.mark.skipif(
++    os.getenv("CYPHR_TEST_BETA_AUTH_ATLAS") != "1",
++    reason="requires the disposable strict-auth Atlas Local fixture on port 27031",
++)
++BETA_DIR = INDEX_PATH.parents[1] / "beta"
++LOCAL = "mongodb://127.0.0.1:27031/?directConnection=true"
++ROOT_URI = "mongodb://cyphr_local_root:local-only-disposable-auth@127.0.0.1:27031/?directConnection=true&authSource=admin"
++VECTOR = [1.0] + [0.0] * 767
++ORIGIN = {"Origin": BETA_FRONTEND_ORIGIN}
++
++
++async def forbidden(operation):
++    with pytest.raises(OperationFailure) as denial:
++        await operation
++    assert denial.value.code == 13
++
++
++async def install_roles(root, name, canary):
++    roles = json.loads((BETA_DIR / "mongo-roles.json").read_bytes())
++    db = root[name]
++    for collection in roles["cyphr_beta_runtime"]:
++        await db.create_collection(collection)
++    await root[canary].canary.insert_one({"_id": "synthetic"})
++    for role, namespaces in roles.items():
++        privileges = [{"resource": {"db": name, "collection": collection}, "actions": actions}
++                      for collection, actions in namespaces.items()]
++        await db.command("createRole", role, privileges=privileges, roles=[])
++        password = uuid4().hex
++        await db.command("createUser", role, pwd=password, roles=[{"role": role, "db": name}])
++        yield role, LOCAL.replace("mongodb://", f"mongodb://{role}:{password}@") + f"&authSource={name}"
++
++
++async def verify_denials(runtime_client, provision, search, operator, name, canary):
++    db = runtime_client[name]
++    for role, client in (
++        ("runtime", runtime_client), ("provisioner", provision.client),
++        ("search_admin", search.client), ("quota_operator", operator.client),
++    ):
++        status = await client.admin.command("connectionStatus")
++        assert status["authInfo"]["authenticatedUserRoles"] == [{"role": f"cyphr_beta_{role}", "db": name}]
++        await forbidden(client[canary].canary.find_one())
++
++    await forbidden(db.users.insert_one({"user_id": "uninvited"}))
++    await forbidden(db.users.update_one({}, {"$set": {"fullname": "unauthorized"}}))
++    await forbidden(db.documents.insert_one({"chunk_id": "forbidden"}))
++    await forbidden(db.documents.update_one({}, {"$set": {"text": "forbidden"}}))
++    await forbidden(db.documents.delete_one({}))
++    await forbidden(db.document_registry.update_one({}, {"$set": {"status": "READY"}}))
++    await forbidden(db.knowledge_bases.insert_one({"kb_id": "forbidden"}))
++    await forbidden(db.knowledge_bases.delete_one({}))
++    await forbidden(db.command("listSearchIndexes", "documents"))
++    await forbidden(db.freellm_quota.delete_one({"_id": STATE_ID}))
++    await forbidden(db.freellm_quota.insert_one({"_id": "forbidden"}))
++    await forbidden(db.freellm_quota.update_one({"_id": "forbidden"}, {"$set": {"days": {}}}, upsert=True))
++    await forbidden(db.freellm_quota.drop())
++
++    await forbidden(provision.users.update_one({}, {"$set": {"fullname": "unauthorized"}}))
++    await forbidden(provision.knowledge_bases.update_one({}, {"$set": {"name": "unauthorized"}}))
++    await forbidden(provision.documents.create_index("forbidden"))
++    await forbidden(provision.freellm_quota.find_one())
++    await forbidden(search.list_collection_names())
++    await forbidden(search.users.find_one())
++    await forbidden(search.documents.insert_one({"chunk_id": "forbidden"}))
++    await forbidden(operator.documents.find_one())
++    await forbidden(operator.freellm_quota.delete_one({"_id": STATE_ID}))
++
++
++async def seed_corpus(provision, search, operator, provision_uri, tmp_path, corpus, prepare, invites):
++    bundle = prepare["account_records"](invites)
++    await provision.users.insert_many(bundle["users"])
++    await provision.knowledge_bases.insert_many(bundle["knowledge_bases"])
++    store = MongoStore(replace(MongoSettings.from_env(), uri=provision_uri))
++    settings = replace(Settings.from_env(), beta=BetaSettings())
++    provisioner = Runtime(settings, store)
++    try:
++        for filename, lines in corpus["documents"].items():
++            pdf = prepare["source_pdf"](lines)
++            prepare["write_private"](tmp_path / filename, pdf)
++            for kb in bundle["knowledge_bases"]:
++                await provisioner.ingestion.process_and_store_document(filename, pdf, kb["user_id"], kb["kb_id"])
++        # Scoped cleanup is available to the provisioner for a failed in-flight publication.
++        assert (await provision.documents.delete_one({"ingestion_attempt": "never-published"})).acknowledged
++    finally:
++        await provisioner.close()
++
++    rows = {key: await provision[collection].find({}, {"embedding": 0}).to_list(length=7)
++            for key, collection in (("registry", "document_registry"), ("chunks", "documents"))}
++    manifest = prepare["build_manifest"](corpus, bundle, rows, tmp_path)
++    path = tmp_path / "approved-manifest.json"
++    prepare["write_private"](path, json.dumps(manifest).encode())
++    await operator.freellm_quota.insert_one(seed_ledger())
++
++    spec = json.loads(INDEX_PATH.read_bytes())
++    await search.documents.create_search_index(SearchIndexModel(
++        name=spec["name"], type=spec["type"], definition=spec["definition"],
++    ))
++    await forbidden(search.documents.update_search_index(spec["name"], spec["definition"]))
++    await forbidden(search.documents.drop_search_index(spec["name"]))
++    scope = {key: bundle["knowledge_bases"][0][key] for key in ("kb_id", "user_id")}
++    pipeline = [{"$vectorSearch": {"index": spec["name"], "path": "embedding", "queryVector": VECTOR,
++                                  "numCandidates": 20, "limit": 6, "filter": scope}},
++                {"$project": {"_id": 0, "user_id": 1, "kb_id": 1}}]
++    async with asyncio.timeout(25):
++        while True:
++            indexes = await search.command("listSearchIndexes", "documents")
++            indexed = [row for row in indexes["cursor"]["firstBatch"] if row["name"] == spec["name"]]
++            if indexed and indexed[0]["status"] == "READY" and indexed[0]["queryable"]:
++                hits = await search.documents.aggregate(pipeline).to_list(length=6)
++                if len(hits) == 2:
++                    assert hits == [scope, scope]
++                    break
++            await asyncio.sleep(0.25)
++    return bundle, rows["chunks"], path
++
++
++async def sign_in(client, invite):
++    csrf = (await client.get("/api/csrf")).json()["csrf_token"]
++    login = await client.post("/api/login", headers={"X-CSRF-Token": csrf},
++                              json={"email": invite.email, "password": invite.password})
++    assert login.status_code == 200, login.text
++    client.headers["X-CSRF-Token"] = login.json()["csrf_token"]
++    return login.json()
++
++
++async def check_workflow(app, operator, invites, bundle, chunks, query):
++    auth = httpx.ASGITransport(app=app, raise_app_exceptions=False)
++    async with httpx.AsyncClient(transport=auth, base_url=BETA_BACKEND_ORIGIN, headers=ORIGIN) as first, \
++            httpx.AsyncClient(transport=auth, base_url=BETA_BACKEND_ORIGIN, headers=ORIGIN) as second:
++        login = await sign_in(first, invites[0])
++        await sign_in(second, invites[1])
++        user_id = bundle["users"][0]["user_id"]
++        kb_id, other_kb = [kb["kb_id"] for kb in bundle["knowledge_bases"][:2]]
++        assert login["default_kb_id"] == (await first.get("/api/me")).json()["default_kb_id"] == kb_id
++        async with httpx.AsyncClient(transport=auth, base_url=BETA_BACKEND_ORIGIN, headers=ORIGIN) as cookie_free:
++            body = {"bootstrap_proof": login["bootstrap_proof"]}
++            fallback = await cookie_free.post("/api/auth/bearer-fallback", json=body)
++            assert fallback.status_code == 200
++            assert (await cookie_free.post("/api/auth/bearer-fallback", json=body)).status_code == 401
++        assert len((await first.get("/api/kbs")).json()) == 1
++        assert (await first.get(f"/api/kbs/{other_kb}")).status_code == 404
++        docs = (await first.get("/api/documents")).json()
++        assert len(docs) == 2 and {doc["kb_id"] for doc in docs} == {kb_id}
++        for method, url, body in [
++            ("POST", "/upload", {"files": {"file": ("forbidden.pdf", b"%PDF-1.4")}}),
++            ("POST", "/api/kbs", {"json": {"name": "Forbidden"}}),
++            ("PATCH", f"/api/kbs/{kb_id}", {"json": {"name": "Forbidden"}}),
++            ("DELETE", f"/api/kbs/{kb_id}", {}),
++            ("DELETE", f"/api/documents/{docs[0]['doc_id']}", {}),
++            ("POST", "/api/register", {"json": invites[2].model_dump(mode="json")}),
++            ("GET", "/api/auth/google/login", {}),
++        ]:
++            assert (await first.request(method, url, **body)).status_code == 403
++        assert (await first.post("/api/chats/new", json={"kb_id": other_kb})).status_code == 404
++
++        ledger = await operator.freellm_quota.find_one({"_id": STATE_ID})
++        assert ledger["paused"] and ledger["worker_id"]
++        owner_match = {key: ledger[key] for key in ("_id", "revision", "worker_id", "paused")}
++        assert (await operator.freellm_quota.update_one(
++            owner_match, {"$set": {"paused": False}, "$inc": {"revision": 1}},
++        )).matched_count == 1
++
++        created = await first.post("/api/chats/new")
++        assert created.status_code == 200, created.text
++        ident = created.json()["chat_id"]
++        request = {"chat_id": ident, "expected_version": 0, "message": query}
++        key = {"Idempotency-Key": "restricted-beta-turn"}
++        generated = await first.post("/chat", headers=key, json=request)
++        assert generated.status_code == 200, generated.text
++        answer = generated.json()
++        citation, = answer["citations"]
++        source = next(chunk for chunk in chunks if chunk["user_id"] == user_id and
++                      chunk["filename"] == "paper-moon-workshop.pdf")
++        assert answer["state"] == "answer" and f"[{citation['id']}]" in answer["response"]
++        assert {field: citation[field] for field in ("doc_id", "chunk_id", "page_start", "page_end")} == {
++            field: source[field] for field in ("doc_id", "chunk_id", "page_start", "page_end")
++        }
++        assert answer["chat_id"] == ident
++        assert (await first.post("/chat", headers=key, json=request)).json() == answer
++        assert (await first.post("/chat", headers=key, json={**request, "message": "changed"})).status_code == 409
++        assert (await second.get(f"/api/chats/{ident}")).status_code == 404
++
++        change = await first.patch(f"/api/chats/{ident}/title", json={"title": "Scoped beta test"})
++        assert change.status_code == 200
++        saved = (await first.get(f"/api/chats/{ident}")).json()
++        assert saved["title"] == "Scoped beta test" and saved["version"] == 2
++        assert [turn["role"] for turn in saved["messages"]] == ["user", "assistant"]
++        assert saved["messages"][-1]["citations"] == answer["citations"]
++        assert saved["messages"][-1]["provider"] == "freellm"
++        assert (await first.post("/chat", json=request)).status_code == 409
++
++        store = app.state.runtime.mongo
++        assert not (await store.knowledge_bases_collection.find_one({"kb_id": kb_id})).get("active_write_leases")
++        settled = await operator.freellm_quota.find_one({"_id": STATE_ID})
++        day, = settled["days"].values()
++        assert not settled["active"]
++        assert day["total"] == day["users"][user_id] == {"tokens": 100, "requests": 1}
++        url = "/api/llm/freellm/usage"
++        own = (await first.get(url)).json()
++        assert (own["tokens_used"], own["requests_used"], own["tokens_limit"], own["requests_limit"]) == (100, 1, 1_000_000, 1000)
++        assert (await second.get(url)).json()["tokens_used"] == 0
++        assert (await first.delete(f"/api/chats/{ident}")).status_code == 200
++        assert (await first.post("/chat", headers=key, json=request)).status_code == 409
++        empty_id = (await first.post("/api/chats/new")).json()["chat_id"]
++        assert (await first.delete(f"/api/chats/{empty_id}")).status_code == 200
++        assert (await first.post("/api/logout")).status_code == 200
++        assert (await first.get("/api/me")).status_code == 401
++
++
++def test_exact_beta_roles_and_production_workflow(tmp_path, monkeypatch):
++    prepare = run_path(str(BETA_DIR / "prepare.py"))
++    corpus = json.loads((BETA_DIR / "corpus-v1.json").read_bytes())
++    query = corpus["questions"][0]
++    invites = [RegisterRequest(email=f"invited-{index}@example.com", fullname="Local Role Fixture",
++                               password=f"local-only-synthetic-role-password-{index}") for index in range(3)]
++    passages, attempts = [], []
++
++    async def mock_wire(_, request):
++        payload = json.loads(request.content)
++        assert request.method == "POST"
++        if str(request.url) == "https://api.jina.ai/v1/embeddings":
++            assert payload["model"] == "jina-embeddings-v3" and payload["dimensions"] == 768
++            if payload["task"] == "retrieval.passage":
++                passages.extend(payload["input"])
++                return httpx.Response(200, json={"data": [{"index": idx, "embedding": VECTOR}
++                                                           for idx in range(len(payload["input"]))]})
++            assert payload["task"] == "retrieval.query" and payload["input"] == query
++            return httpx.Response(200, json={"data": [{"index": 0, "embedding": VECTOR}]})
++        assert str(request.url) == ENDPOINT and request.headers["Authorization"] == "Bearer free"
++        attempts.append(payload)
++        instructions, untrusted = payload["messages"]
++        assert instructions == {"role": "system", "content": ANSWER_INSTRUCTIONS_V2}
++        data = json.loads(untrusted["content"])
++        assert data["question"] == query and not data["history"]
++        evidence = next(row for row in data["evidence"] if row["filename"] == "paper-moon-workshop.pdf")
++        claim = corpus["documents"][evidence["filename"]][0]
++        assert claim in evidence["text"]
++        return response(choices=[{"message": {"content": response_json(claim, (evidence["id"],))},
++                                  "finish_reason": "stop"}], usage={"prompt_tokens": 90, "completion_tokens": 10,
++                                                                   "total_tokens": 100})
++
++    monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", mock_wire)
++    for key, value in {
++        "ENVIRONMENT": "production", "WEB_CONCURRENCY": "1", "COOKIE_SAMESITE": "lax",
++        "FRONTEND_URL": BETA_FRONTEND_ORIGIN, "BACKEND_URL": BETA_BACKEND_ORIGIN,
++        "MONGODB_COLLECTION_NAME": "documents", "JWT_SECRET_KEY": "local-synthetic-signing-fixture-only",
++        "PROVIDER_PRIVACY_APPROVALS": "freellm,jina", "JINA_API_KEY": "local-synthetic-jina-key",
++        "FREELLM_USER_TOKENS_PER_DAY": "1000000", "FREELLM_USER_REQUESTS_PER_DAY": "1000",
++        "FREELLM_DEPLOYMENT_TOKENS_PER_DAY": "3000000", "FREELLM_DEPLOYMENT_REQUESTS_PER_DAY": "3000",
++    }.items():
++        monkeypatch.setenv(key, value)
++
++    async def scenario():
++        name = f"cyphr_beta_role_test_{uuid4().hex}"
++        canary = f"cyphr_role_canary_{uuid4().hex}"
++        root = AsyncIOMotorClient(ROOT_URI, serverSelectionTimeoutMS=3000)
++        anonymous = AsyncIOMotorClient(LOCAL, serverSelectionTimeoutMS=3000)
++        clients = {}
++        try:
++            await root.admin.command("ping")
++            await forbidden(anonymous[name].users.find_one())
++            async for role, uri in install_roles(root, name, canary):
++                clients[role] = AsyncIOMotorClient(uri, serverSelectionTimeoutMS=3000)
++                if role == "cyphr_beta_provisioner":
++                    provision_uri = uri
++                elif role == "cyphr_beta_runtime":
++                    runtime_uri = uri
++            provision, search, operator = [clients[f"cyphr_beta_{suffix}"][name]
++                                           for suffix in ("provisioner", "search_admin", "quota_operator")]
++            await verify_denials(clients["cyphr_beta_runtime"], provision, search, operator, name, canary)
++            monkeypatch.setenv("MONGODB_URI", runtime_uri)
++            monkeypatch.setenv("MONGODB_DB_NAME", name)
++            preflight = MongoStore(MongoSettings.from_env())
++            try:
++                await preflight.ensure_indexes()
++                assert preflight.readiness.m01 == preflight.readiness.m03 == "ready"
++            finally:
++                preflight.close()
++
++            operator = operator.with_options(write_concern=WriteConcern(w="majority", wtimeout=5000))
++            bundle, chunks, manifest = await seed_corpus(provision, search, operator, provision_uri,
++                                                         tmp_path, corpus, prepare, invites)
++            for key, value in {
++                "BETA_MODE": "true", "BETA_ALLOWED_USER_IDS": ",".join(user["user_id"] for user in bundle["users"]),
++                "BETA_TEST_MANIFEST_PATH": str(manifest), "LLM_FREELLM_ENABLED": "true",
++            }.items():
++                monkeypatch.setenv(key, value)
++            app = create_app()
++            async with app.router.lifespan_context(app):
++                with pytest.raises(RuntimeError, match="worker start blocked"):
++                    overlap = create_app()
++                    async with overlap.router.lifespan_context(overlap):
++                        pytest.fail("overlapping process completed startup")
++                await check_workflow(app, operator, invites, bundle, chunks, query)
++            with pytest.raises(RuntimeError, match="worker start blocked"):
++                async with app.router.lifespan_context(app):
++                    pytest.fail("replacement started without operator recovery")
++            previous = await operator.freellm_quota.find_one({"_id": STATE_ID})
++            assert (await operator.freellm_quota.update_one(
++                {"_id": STATE_ID, "revision": previous["revision"], "worker_id": previous["worker_id"]},
++                {"$set": {"paused": True}, "$inc": {"revision": 1}},
++            )).matched_count == 1
++            match = {"_id": STATE_ID, "worker_id": previous["worker_id"], "paused": True}
++            clear = {"$unset": {"worker_id": "", "worker_started_at": ""}, "$inc": {"revision": 1}}
++            assert not (await operator.freellm_quota.update_one({**match, "revision": previous["revision"]}, clear)).matched_count
++            assert (await operator.freellm_quota.update_one({**match, "revision": previous["revision"] + 1}, clear)).matched_count == 1
++            async with app.router.lifespan_context(app):
++                replacement = await operator.freellm_quota.find_one({"_id": STATE_ID})
++                assert replacement["worker_id"] != previous["worker_id"] and replacement["paused"]
++                assert replacement["days"] == previous["days"] and replacement["next_start"] == previous["next_start"]
++            assert len(passages) == 6 and len(attempts) == 1
++        finally:
++            for client in clients.values():
++                client.close()
++            anonymous.close()
++            try:
++                await root[name].command("dropAllUsersFromDatabase")
++                await root[name].command("dropAllRolesFromDatabase")
++                await root.drop_database(name)
++                await root.drop_database(canary)
++            finally:
++                root.close()
++
++    asyncio.run(scenario())
+diff --git a/docs/remediation/M-09P/BETA-READY-01/R1/REPORT.md b/docs/remediation/M-09P/BETA-READY-01/R1/REPORT.md
+new file mode 100644
+index 0000000..0ca3e44
+--- /dev/null
++++ b/docs/remediation/M-09P/BETA-READY-01/R1/REPORT.md
+@@ -0,0 +1,42 @@
++# BETA-READY-01 R1 restricted MongoDB verification
++
++The original readiness package used a read-only KB data grant for the runtime. A production-mode ASGI run using the exact roles reproduced a successful password sign-in followed by HTTP 500 from `POST /api/chats/new`. MongoDB returned code 13 on the M-05 `findAndModify` that claims the scoped write lease. R1 adds only `update` on `knowledge_bases` to the runtime's existing privileges. The application still uses the existing ownership filter, deletion check, majority write, lease cleanup and conversation version CAS. No application, provider, prompts, CI or frozen files changed. [Role specification](../../../../../infra/beta/mongo-roles.json) · [Revised runbook](../RUNBOOK.md)
++
++## Operations and boundaries
++
++| Path | Verified local behavior |
++| --- | --- |
++| Startup and indexes | Runtime ping, identity scans, migration-state reads and the existing ordinary index commands worked under the exact role. Production preflight matched the three password accounts and their active Default KBs to the manifest. The runtime read and claimed a paused majority-acknowledged ledger. Its ordinary index grants are required each startup. |
++| Authentication and KB resolution | Sign-in, authenticated account and Default KB lookup, session creation/revocation, issuance and single-use redemption of the origin-bound bootstrap proof worked. The app resolved preprovisioned Default KBs without needing insertion permission. Public registration, OAuth, KB create/rename/delete and document upload/delete were blocked. A second approved account could neither request the first account’s KB nor read its chat. |
++| Ingestion and index management | A provisioner with exactly its file-defined role inserted three users and three Default KBs, seeded six documents using managed publication and built the approved manifest from six READY registry rows and six chunks. A separate search identity created the pinned Atlas index and verified scoped vector results under authorization. The direct collection-scoped `listSearchIndexes` command worked. The PyMongo aggregation listing and ordinary `listCollections` were denied under this role. Broader database grants are unnecessary for the tested workflow. |
++| Chat, citations and quota | The runtime created an empty conversation under a KB lease, appended a validated answer through the versioned update, and cleared the KB lease. The cited document, chunk and pages matched the operator-seeded publication. An exact replay returned identical JSON without another inference attempt. A changed request with the same key, a stale version and replay of a deleted chat all returned 409. Both chat deletion paths passed. Only the admitted request charged the ledger, settling to 100 synthetic tokens and one attempt with no outstanding reservation. Another account saw zero use. |
++| MongoDB role denials | The server rejected anonymous data reads and cross-database reads for each of the four identities. The runtime could not write users or corpus rows, insert or delete KBs, list search indexes, or reset the ledger by dropping, deleting or recreating it. The provisioner could not update identities or KBs, create indexes or read the ledger. The search role could not update/drop the search index, insert chunks or read users. The quota operator could not delete the ledger or read chunks. |
++
++MongoDB grants `update` at collection scope. A holder of the runtime identity can directly change KB fields, and either ledger writer can directly change counters in place. The application’s beta route guards, ownership filters and quota CAS are essential here. The runbook records these privilege trade-offs and separates operator, search, provisioning and runtime custody. Database denial of structural resets does not imply field-level counter protection.
++
++## Hosting lifecycle
++
++The strict-auth run verified that an overlapping app lifespan failed the lock claim and that shutdown left the owner persisted. A replacement without operator intervention failed again. A stale operator revision matched zero rows. The documented pause and expected-owner CAS allowed a fresh, paused worker to start with the same counters and pacing state. Existing readiness tests also cover lost claim acknowledgement and an unconfirmed cooldown across replacement.
++
++Render must be able to stop the old instance and suppress any queued deployment or automatic start before the operator clears the lock. A replacement launched early fails readiness, and a failed boot after claiming the lock can also require offline recovery. Use one instance, one Uvicorn worker and the same isolated ledger for all versions. If the hosting lifecycle cannot support a controlled outage and a verified zero-worker window, the pilot remains disabled. The managed Render, Vercel and Atlas behavior still requires an owner-approved rehearsal. [Restart and rollback sequence](../RUNBOOK.md#4-pause-restart-investigate-and-roll-back)
++
++## Verification
++
++- **800 regressions passed**, with no skips (488 modular backend, 178 legacy backend, 134 frontend). The strict-auth test used real MongoDB 7.0.48 and Atlas Local search with mocked Jina and FreeLLM HTTP. The beta invitation, cited answer, quota exhaustion and reload flow and the M-05 chat lifecycle flow both passed in Chromium using the existing loopback browser harness. The beta-URL Vite build passed in a dotenv-free export. Initial legacy test runs used incomplete synthetic settings. The reported run used the expected test provider settings, a synthetic signing key of sufficient length and the loopback-only socket guard.
++- All 26 protected digests matched. The PDF benchmark reproduced SHA-256 `3e45c8cc765ee2388a5830408b838f87fcd9b50018f3c0b97560c77a31286c03`. Offline and Atlas Local reproduced all four frozen deterministic hashes and diagnostics, with 54 cases per engine/protocol and zero isolation failures. Each engine retained 127 v1 diagnostics and 11 v2 blocking checks. The v2 absolute runner still records citation precision .85 versus .92 and clean abstention recall .50 versus .95. [Full frozen gate inventory](../../../M-08-M-09-JV/acceptance-v1/FROZEN-GATES.json)
++- The original readiness report and overlay remain historical inputs. The new 18-path cumulative readiness overlay applies after the pinned M-09P R1 release on `47ca1d6`. Both patches applied with strict whitespace validation. All 136 stageable files matched the local bytes. The clean export passed all 20 pinned historical verification tests using its included evidence archive. The updated staging list includes the R1 test and report and excludes patch exports, audit outputs, dotenv and private material. [Exact stageable paths](../STAGE-PATHS.txt) · [R1 readiness overlay](BETA-READY-01-R1.patch)
++
++### Reproduce the authorization test
++
++Use a disposable cached `mongodb/mongodb-atlas-local:7.0` image, one private replica set and loopback port `27031`. The image’s default runner uses `--transitionToAuth` on this build, which accepts unauthenticated calls. The checked workflow runs the cached `mongod` with a synthetic single-line key file, **without** that flag. Initialize the single member as `localhost:27017`, then create the test-only root named `cyphr_local_root` with password `local-only-disposable-auth` via the local bootstrap exception before starting the matching search process. These are disposable fixture values. Use no image pulls, inherited credentials or external traffic.
++
++The server startup arguments are `--replSet cyphr-beta-r1 --dbpath /data/db --keyFile /data/configdb/keyfile --bind_ip_all --setParameter mongotHost=localhost:27027 --setParameter searchIndexManagementHostAndPort=localhost:27027 --setParameter skipAuthenticationToSearchIndexManagementServer=false`. Publish **only** container port 27017 to host loopback. Start `com.xgen.atlas.MongotCli` with the image's Java runtime, classpath `/opt/mongot/lib/*:/opt/mongot/bin/mongot_deploy.jar`, flags `--add-modules=jdk.incubator.vector --enable-preview --enable-native-access=ALL-UNNAMED -Djava.library.path=/opt/mongot/lib`, and arguments `--keyFile /data/configdb/keyfile --data-dir /data/mongot --mongodHostAndPort localhost:27017`. API requests are handled by the actual production-mode ASGI app. The test installs only the four JSON roles on a randomized database and asserts that an anonymous read fails before running the workflow.
++
++```bash
++cd backend
++PYTHON_DOTENV_DISABLED=1 CYPHR_TEST_BETA_AUTH_ATLAS=1 python -m pytest tests/test_beta_restricted_mongo.py -q
++```
++
++## Review and authorization
++
++The beta is disabled. Owner and independent review of the role trade-offs, exact stageable checkpoint, isolated hosting lifecycle and provider privacy/zero-cost prerequisites remain required. The full list of invite, corpus, UI/TLS, managed database and rollback prerequisites remains in the runbook. M-08/M-09 still require independent semantic review, unseen acceptance fixtures and owner resolution of the original frozen gates. This package grants no staging, deployment or acceptance authority.
+diff --git a/docs/remediation/M-09P/BETA-READY-01/REPORT.md b/docs/remediation/M-09P/BETA-READY-01/REPORT.md
+new file mode 100644
+index 0000000..ff5f70c
+--- /dev/null
++++ b/docs/remediation/M-09P/BETA-READY-01/REPORT.md
+@@ -0,0 +1,37 @@
++# BETA-READY-01 readiness report
++
++Prepared for owner review on local CachyOS from the M-09P R1 checkpoint at `47ca1d6`. The beta is disabled and undeployed. M-08 and M-09 acceptance remain open.
++
++## Audit and correction
++
++- The repository has a generic Render-compatible Procfile and Dockerfile, with no saved Render service configuration. The standard Vercel config allows the standard API and Render hosts and would block `https://api.beta.cyphr.cfd`. The proposed isolated beta uses a separate Vercel project and beta-only CSP template, with a distinct Render service at the proposed API hostname. Existing platform state, routing, TLS and public hostnames were outside this local audit.
++- R1 records a 429 in MongoDB, with a process-local fail-closed flag if the two writes fail. A restarted process could lose that flag. Production beta now requires an operator-paused, preexisting Mongo ledger and acquires an exclusive, majority-acknowledged worker lock at startup. The lock survives clean exit, crashes, automatic restarts and UTC rollover. A replacement cannot start until an operator confirms prior termination, resolves uncertainty and clears the lock while paused. Quota reads, reservations and settlement are tied to the current owner. The one-instance setting is still required in Render. The lock coordinates only services using the same isolated database and ledger.
++- Production startup verifies the exact frontend and API origins, valid beta mode, one worker, `SameSite=Lax`, a dedicated `cyphr_beta_*` database and `documents` collection, Jina v3 at 768 dimensions, and an exact manifest-to-allowlist-to-account/Default-KB match. Cookie and CORS checks use the same beta origin. Alternate API hosts fail before authentication or preflight. The cookie-free health probe provides only the fixed liveness response.
++- The package includes two proposed fictional PDFs as reproducible text sources, three exact questions, an offline account and manifest helper, and namespace-scoped Mongo roles. The rollout uses 1M tokens and 1,000 attempts per UTC day per tester, with 3M tokens and 3,000 attempts shared. Those limits are application configuration. Provider terms and allowances are pending.
++
++## Local verification
++
++- **799 regressions passed** with zero skips (487 modular backend, 178 legacy backend and 134 frontend). The 20 readiness cases cover invalid settings, exact account/manifest scope, two-worker races, lost claim acknowledgments, unconfirmed cooldown and replacement, approved production-origin sign-in and restrictive cookies/CORS, and publication integrity through managed PDF ingestion. The first legacy invocation timed out in the default sandbox. The reported run used disposable loopback MongoDB and a socket guard that barred external connections.
++- Local MongoDB and Atlas Local passed. A separate network-disabled MongoDB authorization run verified the supplied roles, positive runtime operations and denial of other-database reads, user/corpus writes and ledger insertion/deletion by the runtime. The 768-dimensional vector-index specification passed offline validation. The Chromium beta flow passed with real scoped Atlas retrieval and mocked inference. Render/Vercel/managed Atlas settings, the actual beta TLS path and a new backend OCI image were not tested.
++- Frontend lint and the Vite production build passed. The bundle uses the exact beta API URL and the CSP permits its inline theme initializer by digest. An initial Vite invocation ran in the working directory, where Vite discovers the local dotenv file. The reported frontend build, tests and Chromium flow ran from a separate export without local dotenv files. The initial build output was discarded.
++- All 26 protected SHA-256 values and the R1 patch and historical archive hashes matched. All 20 historical-evidence tests passed in a baseline export with the R1 release and no loose historical patch files. The PDF benchmark reproduced SHA-256 `3e45c8cc765ee2388a5830408b838f87fcd9b50018f3c0b97560c77a31286c03`.
++
++## Frozen gates
++
++The original offline and Atlas comparators reproduced all four deterministic hashes, complete diagnostic lists and absolute target outcomes. Each engine covered all 54 frozen cases per protocol, with zero isolation violations. The v1 control retained 127 diagnostics and undefined citation precision. Each v2 run retained 11 blocking failures. [Original gate inventory](../../M-08-M-09-JV/acceptance-v1/FROZEN-GATES.json)
++
++| V2 checks | Remaining failures on both engines |
++| --- | --- |
++| Development citation recall | Overall, ambiguity, follow-up |
++| Held-out routing | Overall, follow-up |
++| Held-out citation recall | Overall, factual, follow-up, citation-page |
++| Held-out citation-page | Citation precision and unsupported-citation rate |
++| Absolute floors | Citation precision .85 versus .92; clean abstention recall .50 versus .95 |
++
++M-08/M-09 still require independent semantic review, approved unseen acceptance fixtures and owner resolution of the frozen contract. The readiness package adds no acceptance authority.
++
++## Before staging or activating
++
++1. The owner reviews and separately authorizes staging the exact engineering checkpoint. The list includes the prior R1 paths and readiness additions. The overlay applies on top of R1, which in turn applies to `47ca1d6`. No audit outputs, loose patch exports, private credentials, generated account bundles or manifest files belong in the stage list. [Stageable paths](STAGE-PATHS.txt) · [Readiness overlay](BETA-READY-01.patch) · [Pinned R1 patch](../R1/M-08-M-09P-R1.patch)
++2. Before any platform or DNS change, obtain explicit approval of the isolated target, hostnames/TLS, single-instance stop-before-start and recovery plan, beta notice and consent, private invite and manifest custody, synthetic content and registry/Atlas probes, and monitored rollback controls. Verify actual host preservation, proxy/rate-limit behavior, served CSP and credentialed browser flow with providers off.
++3. Before any egress, obtain separate privacy and confirmed zero-cost allowance approvals for Jina and FreeLLM. Confirm vendor terms, retention/training and logging, shared Render egress limits, no charge or top-up, and the operator response to ambiguous 429s. Enable and unpause only under explicit authority. If cooldown or free availability cannot be independently confirmed, keep the beta disabled. [Deployment and rollback runbook](RUNBOOK.md)
+diff --git a/docs/remediation/M-09P/BETA-READY-01/RUNBOOK.md b/docs/remediation/M-09P/BETA-READY-01/RUNBOOK.md
+new file mode 100644
+index 0000000..3d485fd
+--- /dev/null
++++ b/docs/remediation/M-09P/BETA-READY-01/RUNBOOK.md
+@@ -0,0 +1,146 @@
++# BETA-READY-01 R1 deployment and rollback runbook
++
++Status **prepared for owner review**. The commands below describe a future approved rollout. No cloud resources, DNS, accounts, provider access or deployments were created for this readiness work. M-08 and M-09 acceptance remain open.
++
++## 1. Release and platform configuration
++
++| Item | Proposed setting |
++| --- | --- |
++| Public frontend | `https://beta.cyphr.cfd` on a separate Vercel project with root directory `frontend` |
++| Public API | `https://api.beta.cyphr.cfd` on a separate Render web service with root directory `backend` |
++| Render process | One instance, autoscaling off, one Uvicorn worker, no reload, disabled auto-deploy and no preview services |
++| Render readiness probe | `GET /health` over the platform's internal ingress. The public endpoint is also available at the exact API origin. |
++| Frontend production build | `VITE_API_BASE_URL=https://api.beta.cyphr.cfd`, `npm run build`, output `dist` |
++| Certificates | Cover both exact hostnames. A `*.cyphr.cfd` certificate alone does not cover the two-label `api.beta.cyphr.cfd`. |
++
++The repository contains a generic backend Procfile and Dockerfile and the standard frontend's Vercel config. It has no Render Blueprint or checked-in settings for existing Render and Vercel projects. Use the following explicit Render start command with the `backend` root. Select approved Python/dependency versions from the reviewed release and use `pip install -r requirements.txt` as the native service build command. The generic Docker target binds port 8000. If the owner selects Docker, set Render `PORT=8000` or supply the following command as the service's Docker command. The service must expose the same port Render probes.
++
++```bash
++exec uvicorn main:app --host 0.0.0.0 --port "$PORT" --workers 1 \
++  --lifespan on --timeout-graceful-shutdown 90 --no-access-log \
++  --proxy-headers --forwarded-allow-ips "${FORWARDED_ALLOW_IPS:-127.0.0.1}"
++```
++
++The operator must verify the precise trusted proxy hops with Render. Never use `FORWARDED_ALLOW_IPS=*`. Until the trusted hop is verified, keep the loopback default and confirm how the login rate limiter sees clients before approving access. Verify that Render preserves `Host: api.beta.cyphr.cfd` at the ASGI boundary. Do not send users to a Render hostname. Production beta rejects alternate API hosts before auth, preflight or any cookie issuance. `GET /health` is the only alternate-host exception and sends the fixed health body without cookies.
++
++The checked-in standard Vercel CSP allows the standard API and Render hosts and blocks the proposed beta API. For the isolated beta deployment package, copy `infra/beta/vercel.json` to `frontend/vercel.json` **in the approved release directory before Vercel reads project configuration**. The standard project keeps its repository config. Disable Vercel Git auto-deploy and previews for this manual release. Inspect the produced bundle for the exact API origin and the served headers for the beta CSP. The allowed browser connections are the beta frontend and API. The CSP pins the built HTML's inline theme initializer by SHA-256. If the initializer changes, review it and verify the new digest against `dist/index.html` before shipping. The invite screen may be publicly visible. Authentication, data and generation require an approved account. The owner must approve beta-specific privacy copy before inviting testers. The repository's existing `/privacy` page describes the standard service.
++
++The frontend uses credentialed HTTPS requests across the two sibling origins. `access_token` is host-only, `Secure`, `HttpOnly`, `SameSite=Lax`, `Path=/`. The `csrf_token` is host-only, `Secure`, `SameSite=Lax`, `Path=/` and accessible to the API's cookie flow. No `Domain` or `Partitioned` attribute is used. The app obtains the signed CSRF value from `/api/csrf` and sends `X-CSRF-Token` with writes. Existing session binding and origin checks apply. Credentialed CORS allows just `https://beta.cyphr.cfd`, with no Vercel preview, apex domain, default Render hostname or wildcard origin. Use a distinct beta signing key, isolated deployment configuration and no inherited standard-service identity or environment group.
++
++```dotenv
++ENVIRONMENT=production
++FRONTEND_URL=https://beta.cyphr.cfd
++BACKEND_URL=https://api.beta.cyphr.cfd
++COOKIE_SAMESITE=lax
++WEB_CONCURRENCY=1
++PYTHON_DOTENV_DISABLED=1
++BETA_MODE=true
++MONGODB_DB_NAME=cyphr_beta_pilot01
++MONGODB_COLLECTION_NAME=documents
++JWT_ALGORITHM=HS256
++BETA_TEST_MANIFEST_PATH=/etc/secrets/cyphr-beta-manifest.json
++LLM_FREELLM_ENABLED=false
++LLM_GEMINI_ENABLED=false
++LLM_GROQ_ENABLED=false
++PROVIDER_PRIVACY_APPROVALS=
++EMBEDDING_PROVIDER=jina
++JINA_EMBEDDING_MODEL=jina-embeddings-v3
++EMBEDDING_DIMENSIONS=768
++FREELLM_USER_TOKENS_PER_DAY=1000000
++FREELLM_USER_REQUESTS_PER_DAY=1000
++FREELLM_DEPLOYMENT_TOKENS_PER_DAY=3000000
++FREELLM_DEPLOYMENT_REQUESTS_PER_DAY=3000
++```
++
++Set `BETA_ALLOWED_USER_IDS` to the three IDs from the private bundle. Set `MONGODB_URI` and `JWT_SECRET_KEY` as distinct beta-only secret settings through approved custody. Put the exact approved manifest on the path supplied by the platform and confirm it is read-only to the app and absent from frontend assets. Keep OAuth client variables and additional origins unset. Jina needs a separately approved beta-only credential and allowance to seed the corpus and embed approved runtime questions. FreeLLM uses the literal `Bearer free` and needs no secret. Do not put secrets, MongoDB settings or corpus manifests into `VITE_*`. The budgets above count accounted tokens and attempts per UTC date and reset at `00:00 UTC`. The existing dispatch, concurrency and no-fallback rules still apply. These values do not establish a provider's free allowance.
++
++## 2. Isolated storage and offline preparation
++
++Choose a dedicated MongoDB/Atlas deployment or project and an empty `cyphr_beta_pilot01` database. Allowlist only reviewed beta network paths. Use different database users from the standard service. Have the setup administrator create the nine named collections in [the role specification](../../../../infra/beta/mongo-roles.json). In MongoDB, define each role with `roles: []` and privileges `{resource: {db: "cyphr_beta_pilot01", collection: <name>}, actions: <list>}` from the file. Use the equivalent namespace grants in Atlas and test them on that target. Use one identity per role. If the original readiness roles were installed in a disposable environment, review the one-action R1 difference and update the runtime role in place during the stopped window. Inspect effective privileges, including inherited roles, before boot.
++
++| Identity | Required operations |
++| --- | --- |
++| Runtime | Read/aggregate identity, KB, chat, corpus and registry data within the selected database. Read migration state. Run existing startup index commands. Insert/read/revoke sessions and issue/consume bootstrap proofs. Insert/update/remove chats for turn persistence, CAS, compensation and deletion. Update `knowledge_bases` for the M-05 write-lease claim and release. Read/update the existing quota ledger for ownership, accounting and cooldown. |
++| Provisioner | Insert/read the three users and Default KB rows. Read/insert/update the document registry for publication CAS, and read/insert/remove chunks for ingestion and failed-attempt cleanup. No quota or index grant. |
++| Search administrator | Read, list and create search indexes or query the indexed vectors on the precreated `documents` namespace as allowed by the role. |
++| Quota operator | Read, insert the initial ledger once and perform audited updates for pause, cooldown and worker recovery. |
++
++MongoDB's collection-level `update` permits updates to any document and field in that collection. The runtime's KB grant covers lease acquisition via `findAndModify` and release via `update`. It also makes application ownership filters and the beta's refusal of KB mutations part of the security boundary. Likewise the runtime and quota operator can update ledger fields, so the role cannot prevent an in-place counter reset by someone holding either identity. There is no app reset route and the runtime cannot insert, delete, upsert a new row or drop the ledger. Use restricted secret custody, the isolated database, stop-before-start, and reviewed operator commands. Treat direct use or compromise of the runtime credential as a service and quota incident. Never reset in-place counters to resume service. MongoDB denies direct runtime user and corpus writes, new KB insertion/deletion and cross-database data access. Tenant and KB membership are enforced by the application when multiple testers share the beta database.
++
++Run `MongoStore.ensure_indexes()` offline using the **runtime identity** before seed ingestion. The same identity must retain namespace `createIndex` rights because every startup reruns these checks. The setup administrator can inspect the resulting B-tree and TTL index definitions. Confirm the exact unique names and partial filters in `backend/database.py`, the document registry and chat turn-receipt indexes, and the `expires_at` TTL indexes on `sessions` and `oauth_exchanges`. The quota ledger uses only the normal unique `_id` index with no TTL.
++
++With the **search administrator** on the precreated collection, use the following commands with mongosh from the approved release root. The pinned [vector index](../../../../infra/atlas/vector_index.json) specifies 768-dimensional cosine vectors and seven filters. Atlas Local 7.0.48 exercised the direct collection commands with the supplied role. The generic provisioner first uses `listCollections`, and its PyMongo `$listSearchIndexes` aggregation required a database-scoped grant in the local authorization test. Use the direct collection command to keep the grant scoped. If a managed target rejects it, stop for review and obtain a verified collection-scoped platform procedure. Never broaden privileges or overwrite an existing index as a recovery step.
++
++```javascript
++const betaDb = db.getSiblingDB('cyphr_beta_pilot01');
++const {name, type, definition} = JSON.parse(require('node:fs').readFileSync('infra/atlas/vector_index.json', 'utf8'));
++const scan = betaDb.runCommand({listSearchIndexes: 'documents'});
++if (scan.ok !== 1 || String(scan.cursor.id) !== '0' || scan.cursor.firstBatch.length !== 0) {
++  throw new Error('Inspect the existing index state before proceeding');
++}
++const creation = betaDb.runCommand({createSearchIndexes: 'documents', indexes: [{name, type, definition}]});
++if (creation.ok !== 1) throw new Error('Search index creation was not confirmed');
++```
++
++Repeat the collection-scoped listing for a bounded interval of at most 120 seconds. Require the exact definition, `READY`, `queryable: true` and scoped positive and negative vector results. The provisioner and search administrator are short-lived. Revoke them after verification and keep quota operation under separate custody. Prove cross-database access and forbidden operations with the actual roles before activating.
++
++The proposed corpus uses two fictional one-page PDFs with three exact questions covering a direct answer, a comparison and unavailable evidence. Review the wording, filenames, exact questions and generated PDF bytes before approval. The package has no real people, business documents or history. Use a fresh mode-0700 directory outside the checkout and the installed project interpreter, with no inherited secrets or dotenv. The helper has no network or database client entry point.
++
++```bash
++umask 077
++PRIVATE_DIR=$(mktemp -d /tmp/cyphr-beta-operator.XXXXXX)
++mkdir "$PRIVATE_DIR/pdfs"
++PYTHON_DOTENV_DISABLED=1 PYTHONPATH=backend python infra/beta/prepare.py accounts "$PRIVATE_DIR/accounts.json"
++PYTHON_DOTENV_DISABLED=1 PYTHONPATH=backend python infra/beta/prepare.py pdfs "$PRIVATE_DIR/pdfs"
++sha256sum infra/beta/corpus-v1.json "$PRIVATE_DIR"/pdfs/*.pdf
++```
++
++Use a private interactive terminal. Enter each approved canonical email, display name and independently generated password of at least 20 characters. The helper stores only application-format hashes, generates immutable user and Default KB IDs and writes a mode-0600 Extended JSON bundle. Store it in approved custody. Use the provisioner to insert `users` and `knowledge_bases` from this bundle into the empty beta database. Verify exactly three password-only rows, exactly three distinct active Default KBs, canonical unique emails, and the intended user-to-KB assignment. Stop on a duplicate or partial import. Compare both collections with the original bundle and restore only missing expected rows after review. Do not rerun the generator to recover IDs or let anyone create accounts via the app. Supply each invited person only their own sign-in information and the exact approved question strings through an approved invitation channel. Never distribute the private bundle or other accounts' metadata.
++
++With the approved corpus, Jina policy, allowance and outbound credential in place, the operator imports each reviewed PDF separately for each account using `Runtime.ingestion.process_and_store_document(filename, pdf_bytes, user_id, kb_id)` in a controlled provisioning process. Use the isolated provisioner URI and set `settings = Settings.from_env()` before constructing `Runtime(settings, MongoStore(settings.mongo))`. Keep `BETA_MODE=false` and `LLM_FREELLM_ENABLED=false` in the offline provisioning process. Call only the ingestion service, check the target DB explicitly, and close the runtime in `finally`. Do not start the ASGI app or its lifespan. Production startup deliberately rejects standard mode on a beta database. Refuse existing nonempty publications unless resuming the same exact PDF, account and KB. Seed through the managed path to get READY registry records with current published attempts and unmodified Jina passage vectors. Keep the app's public upload, deletion and KB-write routes closed.
++
++After import, privately export `{ "registry": [...], "chunks": [...] }` in Extended JSON, with every row from `document_registry` and `documents` in the isolated DB. Exclude `embedding` in the document projection to keep the export small. Use the exact filenames, text, publication state and metadata; verify the persisted vectors separately with the index probe. The expected total is six registry rows and six chunks. No other source documents, scopes or historical attempts belong in this pilot. Generate and hash the candidate manifest offline after independent review of the export.
++
++```bash
++PYTHON_DOTENV_DISABLED=1 PYTHONPATH=backend python infra/beta/prepare.py manifest \
++  "$PRIVATE_DIR/accounts.json" "$PRIVATE_DIR/publication.json" "$PRIVATE_DIR/pdfs" "$PRIVATE_DIR/manifest.json"
++sha256sum "$PRIVATE_DIR/manifest.json"
++```
++
++The tool checks the reviewed PDF hash and extracted one-page chunk against the actual READY registry record, pinned embedding metadata, exact tenant and KB scopes, attempt and provenance. It uses the production approval hash function and hashes the exact UTF-8 questions. Do not manually add approval hashes for altered chunks. Store the reviewed PDF and manifest digests in the private change record. Startup requires the manifest's accounts to match the allowlist and verifies the database has just their password accounts and expected active Default KBs.
++
++## 3. Start paused and verify
++
++Keep `LLM_FREELLM_ENABLED=false` and provider approvals empty while verifying the service. If the cluster scope, credentials, index or approved manifest are unavailable, stop. With the quota operator and the service stopped, bootstrap the ledger once in the selected isolated DB. Check it is absent first. Use an acknowledged majority write.
++
++```javascript
++const ledger = db.getSiblingDB('cyphr_beta_pilot01').freellm_quota;
++ledger.insertOne({ _id: 'freellm-v1', revision: 0, paused: true, days: {}, active: {}, next_start: 0, cooldown: 0 },
++                 { writeConcern: { w: 'majority', wtimeout: 5000 } });
++```
++
++Start exactly one instance. An atomic majority-acknowledged claim requires the preexisting paused ledger and no prior `worker_id`. It writes the owner and MongoDB start time. Startup refuses a missing/unpaused ledger, an existing owner, or an uncertain write. The lock persists across process exit, automatic restarts, rollovers and clean shutdowns. It stays held if a mandatory index check fails after the claim. Render's restart or rolling redeployment machinery cannot clear it. A replacement started too early fails lifespan, never passes readiness and may be retried by the host. Keep the planned outage for replacements. Before activation, rehearse stopping the old service, preventing restarts or queued deploys, and confirming zero running instances before the operator clears the lock. If the selected Render service cannot enforce that sequence, leave it disabled. Use one worker and one instance pointed at the same ledger throughout. The lock coordinates only processes using that ledger, including after a configuration change.
++
++Smoke-test certificate/hostname, CSP, `GET /health`, invite-only auth policy, three successful approved logins and logout, denied registration/OAuth, rejected unapproved origins and scope, disabled usage/catalog, and fixture registry/index counts. Test requests from the production apex, Vercel preview/default and Render alias are denied or lack access as appropriate. Keep the frontend and API URLs exact. No provider traffic is needed for these checks. A Render HTTP 200 health response means application startup completed. It does not attest MongoDB availability after startup, quota readiness, vector queryability, provider reachability or allowance.
++
++Before enabling, obtain owner authorization for the approved build and isolated target, independent beta/privacy review and tester consent, pinned corpus/manifest review, proof of separate database permissions and verified provider conditions. Verify current terms, logging/retention/training and subprocessor policy for FreeLLM and Jina, confirmed zero-cost allowances with billing/top-ups disabled, provider limits and Render shared egress implications. If the provider's free allowance does not cover the requested ceiling, stop for the owner's decision. The app's quota cannot enforce a vendor-wide or shared-IP limit. Confirm the rollout and rollback controls, including stopping all workers on Render, using a paused ledger and retaining evidence. Changing flags to enabled triggers the replacement sequence below. Start with `paused:true`, verify the new owner, then obtain explicit permission to unpause. No live smoke test is part of this local readiness task.
++
++## 4. Pause, restart, investigate and roll back
++
++1. **Pause.** Use `{_id:'freellm-v1'}` with `{$set:{paused:true},$inc:{revision:1}}` and majority write concern. Require one matched row and a confirmed reread. An already admitted attempt can still be handed off within its 500 ms ticket and run to its 75-second deadline. A paused ledger blocks new FreeLLM attempts. If all outbound calls must stop, or the database write cannot be confirmed, stop the service immediately. A request already in progress can be uncertain, and the FreeLLM ledger pause alone does not block a Jina embedding that precedes admission. Keep `LLM_FREELLM_ENABLED=false` and remove withdrawn approvals on the next approved boot.
++2. **Stop completely.** Disable pending deploy/restart actions and remove traffic. Stop the old Render service/process and verify zero running instances, no queued replacement and no old version serving traffic. Allow graceful drain of requests and the cooldown settlement task. A 75-second wire deadline, up to two five-second cooldown writes and a 120-second lease bound application bookkeeping. Wait at least 120 seconds after the last possible handoff if shutdown or drain was uncertain and confirm outstanding work is gone. Time alone cannot clear a worker lock or prove an upstream cooldown ended.
++3. **Investigate an uncertain 429 or crash.** Keep the ledger paused. Match any acknowledged cooldown with the recorded deadline and upstream `Retry-After`. An unconfirmed cooldown can leave a zero or older `cooldown` in Mongo even after the 120-second lease expires. Require the owner and operator to verify provider/shared-egress eligibility with approved evidence and without probe inference. If the delay is known and independently verified, only extend the retained deadline via a majority `$max` and increment `revision`. If eligibility cannot be verified, keep the pilot disabled. Never infer recovery from a restart, a TTL, a missing lease or a UTC reset. Never rotate IPs, switch accounts, add retries or use a fallback to regain capacity.
++4. **Unlock offline.** After confirmed termination and incident disposition, read existing `revision`, `worker_id`, `paused` and cooldown via the isolated operator identity. Use an exact comparison on those observed owner/revision values with `paused:true` and unset only `worker_id` plus `worker_started_at`, incrementing `revision`. Require one majority-acknowledged match and reread. On no match or uncertainty stop and reconcile with the latest ledger and process state. Keep all counters, cooldown, pacing and quota leases. If an uncertain chat write left KB writer leases after shutdown, keep them intact pending a separate M-05 offline recovery. Confirm stopped writers and drained database writes and use explicit expected-lease CAS under approved operator custody. The quota operator has no KB grant. The following is schematic using values read immediately before the write.
++
++   ```javascript
++   ledger.updateOne({ _id: 'freellm-v1', paused: true, worker_id: observedOwner, revision: observedRevision },
++                    { $unset: { worker_id: '', worker_started_at: '' }, $inc: { revision: 1 } },
++                    { writeConcern: { w: 'majority', wtimeout: 5000 } });
++   ```
++
++5. **Replace or resume.** Start one reviewed release with the same ledger and verify its new ownership and paused state. Unpause with a separately authorized majority comparison matching the new owner and observed revision, using `$set:{paused:false}` and `$inc:{revision:1}`. Keep any remaining cooldown. Recheck exact origin, allowlist, quota settings and manifest. Automatic recovery is intentionally unavailable even for a clean restart. A host that repeatedly restarts the process stays closed pending operator review.
++6. **Rollback.** Roll back the frontend only to another beta artifact with the pinned origin and compatible API. Roll back backend code only to an approved release that retains the startup lock and the existing beta boundaries. An earlier backend that lacks the lock is eligible only for offline evaluation. If no compatible rollback exists, leave the service stopped and inference disabled. Retain the beta DB, manifest, lock, ledger and release evidence per approved retention. Do not switch beta traffic to the standard app or recreate the ledger to resume. Any DNS/traffic rollback is a separately authorized platform action.
++
++## 5. Sanitized monitoring and activation record
++
++Use platform readiness and restart counts, the static `GET /health` status with no proxy caching, and the isolated operator's redacted checks for lock presence, paused state, existence and timing of cooldown, and aggregate UTC counters. Alert on failed readiness, unexpected process count, unconfirmed cooldown, any store reservation error and sustained upstream 429s. For an authorized account, use uncached usage to verify the configured limits and classify `account`, `deployment`, `insufficient_reserve`, `upstream`, `busy`, `disabled` or `unavailable`. A rate-limit reason and HTTP status are enough for monitoring. Do not forward request bodies, headers, cookies, account IDs, lock IDs, hashes for private inputs, DB URIs, raw exceptions or upstream payloads to logs, analytics or alert destinations. Allowlist only state categories and aggregate timing/counts, restrict operator logs, and review the platform's access logging and retention separately before activation. Runtime resume requires the human release checklist even if monitoring returns healthy.
+diff --git a/docs/remediation/M-09P/BETA-READY-01/STAGE-PATHS.txt b/docs/remediation/M-09P/BETA-READY-01/STAGE-PATHS.txt
+new file mode 100644
+index 0000000..678a221
+--- /dev/null
++++ b/docs/remediation/M-09P/BETA-READY-01/STAGE-PATHS.txt
+@@ -0,0 +1,136 @@
++.github/workflows/ci.yml
++backend/.env.example
++backend/Procfile
++backend/app/api/authentication.py
++backend/app/api/chats.py
++backend/app/api/documents.py
++backend/app/api/knowledge_bases.py
++backend/app/api/providers.py
++backend/app/core/lifecycle.py
++backend/app/core/middleware.py
++backend/app/core/security.py
++backend/app/domains/chat_answers.py
++backend/app/domains/conversations.py
++backend/app/domains/freellm_beta.py
++backend/app/domains/freellm_quota.py
++backend/app/domains/identity.py
++backend/app/domains/ingestion.py
++backend/app/domains/retrieval.py
++backend/config.py
++backend/database.py
++backend/llm_providers.py
++backend/provider_privacy.py
++backend/services.py
++backend/tests/e2e_browser/run_m04_chromium.py
++backend/tests/e2e_browser/run_m08_chromium.py
++backend/tests/e2e_browser/run_m09p_chromium.py
++backend/tests/evals/adapters.py
++backend/tests/evals/hosted_generation.py
++backend/tests/evals/joint_verification.py
++backend/tests/evals/m08.py
++backend/tests/evals/m08_chunking.py
++backend/tests/evals/m08v.py
++backend/tests/evals/m08v_execution.py
++backend/tests/evals/m08v_fixtures.py
++backend/tests/evals/m08v_jina.py
++backend/tests/evals/m09.py
++backend/tests/evals/m09v.py
++backend/tests/evals/m09v_checkpoint.py
++backend/tests/evals/protocol.py
++backend/tests/evals/run_eval.py
++backend/tests/evals/scoring.py
++backend/tests/test_beta_ready.py
++backend/tests/test_beta_restricted_mongo.py
++backend/tests/test_comparison_retrieval.py
++backend/tests/test_joint_verification.py
++backend/tests/test_m02b_provider_privacy.py
++backend/tests/test_m03_mongo_integration.py
++backend/tests/test_m03_unit.py
++backend/tests/test_m04_ingestion.py
++backend/tests/test_m05_conversations.py
++backend/tests/test_m06_architecture.py
++backend/tests/test_m07_evaluation.py
++backend/tests/test_m08_chunking.py
++backend/tests/test_m08_retrieval.py
++backend/tests/test_m08v_jina_execution.py
++backend/tests/test_m08v_retrieval_ablation.py
++backend/tests/test_m09_attribution.py
++backend/tests/test_m09_chat_answers.py
++backend/tests/test_m09p_freellm.py
++backend/tests/test_m09v_checkpoint.py
++backend/tests/test_m09v_hosted_generation.py
++backend/verify_security.py
++docs/remediation/M-08-M-09-JV/ACCEPTANCE-SUPPLEMENT.md
++docs/remediation/M-08-M-09-JV/REPORT.md
++docs/remediation/M-08-M-09-JV/acceptance-v1.1/AMENDMENT.md
++docs/remediation/M-08-M-09-JV/acceptance-v1.1/CALIBRATION.md
++docs/remediation/M-08-M-09-JV/acceptance-v1.1/CUSTODY.md
++docs/remediation/M-08-M-09-JV/acceptance-v1.1/QUICKSTART.md
++docs/remediation/M-08-M-09-JV/acceptance-v1.1/VERIFICATION.json
++docs/remediation/M-08-M-09-JV/acceptance-v1.1/calibration-examples.jsonl
++docs/remediation/M-08-M-09-JV/acceptance-v1.1/calibration-key.jsonl
++docs/remediation/M-08-M-09-JV/acceptance-v1.1/tools/review_custody.py
++docs/remediation/M-08-M-09-JV/acceptance-v1.1/tools/review_forms.py
++docs/remediation/M-08-M-09-JV/acceptance-v1.1/tools/test_review_workflow.py
++docs/remediation/M-08-M-09-JV/acceptance-v1/CI-PLAN.md
++docs/remediation/M-08-M-09-JV/acceptance-v1/FROZEN-GATES.json
++docs/remediation/M-08-M-09-JV/acceptance-v1/INTEGRITY.json
++docs/remediation/M-08-M-09-JV/acceptance-v1/reviewer/INSTRUCTIONS.md
++docs/remediation/M-08-M-09-JV/acceptance-v1/reviewer/claim-packet.jsonl
++docs/remediation/M-08-M-09-JV/acceptance-v1/reviewer/claim-score-blank.jsonl
++docs/remediation/M-08-M-09-JV/acceptance-v1/reviewer/question-packet.jsonl
++docs/remediation/M-08-M-09-JV/acceptance-v1/reviewer/question-score-blank.jsonl
++docs/remediation/M-08-M-09-JV/acceptance-v1/reviewer/source-library.jsonl
++docs/remediation/M-08-M-09-JV/claim-review.jsonl
++docs/remediation/M-08-M-09-JV/paired-prompts.jsonl
++docs/remediation/M-08-M-09-JV/question-review.jsonl
++docs/remediation/M-08-M-09-JV/scorecards.json
++docs/remediation/M-08/REPORT.md
++docs/remediation/M-08/chunking-scorecard.json
++docs/remediation/M-08/retrieval-scorecards.json
++docs/remediation/M-08V/REPORT.md
++docs/remediation/M-08V/execution/REPORT.md
++docs/remediation/M-08V/execution/scorecards-real.json
++docs/remediation/M-08V/execution/scorecards.json
++docs/remediation/M-08V/execution/vector-manifest.json
++docs/remediation/M-08V/scorecards.json
++docs/remediation/M-09/REPORT.md
++docs/remediation/M-09/scorecards-r1.json
++docs/remediation/M-09/scorecards.json
++docs/remediation/M-09P/BETA-READY-01/R1/REPORT.md
++docs/remediation/M-09P/BETA-READY-01/REPORT.md
++docs/remediation/M-09P/BETA-READY-01/RUNBOOK.md
++docs/remediation/M-09P/BETA-READY-01/STAGE-PATHS.txt
++docs/remediation/M-09P/R1/REPORT.md
++docs/remediation/M-09P/R1/historical-evidence.tar.xz
++docs/remediation/M-09P/REPORT.md
++docs/remediation/M-09V/R1/REPORT.md
++docs/remediation/M-09V/R1/checkpoint.json
++docs/remediation/M-09V/R1/claim-review.jsonl
++docs/remediation/M-09V/R1/scorecards.json
++docs/remediation/M-09V/REPORT.md
++docs/remediation/M-09V/claim-review.jsonl
++docs/remediation/M-09V/comparison-review/ACCEPTANCE-PROPOSAL.md
++docs/remediation/M-09V/comparison-review/REPORT.md
++docs/remediation/M-09V/comparison-review/scorecards.json
++docs/remediation/M-09V/scorecards.json
++frontend/src/App.jsx
++frontend/src/components/AuthScreen.jsx
++frontend/src/components/ChatBox.jsx
++frontend/src/components/ChatMessage.jsx
++frontend/src/components/Composer.jsx
++frontend/src/components/EmptyChatState.jsx
++frontend/src/components/FreeLLMQuotaStatus.jsx
++frontend/src/components/KnowledgeBaseModal.jsx
++frontend/src/components/SourceList.jsx
++frontend/src/hooks/useFreeLLMUsage.js
++frontend/src/lib/citations.js
++frontend/src/test/App.test.jsx
++frontend/src/test/components.test.jsx
++frontend/src/test/freellm.test.jsx
++frontend/src/test/lib.test.js
++infra/atlas/m08_bm25_eval_index.json
++infra/beta/corpus-v1.json
++infra/beta/mongo-roles.json
++infra/beta/prepare.py
++infra/beta/vercel.json
+diff --git a/infra/beta/corpus-v1.json b/infra/beta/corpus-v1.json
+new file mode 100644
+index 0000000..3589aea
+--- /dev/null
++++ b/infra/beta/corpus-v1.json
+@@ -0,0 +1,18 @@
++{
++  "version": 1,
++  "documents": {
++    "paper-moon-workshop.pdf": [
++      "The fictional Paper Moon Workshop opens at 10:15 on Saturday.",
++      "Its practice display uses seven blue paper moons."
++    ],
++    "tin-kite-workshop.pdf": [
++      "The fictional Tin Kite Workshop opens at 11:45 on Saturday.",
++      "Its practice display uses four yellow paper kites."
++    ]
++  },
++  "questions": [
++    "When does the fictional Paper Moon Workshop open on Saturday?",
++    "Which workshop opens earlier on Saturday, and what time does each open?",
++    "What are the Sunday opening hours for both workshops?"
++  ]
++}
+diff --git a/infra/beta/mongo-roles.json b/infra/beta/mongo-roles.json
+new file mode 100644
+index 0000000..43e962b
+--- /dev/null
++++ b/infra/beta/mongo-roles.json
+@@ -0,0 +1,25 @@
++{
++  "cyphr_beta_runtime": {
++    "users": ["find", "createIndex"],
++    "knowledge_bases": ["find", "update", "createIndex"],
++    "sessions": ["find", "insert", "update", "createIndex"],
++    "oauth_exchanges": ["find", "insert", "update", "createIndex"],
++    "chats": ["find", "insert", "update", "remove", "createIndex"],
++    "documents": ["find", "createIndex"],
++    "document_registry": ["find", "createIndex"],
++    "migration_state": ["find"],
++    "freellm_quota": ["find", "update"]
++  },
++  "cyphr_beta_provisioner": {
++    "users": ["find", "insert"],
++    "knowledge_bases": ["find", "insert"],
++    "documents": ["find", "insert", "remove"],
++    "document_registry": ["find", "insert", "update"]
++  },
++  "cyphr_beta_search_admin": {
++    "documents": ["find", "listSearchIndexes", "createSearchIndexes"]
++  },
++  "cyphr_beta_quota_operator": {
++    "freellm_quota": ["find", "insert", "update"]
++  }
++}
+diff --git a/infra/beta/prepare.py b/infra/beta/prepare.py
+new file mode 100644
+index 0000000..2e0193c
+--- /dev/null
++++ b/infra/beta/prepare.py
+@@ -0,0 +1,147 @@
++"""Offline beta provisioning artifacts. This script never connects to a database or provider."""
++
++import argparse
++from datetime import datetime, timezone
++import getpass
++from hashlib import sha256
++import io
++import json
++import os
++from pathlib import Path
++import sys
++from uuid import uuid4
++
++from bson import json_util
++from pypdf import PdfWriter
++from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
++
++from app.api.schemas import RegisterRequest
++from app.domains.document_registry import READY
++from app.domains.freellm_beta import approved_chunk_hash, sha256_text
++from app.domains.ingestion import _prepare_pdf
++from auth import hash_password
++from config import IngestionSettings
++from database import is_valid_id
++
++
++CORPUS = Path(__file__).with_name("corpus-v1.json")
++ACCOUNT_COUNT = 3
++JINA = {"embedding_provider": "jina", "embedding_model": "jina-embeddings-v3", "embedding_dimensions": 768}
++
++
++def account_records(invitations):
++    if len(invitations) != ACCOUNT_COUNT or len({item.password for item in invitations}) != ACCOUNT_COUNT:
++        raise ValueError("Supply three invitations with distinct passwords.")
++    users, kbs = [], []
++    now = datetime.now(timezone.utc)
++    for item in invitations:
++        email = str(item.email).strip().lower()
++        if len(item.password) < 20 or any(user["email"] == email for user in users):
++            raise ValueError("Use a distinct email and password of at least 20 characters per invitation.")
++        user_id = str(uuid4())
++        users.append({"user_id": user_id, "email": email, "fullname": item.fullname,
++                      "hashed_password": hash_password(item.password), "auth_provider": "password",
++                      "email_verified": False, "created_at": now})
++        kbs.append({"user_id": user_id, "kb_id": str(uuid4()), "name": "Default", "name_canonical": "default",
++                    "is_default": True, "status": "active", "created_at": now, "updated_at": now})
++    return {"users": users, "knowledge_bases": kbs}
++
++
++def write_private(path, data):
++    # Never overwrite an existing account bundle, input, or approved manifest.
++    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
++    with os.fdopen(fd, "wb") as stream:
++        stream.write(data)
++
++
++def source_pdf(lines):
++    writer = PdfWriter()
++    page = writer.add_blank_page(width=612, height=792)
++    font = DictionaryObject({NameObject("/Type"): NameObject("/Font"), NameObject("/Subtype"): NameObject("/Type1"),
++                             NameObject("/BaseFont"): NameObject("/Helvetica")})
++    page[NameObject("/Resources")] = DictionaryObject({NameObject("/Font"): DictionaryObject({NameObject("/F1"): font})})
++    stream = DecodedStreamObject()
++    text = []
++    for line in lines:
++        escaped = line.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
++        text.append(f"({escaped}) Tj T*")
++    stream.set_data(("BT /F1 12 Tf 18 TL 48 738 Td " + " ".join(text) + " ET").encode("ascii"))
++    page.replace_contents(stream)
++    with io.BytesIO() as output:
++        writer.write(output)
++        return output.getvalue()
++
++
++def build_manifest(corpus, accounts, publication, pdf_dir):
++    users = {user["user_id"] for user in accounts["users"]}
++    kbs = {kb["user_id"]: kb["kb_id"] for kb in accounts["knowledge_bases"]
++           if kb["is_default"] is True and kb["status"] == "active"}
++    if (len(accounts["users"]) != ACCOUNT_COUNT or len(accounts["knowledge_bases"]) != ACCOUNT_COUNT
++            or users != kbs.keys() or len(kbs) != ACCOUNT_COUNT or len(set(kbs.values())) != ACCOUNT_COUNT
++            or any(not is_valid_id(value) for value in (*users, *kbs.values()))):
++        raise ValueError("Each invited account must have exactly one distinct, active Default KB.")
++
++    sources = {}
++    for name, lines in corpus["documents"].items():
++        pdf = (pdf_dir / name).read_bytes()
++        expected = {"page": 1, "page_start": 1, "page_end": 1, "chunk_index": 0, "text": "\n".join(lines)}
++        if _prepare_pdf(pdf, IngestionSettings(1, 1)) != ([expected], 1):
++            raise ValueError("Reviewed PDF text and page boundaries must match corpus-v1.")
++        sources[name] = (sha256(pdf).hexdigest(), expected)
++
++    registry = {(row["user_id"], row["filename"]): row for row in publication["registry"]}
++    by_doc = {row["doc_id"]: row for row in publication["chunks"]}
++    count = ACCOUNT_COUNT * len(sources)
++    if (len(publication["registry"]) != count or len(registry) != count or len(publication["chunks"]) != count
++            or len(by_doc) != count or len({row["chunk_id"] for row in by_doc.values()}) != count):
++        raise ValueError("The isolated publication must contain exactly the reviewed documents and chunks.")
++    entries = {}
++    for user in sorted(users):
++        scope = {"user_id": user, "kb_id": kbs[user]}
++        docs = {}
++        for name, (fingerprint, expected) in sources.items():
++            record = registry[user, name]
++            doc_id, attempt = record["doc_id"], record["published_attempt"]
++            pinned = {**scope, **JINA, "filename": name}
++            row = by_doc[doc_id]
++            published = {**pinned, "status": READY, "page_count": 1, "chunk_count": 1, "sha256": fingerprint}
++            chunk = {**pinned, **expected, "ingestion_attempt": attempt, "registry_managed": True}
++            if (record.get("legacy") is True or not is_valid_id(doc_id) or not is_valid_id(attempt)
++                    or any(record.get(key) != value for key, value in published.items())
++                    or any(row.get(key) != value for key, value in chunk.items())):
++                raise ValueError("Registry or chunk provenance differs from the reviewed publication.")
++            docs[doc_id] = {"attempt": attempt, "chunks": [approved_chunk_hash(row, scope)]}
++        entries[user] = {"kb_id": kbs[user], "questions": [sha256_text(q) for q in corpus["questions"]], "documents": docs}
++    return {"version": 1, "accounts": entries}
++
++
++def main():
++    parser = argparse.ArgumentParser(description=__doc__)
++    sub = parser.add_subparsers(dest="action", required=True)
++    sub.add_parser("pdfs").add_argument("directory", type=Path)
++    sub.add_parser("accounts").add_argument("output", type=Path)
++    manifest = sub.add_parser("manifest")
++    for path in ("accounts", "publication", "pdf_directory", "output"):
++        manifest.add_argument(path, type=Path)
++    args = parser.parse_args()
++    try:
++        corpus = json.loads(CORPUS.read_bytes())
++        if args.action == "pdfs":
++            for name, lines in corpus["documents"].items():
++                write_private(args.directory / name, source_pdf(lines))
++        elif args.action == "accounts":
++            if not (sys.stdin.isatty() and sys.stderr.isatty()):
++                raise ValueError("A private interactive terminal is required.")
++            invitations = [RegisterRequest(email=input("Approved email: "), fullname=input("Display name: "),
++                                           password=getpass.getpass("Unique password: ")) for _ in range(ACCOUNT_COUNT)]
++            write_private(args.output, json_util.dumps(account_records(invitations), indent=2).encode() + b"\n")
++        else:
++            accounts = json_util.loads(args.accounts.read_text())
++            result = build_manifest(corpus, accounts, json_util.loads(args.publication.read_text()), args.pdf_directory)
++            write_private(args.output, json.dumps(result, indent=2).encode() + b"\n")
++    except (OSError, ValueError, KeyError, TypeError, EOFError):
++        parser.exit(1, "Beta preparation failed. Verify private inputs, the reviewed corpus, and unused output paths.\n")
++
++
++if __name__ == "__main__":
++    main()
+diff --git a/infra/beta/vercel.json b/infra/beta/vercel.json
+new file mode 100644
+index 0000000..50e889c
+--- /dev/null
++++ b/infra/beta/vercel.json
+@@ -0,0 +1,19 @@
++{
++  "headers": [
++    {
++      "source": "/(.*)",
++      "headers": [
++        { "key": "Content-Security-Policy", "value": "default-src 'self'; script-src 'self' 'sha256-4NvI8Ois+PyCFLpHQKqAY+KOeDmtrWcEXOw372Pmcbg='; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; connect-src 'self' https://api.beta.cyphr.cfd; object-src 'none'; base-uri 'self'; frame-ancestors 'none';" },
++        { "key": "X-Content-Type-Options", "value": "nosniff" },
++        { "key": "X-Frame-Options", "value": "DENY" },
++        { "key": "Referrer-Policy", "value": "strict-origin" },
++        { "key": "X-Robots-Tag", "value": "noindex, nofollow" }
++      ]
++    }
++  ],
++  "rewrites": [
++    { "source": "/privacy", "destination": "/privacy.html" },
++    { "source": "/privacy-policy", "destination": "/privacy.html" },
++    { "source": "/(.*)", "destination": "/index.html" }
++  ]
++}

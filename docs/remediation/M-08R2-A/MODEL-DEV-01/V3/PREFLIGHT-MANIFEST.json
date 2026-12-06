@@ -1,0 +1,70 @@
+{
+  "schema": "cyphr-model-dev-v3-preflight",
+  "status": "prepared; live authority unset",
+  "probes_sha256": "668e918c5175552965dfde74d28d5571813b48f228bc6ff858c01b0a924f03db",
+  "probe_body_sha256": {
+    "jina-passage": "45b92e8dfd0363a20283b9e6abb2469bbdbbee95ccbcec2a8208ad477f45c9c2",
+    "jina-query": "817e6dc33bd1dfb6402ba145882324a3610da5f7688afe1f31a88133c14b7845",
+    "groq-medium64": "d76b048e751921267357106f172d0de9de4891fbfde31ce070aa27c00e6e0b9b",
+    "groq-low64": "d85d34fbe694676014c7866fa517732fdef1c5eda671f439986ee50b3e8ffd04",
+    "groq-low128": "d833eaca333b63338bcfcdc2448fcf3e8713d0a7af837a89ce6df29c0277d7a6",
+    "groq-low256-entity": "83fc8c6b2246cdc0b8ddb9822c6046990c764bb404caf9797201429be302d486",
+    "freellm-grounded": "eeeb01356257d05cc5b62537c9b8be3d375e5d65db3ffc5b44ecdf6c2eb52c51",
+    "freellm-insufficient": "914749056e539dff55d8a3270a54f91dffe2a1b6ed67ea88be4119a55ef6350e"
+  },
+  "v2_manifest_sha256": "f2a98188ddce84fa417b53b25a1642a53ecf72062a5f72cfaf601f9f5d9bf206",
+  "full_study_fixture_sha256": "77b50ce94dfd1beaa4d10ead86c5bcac176ca98e035b42b4c0284d63f03f2469",
+  "full_study_design_sha256": "a7f106d2973d80e21aa652795153a558dd5a8a115a02f83a89fb9766182fcbdc",
+  "limits": {
+    "preflight": {
+      "attempts": 8,
+      "reserved_tokens": 50000,
+      "requests_by_provider": {
+        "jina": 2,
+        "groq": 4,
+        "freellm": 2
+      },
+      "planned_tokens_by_provider": {
+        "jina": 768,
+        "groq": 8704,
+        "freellm": 16384
+      }
+    },
+    "full_study": {
+      "attempts": 222,
+      "reserved_tokens": 750336
+    },
+    "cumulative": {
+      "attempts": 230,
+      "reserved_tokens": 800336
+    },
+    "max_spend": 0,
+    "max_attempt_seconds": 75,
+    "connect_seconds": 10,
+    "read_seconds": 60,
+    "start_gap_seconds": 3,
+    "global_deadline_seconds": 720,
+    "max_request_bytes": 65536,
+    "max_response_bytes": 131072,
+    "max_artifact_bytes": 4194304,
+    "max_evidence_age_seconds": 900,
+    "retries": 0
+  },
+  "live_authority": {
+    "owner_ed25519_public_sha256": null,
+    "one_time_journal_directory": null,
+    "scope": "preflight-only",
+    "provider_key_env": {
+      "jina": "JINA_EVAL_API_KEY",
+      "groq": "GROQ_EVAL_API_KEY"
+    }
+  },
+  "pinned_evaluation_sources": {
+    "backend/tests/evals/m08r2a_preflight.py": "eb257a858b70473220a24a418e6c4c4b41c1781b266c654a8b775d6a5e1ecd12",
+    "backend/tests/evals/m08r2a_atlas_replay.py": "f41651dfa24791fd84bca91bb972f3b4e9862d0347f2de00d00645b779df58a8",
+    "backend/tests/test_m08r2a_preflight.py": "d3d65fa9088e1425376eef59c487fecb78e93ea82c57c992371d82984411dac0",
+    "backend/tests/test_m08r2a_atlas_replay.py": "cd0b4e8486c74c25e4d5db9214dcaa95e79c61b30488ad45b1c9f030f51b41c3",
+    "backend/tests/evals/adapters.py": "32ec76f201ed37f5a507788f54e5cb997084041334765c4565088c3357820425",
+    "backend/tests/evals/m09v_checkpoint.py": "a21253b654cf7fa3c86bc13ebfa98370c15d40bf5d2bbbdf6fe7813c89acfbcd"
+  }
+}

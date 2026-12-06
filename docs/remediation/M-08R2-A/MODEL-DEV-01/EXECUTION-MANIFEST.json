@@ -1,0 +1,162 @@
+{
+  "schema": "cyphr-m08r2a-model-dev-plan-v2",
+  "execution_status": "mock-only; real execution requires separate explicit owner approval and reviewed transport",
+  "base_commit": "03bea108751c0cec156f372fa6d5f710d6dbd486",
+  "source_hashes": {
+    "backend/app/domains/retrieval.py": "f4a6ebd04c83a7efdaf899799ffd1ddcb157bede9a495e0575dd628c23c2d722",
+    "backend/app/domains/chat_answers.py": "eb14b954d2d4994e9f55f54a879699d54682a064f317abf329623acb6d8191f2",
+    "backend/tests/evals/fixtures/m08r2a_model_dev.json": "77b50ce94dfd1beaa4d10ead86c5bcac176ca98e035b42b4c0284d63f03f2469",
+    "backend/tests/evals/m08r2a_model_dev.py": "2e746c71ac151d168b0069f562e11bdfc9dd98b804f808e9d95d92087e0fffc2",
+    "backend/tests/test_m08r2a_model_dev.py": "9389b8fd4e7b2aa7143f6938c49cff2fafd587d0a1b6f028df6f7aa9aaff31fe",
+    "backend/tests/evals/archived_routing.py": "10a5d9e05817d863f1adcab920a4a56844870a49b0c6ad82065a2df5b05ed71a",
+    "backend/tests/evals/fixtures/retrieval-03bea10.py.txt": "e8efe61697e63f628339dd27e421d44f9777cb07ea962f0c87be80cdad27c797",
+    "backend/tests/evals/m08r2a_r2.py": "0308177ef74e35ca21ceeb527881753e8daf2c09398bb148c6c069b4d9661eaf",
+    "backend/llm_providers.py": "e0a3392ea9b067438e75602452d12f09db27d0435005670a8f1f121a9dad1859",
+    "backend/provider_privacy.py": "c3f15c7f343d1809c90f7829abd25c904e5b20fba886c7d7dae89c0df092e0c4",
+    "infra/atlas/vector_index.json": "127da48b4dac3254a5ccf2167515dedc8dff0a1d46dff4e8cc2015689c593f01",
+    "backend/tests/evals/m08r2a_model_wire.py": "01eed22c4819a8f28d39c7f8b7c6c6930ef3f64bc5e667dbf0d063ad5136e225",
+    "backend/tests/evals/m09v_checkpoint.py": "a21253b654cf7fa3c86bc13ebfa98370c15d40bf5d2bbbdf6fe7813c89acfbcd",
+    "backend/tests/evals/hosted_generation.py": "dc50c7f6fa7480fefd34e492c9431e3a03779520cf6797b213925a0a2729ad8c",
+    "backend/app/domains/freellm_beta.py": "c204ed4f089f789ca45abbc8e80ce7cbe6b5741463a15b1acc6f5d3f12e6e966",
+    "backend/tests/test_m08r2a_model_wire.py": "132e99201e1f74807768e05707767de1800f0a4178511e789e02a0e2514d538c"
+  },
+  "models": {
+    "embedding": {
+      "provider": "jina",
+      "endpoint": "https://api.jina.ai/v1/embeddings",
+      "model": "jina-embeddings-v3",
+      "dimensions": 768,
+      "query_task": "retrieval.query",
+      "passage_task": "retrieval.passage",
+      "normalization_override": null,
+      "artifact_revision": null,
+      "tokenizer_revision": null
+    },
+    "utility": {
+      "provider": "groq",
+      "endpoint": "https://api.groq.com/openai/v1/chat/completions",
+      "model": "openai/gpt-oss-20b",
+      "temperature": 0,
+      "max_completion_tokens": 64,
+      "entity_max_completion_tokens": 256,
+      "response_format": "plain message.content; entity expects strict JSON",
+      "artifact_revision": null,
+      "tokenizer_revision": null,
+      "include_reasoning": false,
+      "reasoning_effort": "provider default (documented medium)"
+    },
+    "generation": {
+      "provider": "freellm",
+      "endpoint": "https://api.apisfreellm.com/v1/chat/completions",
+      "model": "free-ai",
+      "temperature": 0.2,
+      "max_completion_tokens": 2048,
+      "response_format": "production ANSWER_INSTRUCTIONS_V2 and production validator",
+      "artifact_revision": null,
+      "tokenizer_revision": null,
+      "authentication": "public literal Bearer free",
+      "reasoning": "no reasoning option sent; default/effective behavior unverified"
+    }
+  },
+  "design": {
+    "cases": 18,
+    "pairs": 9,
+    "runs_per_case": 1,
+    "authorized_passages": 16,
+    "excluded_twins": 8,
+    "retrieval_engines": [
+      "atlas-local-vectorSearch",
+      "offline replay of the same vectors and recorded completions"
+    ],
+    "arms": [
+      "original",
+      "r1",
+      "contextual",
+      "entity"
+    ],
+    "transport_auth": "FreeLLM public literal only in mock; no real credentials",
+    "atlas_local_version_used_in_R2": "7.0.48",
+    "deployment": "isolated synthetic Atlas Local and local process; no beta path"
+  },
+  "limits": {
+    "attempts": 222,
+    "reserved_tokens": 750336,
+    "requests_by_role": {
+      "passage": 24,
+      "query": 72,
+      "original": 18,
+      "r1": 18,
+      "entity": 18,
+      "generation": 72
+    },
+    "input_tokens_by_role": {
+      "passage": 256,
+      "query": 512,
+      "original": 2048,
+      "r1": 2048,
+      "entity": 2048,
+      "generation": 6144
+    },
+    "output_tokens_by_role": {
+      "passage": 0,
+      "query": 0,
+      "original": 64,
+      "r1": 64,
+      "entity": 256,
+      "generation": 2048
+    },
+    "max_request_bytes": 65536,
+    "max_response_bytes": 131072,
+    "max_run_artifact_bytes": 67108864,
+    "connect_seconds": 10,
+    "read_seconds": 60,
+    "attempt_seconds": 75,
+    "minimum_start_gap_seconds": 3,
+    "absolute_execution_seconds": 5400,
+    "concurrency": 1,
+    "retries": 0,
+    "failure_streak_limit": 1,
+    "stop_on_http": [
+      401,
+      403,
+      429
+    ],
+    "authorized_spend": 0,
+    "freellm_framing_byte_guard": 1024,
+    "admission": "stop at first provider failure or expired allowance"
+  },
+  "approval": {
+    "status": "pending",
+    "allow_paid": false,
+    "live_transport_included": false,
+    "account_allowance_verified": false,
+    "shared_ip_headroom_verified": false,
+    "tokenizer_and_hidden_usage_verified": false,
+    "confirmed_limits_per_provider": {
+      "jina": null,
+      "groq": null,
+      "freellm": null
+    }
+  },
+  "quota_planning_ceilings": {
+    "jina": {
+      "balance_requests": 96,
+      "balance_tokens": 43008,
+      "rpm": 100,
+      "tpm": 100000
+    },
+    "groq": {
+      "balance_requests": 1000,
+      "balance_tokens": 200000,
+      "rpm": 30,
+      "tpm": 8000
+    },
+    "freellm": {
+      "balance_requests": 10000,
+      "balance_tokens": 10000000,
+      "rpm": 60,
+      "tpm": null
+    }
+  },
+  "public_provider_evidence": "PROVIDER-EVIDENCE.md"
+}

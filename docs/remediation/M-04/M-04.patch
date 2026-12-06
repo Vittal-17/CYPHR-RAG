@@ -1,0 +1,2660 @@
+diff --git a/backend/app/api/authentication.py b/backend/app/api/authentication.py
+index 9c9bd7631987b670ca0647b0a78f915b93e1ad9f..a46e08c405e3c790382eb842985bd14960e49def 100644
+--- a/backend/app/api/authentication.py
++++ b/backend/app/api/authentication.py
+@@ -20,6 +20,7 @@ from auth import ACCESS_TOKEN_EXPIRE_MINUTES, get_password_hash, verify_password
+ from database import ensure_default_kb
+ from datetime import datetime, timedelta, timezone
+ from fastapi import APIRouter, Depends, HTTPException, Request, Response
++from fastapi.concurrency import run_in_threadpool
+ from fastapi.responses import RedirectResponse
+ from google.auth.transport import requests as google_requests
+ from google.oauth2 import id_token
+@@ -92,7 +93,7 @@ async def register(request: Request, body_req: RegisterRequest, response: Respon
+         raise HTTPException(status_code=400, detail="Email already registered")
+ 
+     user_id = str(uuid.uuid4())
+-    hashed_password = get_password_hash(body_req.password)
++    hashed_password = await run_in_threadpool(get_password_hash, body_req.password)
+     user_doc = {
+         "user_id": user_id,
+         "fullname": body_req.fullname,
+@@ -129,13 +130,13 @@ async def login(request: Request, body_req: LoginRequest, response: Response):
+         raise HTTPException(status_code=403, detail="Account requires ownership verification before password sign-in.")
+     if user and user.get("hashed_password"):
+         try:
+-            is_valid = verify_password(body_req.password, user["hashed_password"])
++            is_valid = await run_in_threadpool(verify_password, body_req.password, user["hashed_password"])
+         except (ValueError, TypeError):
+             logger.warning("Corrupted password hash encountered for login")
+             is_valid = False
+     else:
+         dummy_hash = "$2b$12$Ad.JhLIiX8Dtu/AtpaiCWuGzdVRHNgX/Rs8tH5m7nTXfA8VZ74LJC"
+-        verify_password(body_req.password, dummy_hash)
++        await run_in_threadpool(verify_password, body_req.password, dummy_hash)
+         is_valid = False
+     if not is_valid:
+         raise HTTPException(status_code=401, detail="Invalid email or password")
+diff --git a/backend/app/api/documents.py b/backend/app/api/documents.py
+index 2361f4381285e99bbd7ea948e24d43a7f3d6440b..d72df2602a1eceb98169da872dfe25f52842c781 100644
+--- a/backend/app/api/documents.py
++++ b/backend/app/api/documents.py
+@@ -1,47 +1,95 @@
+ """Documents API routes."""
+ 
++import asyncio
+ import logging
++
++from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
++from fastapi.routing import APIRoute
++from starlette.exceptions import HTTPException as StarletteHTTPException
++from starlette.formparsers import MultiPartException
++
+ from app.core.context import get_runtime
+ from app.core.dependencies import get_current_user
++from app.domains.document_registry import DocumentStorageError
++from app.domains.ingestion import PdfLimitError, sanitize_pdf_filename
+ from embeddings import EmbeddingConfigurationError
+-from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
+-from app.domains.ingestion import DocumentStorageError
+ 
+ 
+ logger = logging.getLogger(__name__)
++UPLOAD_READ_TIMEOUT_SECONDS = 30
++MULTIPART_OVERHEAD_BYTES = 64 * 1024
++
++
++class UploadRoute(APIRoute):
++    """Bound request spooling before FastAPI parses the multipart form."""
++
++    def get_route_handler(self):
++        handler = super().get_route_handler()
++
++        async def bounded_upload(request):
++            runtime = get_runtime(request)
++            admission = runtime.ingestion.admission
++            if admission.locked():
++                raise HTTPException(503, "Upload capacity is busy. Retry shortly.")
++            async with admission:
++                limit = runtime.settings.max_pdf_size_bytes + MULTIPART_OVERHEAD_BYTES
++                detail = f"PDF is too large. Maximum size is {runtime.settings.max_pdf_size_mb} MB."
++                length = request.headers.get("content-length", "")
++                if length.isascii() and length.isdecimal() and (len(length) > 20 or int(length) > limit):
++                    raise HTTPException(413, detail)
++                remaining = limit
++                deadline = asyncio.get_running_loop().time() + UPLOAD_READ_TIMEOUT_SECONDS
++                rejection = None
++
++                async def receive():
++                    nonlocal remaining, rejection
++                    try:
++                        async with asyncio.timeout_at(deadline):
++                            message = await request.receive()
++                    except TimeoutError:
++                        rejection = HTTPException(408, "Upload body timed out.")
++                        raise MultiPartException(rejection.detail) from None
++                    remaining -= len(message.get("body", b""))
++                    if remaining < 0:
++                        rejection = HTTPException(413, detail)
++                        raise MultiPartException(detail)
++                    if message["type"] == "http.disconnect":
++                        raise MultiPartException("Upload body disconnected.")
++                    return message
++
++                try:
++                    return await handler(Request(request.scope, receive=receive))
++                except StarletteHTTPException:
++                    if rejection:
++                        raise rejection from None
++                    raise
++
++        return bounded_upload
+ 
+ 
+ async def get_documents(request: Request, kb_id: str | None = None, current_user: dict = Depends(get_current_user)):
+     runtime = get_runtime(request)
+     user_id = current_user["user_id"]
+     kb = await runtime.kbs.resolve_user_kb(user_id, kb_id)
+-    pipeline = [
+-        {"$match": {"user_id": user_id, "kb_id": kb["kb_id"]}},
+-        {"$group": {"_id": "$doc_id", "filename": {"$first": "$filename"}, "kb_id": {"$first": "$kb_id"}}},
+-        {"$sort": {"filename": 1}},
+-    ]
+-    cursor = runtime.mongo.collection.aggregate(pipeline)
+-    docs = await cursor.to_list(length=None)
+-    return [
+-        {
+-            "doc_id": doc["_id"],
+-            "filename": doc["filename"],
+-            "kb_id": doc.get("kb_id", kb["kb_id"]),
+-        }
+-        for doc in docs
+-        if doc.get("_id") and doc.get("filename")
+-    ]
++    return await runtime.ingestion.registry.list_ready({"user_id": user_id, "kb_id": kb["kb_id"]})
+ 
+ 
+ async def delete_document(request: Request, doc_ref: str, kb_id: str | None = None, current_user: dict = Depends(get_current_user)):
+     runtime = get_runtime(request)
+     user_id = current_user["user_id"]
+     kb = await runtime.kbs.resolve_user_kb(user_id, kb_id)
+-    result = await runtime.mongo.collection.delete_many({"user_id": user_id, "kb_id": kb["kb_id"], "doc_id": doc_ref})
+-    if result.deleted_count == 0:
+-        result = await runtime.mongo.collection.delete_many({"user_id": user_id, "kb_id": kb["kb_id"], "filename": doc_ref})
+-    if result.deleted_count == 0:
+-        raise HTTPException(status_code=404, detail="Document not found")
++    target_kb_id = kb["kb_id"]
++    lease_id = await runtime.kbs._acquire_kb_write_lease(user_id, target_kb_id)
++    try:
++        await runtime.ingestion.registry.delete({"user_id": user_id, "kb_id": target_kb_id}, doc_ref)
++    except HTTPException:
++        await runtime.kbs._release_kb_write_lease(user_id, target_kb_id, lease_id)
++        raise
++    except Exception:
++        logger.error("Document deletion failed with uncertain DB outcome.")
++        raise HTTPException(500, "Document deletion could not be confirmed. Retry deletion.") from None
++    else:
++        await runtime.kbs._release_kb_write_lease(user_id, target_kb_id, lease_id)
+     return {"message": "Document deleted successfully"}
+ 
+ 
+@@ -61,77 +109,71 @@ async def upload_document(
+     kb = await runtime.kbs.resolve_user_kb(user_id, requested_kb_id)
+     target_kb_id = kb["kb_id"]
+ 
+-    if not file.filename or not file.filename.endswith('.pdf'):
+-        raise HTTPException(status_code=400, detail="Only PDF files are supported.")
+-
+-    contents = bytearray()
+-    while chunk := await file.read(1024 * 1024):
+-        contents.extend(chunk)
+-        if len(contents) > runtime.settings.max_pdf_size_bytes:
+-            raise HTTPException(status_code=413, detail=f"PDF is too large. Maximum size is {runtime.settings.max_pdf_size_mb} MB.")
++    try:
++        filename = sanitize_pdf_filename(file.filename)
++    except ValueError as exc:
++        raise HTTPException(400, str(exc)) from None
++    limit = runtime.settings.max_pdf_size_bytes
++    contents = await file.read(limit + 1)
++    if len(contents) > limit:
++        raise HTTPException(413, f"PDF is too large. Maximum size is {runtime.settings.max_pdf_size_mb} MB.")
++    if not contents.startswith(b"%PDF-"):
++        raise HTTPException(400, "Invalid or corrupted PDF file.")
+ 
+     lease_id = await runtime.kbs._acquire_kb_write_lease(user_id, target_kb_id)
+     safe_to_release = False
+-    compensation_failed = False
+ 
+-    async def _pre_insert_kb_check() -> None:
++    async def check_kb():
+         await runtime.kbs._assert_kb_active_for_write(user_id, target_kb_id)
+ 
+     try:
+         doc_id = await runtime.ingestion.process_and_store_document(
+-            file.filename,
+-            bytes(contents),
+-            user_id,
+-            target_kb_id,
+-            pre_insert_check=_pre_insert_kb_check,
++            filename, contents, user_id, target_kb_id, pre_insert_check=check_kb, lease_id=lease_id,
+         )
+-        try:
+-            await runtime.kbs._assert_kb_active_for_write(user_id, target_kb_id)
+-        except HTTPException:
+-            compensation_failed = True
+-            await runtime.mongo.collection.delete_many({"user_id": user_id, "kb_id": target_kb_id, "doc_id": doc_id})
+-            compensation_failed = False
+-            safe_to_release = True
+-            raise
+         safe_to_release = True
+-        return {
+-            "message": f"Successfully processed and stored {file.filename}",
+-            "doc_id": doc_id,
+-            "kb_id": target_kb_id,
+-            "filename": file.filename,
+-        }
++    except DocumentStorageError as exc:
++        logger.error("Document storage failed with uncertain DB outcome.")
++        raise HTTPException(500, str(exc)) from None
+     except HTTPException:
+-        if not compensation_failed:
+-            safe_to_release = True
++        safe_to_release = True
+         raise
+     except EmbeddingConfigurationError as exc:
+         safe_to_release = True
+-        raise HTTPException(status_code=503, detail=str(exc)) from None
+-    except ValueError as ve:
++        raise HTTPException(503, str(exc)) from None
++    except PdfLimitError as exc:
++        safe_to_release = True
++        raise HTTPException(413, str(exc)) from None
++    except ValueError as exc:
++        safe_to_release = True
++        raise HTTPException(400, str(exc)) from None
++    except Exception as exc:
+         safe_to_release = True
+-        error_msg = str(ve)
+-        if "too many" in error_msg.lower():
+-            raise HTTPException(status_code=413, detail=error_msg)
+-        raise HTTPException(status_code=400, detail=error_msg)
+-    except DocumentStorageError as e:
+-        logger.error("Document storage failed with uncertain DB outcome.")
+-        raise HTTPException(status_code=500, detail=str(e)) from None
+-    except Exception as e:
+-        if not compensation_failed:
+-            safe_to_release = True
+         logger.error("Document processing failed.")
+-        # Only pass through our own controlled Exception messages, otherwise generic 500
+-        safe_messages = ["Failed to generate embeddings. Upload aborted."]
+-        detail = str(e) if str(e) in safe_messages else "An internal server error occurred while processing the document."
+-        raise HTTPException(status_code=500, detail=detail)
++        detail = "An internal server error occurred while processing the document."
++        if str(exc) == "Failed to generate embeddings. Upload aborted.":
++            detail = str(exc)
++        raise HTTPException(500, detail) from None
+     finally:
+         if safe_to_release:
+             await runtime.kbs._release_kb_write_lease(user_id, target_kb_id, lease_id)
+ 
++    record = await runtime.mongo.document_registry.find_one(
++        {"user_id": user_id, "kb_id": target_kb_id, "doc_id": doc_id}, {"filename": 1, "page_count": 1},
++    )
++    filename = record["filename"] if record else filename
++    return {
++        "message": f"Successfully processed and stored {filename}",
++        "doc_id": doc_id,
++        "kb_id": target_kb_id,
++        "filename": filename,
++        "status": "READY",
++        "page_count": record.get("page_count") if record else None,
++    }
++
+ 
+ def build_router(limit) -> APIRouter:
+     router = APIRouter()
+     router.get("/api/documents")(limit("general")(get_documents))
+     router.delete("/api/documents/{doc_ref}")(limit("general")(delete_document))
+-    router.post("/upload")(limit("upload")(upload_document))
++    router.add_api_route("/upload", limit("upload")(upload_document), methods=["POST"], route_class_override=UploadRoute)
+     return router
+diff --git a/backend/app/domains/ingestion.py b/backend/app/domains/ingestion.py
+index b143c8e5d6e053dc5c45055ca4c384755dda7d1d..eefed1a8ad476f9f754c741834a98e92c5eee188 100644
+--- a/backend/app/domains/ingestion.py
++++ b/backend/app/domains/ingestion.py
+@@ -1,22 +1,27 @@
+ """PDF parsing, chunk embedding, and scoped chunk persistence."""
+ 
++import asyncio
++import hashlib
+ import io
+ import logging
+ import re
+ import uuid
+-from datetime import datetime, timezone
+ from typing import Awaitable, Callable
+ 
++from fastapi import HTTPException
+ from pypdf import PdfReader
++from pypdf.errors import FileNotDecryptedError
+ 
++from app.domains.document_registry import FAILED, READY, DocumentRegistry, DocumentStorageError, now
+ from config import IngestionSettings
+ from database import MongoStore
+ from embeddings import EmbeddingClients, EmbeddingConfigurationError, EmbeddingQuotaError
+ 
+ logger = logging.getLogger(__name__)
+ 
+-class DocumentStorageError(RuntimeError):
+-    """Raised when document chunk persistence fails with uncertain DB outcome."""
++INGESTION_TIMEOUT_SECONDS = 120
++MAX_INSERT_CHUNKS = 500
++MAX_EXTRACTED_CHARACTERS = 5_000_000
+ 
+ 
+ COMMON_SECTION_HEADERS = {
+@@ -39,44 +44,74 @@ def detect_section_header(line: str) -> str | None:
+             return upper
+     return None
+ 
++class PdfLimitError(ValueError):
++    """The uploaded PDF exceeds an ingestion resource limit."""
++
++
++def sanitize_pdf_filename(filename: str | None) -> str:
++    basename = (filename or "").replace("\\", "/").rsplit("/", 1)[-1].strip()
++    if not basename.lower().endswith(".pdf"):
++        raise ValueError("Only PDF files are supported.")
++    stem = re.sub(r"[^\w. -]", "_", basename[:-4]).strip(" .")[:180]
++    return (stem or "document") + basename[-4:]
++
++
+ def extract_text_from_pdf(pdf_bytes: bytes, max_pages: int | None = None) -> list[dict]:
+     """Extracts text from a PDF file page by page, preserving metadata."""
+     if max_pages is None:
+         max_pages = IngestionSettings.from_env().max_pdf_pages
+-    try:
+-        reader = PdfReader(io.BytesIO(pdf_bytes))
+-    except Exception:
+-        raise ValueError("Invalid or corrupted PDF file.")
++    pages, _ = _read_pdf(pdf_bytes, max_pages)
++    return pages
+ 
+-    if len(reader.pages) > max_pages:
+-        raise ValueError(f"PDF has too many pages. Maximum is {max_pages}.")
+ 
+-    pages_data = []
+-    for i, page in enumerate(reader.pages):
+-        page_text = page.extract_text()
+-        if page_text and page_text.strip():
+-            pages_data.append({"page": i + 1, "text": page_text})
++def _read_pdf(pdf_bytes: bytes, max_pages: int) -> tuple[list[dict], int]:
++    if not pdf_bytes.startswith(b"%PDF-"):
++        raise ValueError("Invalid or corrupted PDF file.")
++    try:
++        reader = PdfReader(io.BytesIO(pdf_bytes), strict=True)
++        if reader.is_encrypted:
++            raise FileNotDecryptedError("Encrypted PDF")
++        page_count = len(reader.pages)
++        if page_count > max_pages:
++            raise PdfLimitError(f"PDF has too many pages. Maximum is {max_pages}.")
++
++        pages_data = []
++        character_count = 0
++        for i, page in enumerate(reader.pages):
++            page_text = page.extract_text()
++            if page_text and page_text.strip():
++                character_count += len(page_text)
++                if character_count > MAX_EXTRACTED_CHARACTERS:
++                    raise PdfLimitError("PDF contains too much extractable text.")
++                pages_data.append({"page": i + 1, "text": page_text})
++    except PdfLimitError:
++        raise
++    except FileNotDecryptedError:
++        raise ValueError("Encrypted PDF files are not supported.") from None
++    except Exception:
++        # Only return controlled failures. Parser exceptions may include file content.
++        raise ValueError("Invalid or corrupted PDF file.") from None
+ 
+     if not pages_data:
+         raise ValueError("PDF contains no extractable text.")
++    return pages_data, page_count
+ 
+-    return pages_data
+ 
+ def chunk_text(text: str, chunk_size: int = 1000, overlap: int = 200) -> list[str]:
+     """Splits text into chunks of `chunk_size` characters with an `overlap`, respecting paragraph/sentence boundaries."""
+-    if not text:
+-        return []
+-    if len(text) <= chunk_size:
+-        return [text]
++    return list(_iter_chunks(text, chunk_size, overlap))
+ 
+-    chunks = []
++
++def _iter_chunks(text, chunk_size=1000, overlap=200):
++    if chunk_size <= 0 or not 0 <= overlap < chunk_size:
++        raise ValueError("Invalid chunk size or overlap.")
+     start = 0
+     text_len = len(text)
+ 
+     while start < text_len:
+         end = start + chunk_size
+         if end >= text_len:
+-            chunks.append(text[start:])
++            yield text[start:]
+             break
+ 
+         # Search for a natural split boundary within the last 150 characters of window
+@@ -89,19 +124,64 @@ def chunk_text(text: str, chunk_size: int = 1000, overlap: int = 200) -> list[st
+                 break
+ 
+         if split_pos > start:
+-            chunks.append(text[start:split_pos])
++            yield text[start:split_pos]
+             start = max(start + 1, split_pos - overlap)
+         else:
+-            chunks.append(text[start:end])
++            yield text[start:end]
+             start += chunk_size - overlap
+ 
+-    return chunks
++def _prepare_pdf(pdf_bytes, settings):
++    pages_data, page_count = _read_pdf(pdf_bytes, settings.max_pdf_pages)
++    chunks = []
++    active_section = None
++
++    def append_block(lines, page):
++        for chunk in _iter_chunks("\n".join(lines).strip()):
++            if len(chunks) >= settings.max_chunks_per_document:
++                raise PdfLimitError(f"PDF produces too many text chunks. Maximum is {settings.max_chunks_per_document}.")
++            enriched = f"[Section: {active_section}]\n{chunk}" if active_section else chunk
++            entry = {"page": page, "chunk_index": len(chunks), "text": enriched}
++            if active_section:
++                entry["section"] = active_section
++            chunks.append(entry)
++
++    for page in pages_data:
++        block = []
++        for line in page["text"].splitlines():
++            header = detect_section_header(line)
++            if header:
++                append_block(block, page["page"])
++                block = []
++                active_section = header
++            block.append(line)
++        append_block(block, page["page"])
++    return chunks, page_count
++
+ 
+ class IngestionService:
+     def __init__(self, mongo: MongoStore, embeddings: EmbeddingClients, settings: IngestionSettings):
+         self.mongo = mongo
+         self.embeddings = embeddings
+         self.settings = settings
++        self.registry = DocumentRegistry(mongo)
++        self.admission = asyncio.Semaphore(2)
++        self._parsers = asyncio.Semaphore(2)
++        self._parser_tasks: set[asyncio.Task] = set()
++
++    async def _parse(self, pdf_bytes):
++        await self._parsers.acquire()
++        task = asyncio.create_task(asyncio.to_thread(_prepare_pdf, pdf_bytes, self.settings))
++        self._parser_tasks.add(task)
++
++        def release_parser(done):
++            self._parser_tasks.discard(done)
++            self._parsers.release()
++            if not done.cancelled():
++                done.exception()
++
++        task.add_done_callback(release_parser)
++        # A cancelled request must not free the slot until its thread actually exits.
++        return await asyncio.shield(task)
+ 
+     async def process_and_store_document(
+         self,
+@@ -111,107 +191,121 @@ class IngestionService:
+         kb_id: str,
+         doc_id: str | None = None,
+         pre_insert_check: Callable[[], Awaitable[None]] | None = None,
++        *,
++        lease_id: str | None = None,
+     ) -> str:
+-        """Extracts text, chunks it with section-awareness, generates embeddings, and stores in MongoDB."""
+         if not isinstance(user_id, str) or not user_id.strip():
+             raise ValueError("Authenticated user_id is required.")
+         if not isinstance(kb_id, str) or not kb_id.strip():
+             raise ValueError("Authenticated kb_id is required.")
+-        clean_user_id = user_id.strip()
+-        clean_kb_id = kb_id.strip()
+-        resolved_doc_id = doc_id.strip() if isinstance(doc_id, str) and doc_id.strip() else str(uuid.uuid4())
+-
+-        pages_data = extract_text_from_pdf(pdf_bytes, self.settings.max_pdf_pages)
+-
+-        all_chunks_info = []
+-        active_section = None
+-
+-        for page_info in pages_data:
+-            page_num = page_info["page"]
+-            lines = page_info["text"].splitlines()
+-            current_block_lines = []
+-
+-            for line in lines:
+-                header = detect_section_header(line)
+-                if header:
+-                    # Flush existing block with previous active_section
+-                    if current_block_lines:
+-                        block_text = "\n".join(current_block_lines).strip()
+-                        if block_text:
+-                            for chunk in chunk_text(block_text):
+-                                enriched = f"[Section: {active_section}]\n{chunk}" if active_section else chunk
+-                                all_chunks_info.append({
+-                                    "page": page_num,
+-                                    "chunk_index": len(all_chunks_info),
+-                                    "text": enriched,
+-                                    "section": active_section
+-                                })
+-                        current_block_lines = []
+-                    active_section = header
+-                current_block_lines.append(line)
+-
+-            # Flush remaining lines at end of page
+-            if current_block_lines:
+-                block_text = "\n".join(current_block_lines).strip()
+-                if block_text:
+-                    for chunk in chunk_text(block_text):
+-                        enriched = f"[Section: {active_section}]\n{chunk}" if active_section else chunk
+-                        all_chunks_info.append({
+-                            "page": page_num,
+-                            "chunk_index": len(all_chunks_info),
+-                            "text": enriched,
+-                            "section": active_section
+-                        })
+-
+-        if len(all_chunks_info) > self.settings.max_chunks_per_document:
+-            raise ValueError(f"PDF produces too many text chunks. Maximum is {self.settings.max_chunks_per_document}.")
+-
+-        docs_to_insert = []
+-        provider = self.embeddings.get_embedding_provider()
+-
+-        batch_size = self.embeddings.settings.batch_size
+-        for batch_start in range(0, len(all_chunks_info), batch_size):
+-            batch = all_chunks_info[batch_start:batch_start + batch_size]
+-            batch_texts = [chunk["text"] for chunk in batch]
+-
+-            try:
+-                batch_embeddings = await provider.embed_documents(batch_texts)
+-            except EmbeddingQuotaError as e:
+-                logger.error("Upload aborted due to quota exhaustion.")
+-                raise Exception("Embedding quota exhausted. Please try again later.") from e
+-            except EmbeddingConfigurationError:
+-                raise
+-            except Exception:
+-                logger.warning("Upload aborted because document embedding failed.")
+-                raise RuntimeError("Failed to generate embeddings. Upload aborted.") from None
+-
+-            now = datetime.now(timezone.utc)
+-            for chunk_info, emb in zip(batch, batch_embeddings):
+-                doc_item = {
+-                    "chunk_id": str(uuid.uuid4()),
+-                    "doc_id": resolved_doc_id,
+-                    "user_id": clean_user_id,
+-                    "kb_id": clean_kb_id,
+-                    "filename": filename,
+-                    "page": chunk_info["page"],
+-                    "chunk_index": chunk_info["chunk_index"],
+-                    "text": chunk_info["text"],
+-                    "embedding": emb,
++        scope = {"user_id": user_id.strip(), "kb_id": kb_id.strip()}
++        filename = sanitize_pdf_filename(filename)
++        if len(pdf_bytes) > self.settings.max_pdf_size_bytes:
++            raise PdfLimitError("PDF is too large.")
++        if not pdf_bytes.startswith(b"%PDF-"):
++            raise ValueError("Invalid or corrupted PDF file.")
++        explicit_id = doc_id.strip() if isinstance(doc_id, str) and doc_id.strip() else None
++        token = str(uuid.uuid4())
++        record = None
++        identity = None
++        staged = False
++        try:
++            async with asyncio.timeout(INGESTION_TIMEOUT_SECONDS):
++                try:
++                    record, owns_attempt = await self.registry.claim(
++                        scope, hashlib.sha256(pdf_bytes).hexdigest(), filename, explicit_id, token, lease_id,
++                    )
++                except HTTPException:
++                    raise
++                except Exception:
++                    raise DocumentStorageError("Unable to reserve document for ingestion.") from None
++                if not owns_attempt:
++                    if pre_insert_check:
++                        await pre_insert_check()
++                    return record["doc_id"]
++
++                identity = {**scope, "doc_id": record["doc_id"]}
++                chunks, page_count = await self._parse(pdf_bytes)
++                if not chunks:
++                    raise ValueError("PDF contains no extractable text.")
++                provider = self.embeddings.get_embedding_provider()
++                provenance = {
+                     "embedding_provider": getattr(provider, "provider_id", "jina"),
+                     "embedding_model": getattr(provider, "model_id", "jina-embeddings-v3"),
+                     "embedding_dimensions": getattr(provider, "dimensions", 768),
+-                    "created_at": now,
+                 }
+-                if chunk_info.get("section"):
+-                    doc_item["section"] = chunk_info["section"]
+-                docs_to_insert.append(doc_item)
+-
+-        if docs_to_insert:
+-            if pre_insert_check is not None:
+-                await pre_insert_check()
+-            try:
+-                await self.mongo.collection.insert_many(docs_to_insert)
+-            except Exception:
+-                logger.error("Document storage failed. Upload aborted.")
+-                raise DocumentStorageError("Database insertion failed. Upload aborted.") from None
+-        return resolved_doc_id
++                pending = []
++                created_at = now()
++                batch_size = min(self.embeddings.settings.batch_size, MAX_INSERT_CHUNKS)
++                for start in range(0, len(chunks), batch_size):
++                    batch = chunks[start:start + batch_size]
++                    vectors = await self._embed_batch(provider, batch)
++                    for chunk, vector in zip(batch, vectors, strict=True):
++                        pending.append({
++                            **identity, **chunk, **provenance, "registry_managed": True, "ingestion_attempt": token,
++                            "created_at": created_at,
++                            "filename": record["filename"], "embedding": vector,
++                            "chunk_id": str(uuid.uuid5(uuid.NAMESPACE_URL, f"cyphr:{record['doc_id']}:{chunk['chunk_index']}")),
++                        })
++                    if len(pending) >= MAX_INSERT_CHUNKS:
++                        if not staged and pre_insert_check:
++                            await pre_insert_check()
++                        await self._insert(pending[:MAX_INSERT_CHUNKS])
++                        staged = True
++                        pending = pending[MAX_INSERT_CHUNKS:]
++                if pending:
++                    if not staged and pre_insert_check:
++                        await pre_insert_check()
++                    await self._insert(pending)
++                    staged = True
++
++                if pre_insert_check:
++                    await pre_insert_check()
++                try:
++                    await self.registry.transition(
++                        scope, record["doc_id"], token, READY,
++                        metadata={**provenance, "page_count": page_count, "chunk_count": len(chunks), "published_attempt": token},
++                    )
++                except (Exception, asyncio.CancelledError):
++                    raise DocumentStorageError("Document publication could not be confirmed.") from None
++                return record["doc_id"]
++        except DocumentStorageError:
++            raise
++        except Exception as exc:
++            # If the deadline cancelled the claim or a write, the result is uncertain.
++            if isinstance(exc, TimeoutError) and (record is None or not identity):
++                raise DocumentStorageError("Document ingestion timed out during reservation.") from None
++            if identity:
++                try:
++                    if staged:
++                        await self.mongo.collection.delete_many({**identity, "ingestion_attempt": token})
++                        if await self.mongo.collection.count_documents(identity):
++                            raise DocumentStorageError("Staged chunks remain after cleanup.")
++                    await self.registry.transition(scope, record["doc_id"], token, FAILED)
++                except Exception:
++                    raise DocumentStorageError("Document cleanup could not be confirmed.") from None
++            if isinstance(exc, TimeoutError):
++                raise HTTPException(504, "Document ingestion timed out.") from None
++            raise
++
++    async def _insert(self, documents):
++        try:
++            await self.mongo.collection.insert_many(documents)
++        except (Exception, asyncio.CancelledError):
++            raise DocumentStorageError("Database insertion failed. Upload aborted.") from None
++
++    @staticmethod
++    async def _embed_batch(provider, batch):
++        try:
++            vectors = await provider.embed_documents([chunk["text"] for chunk in batch])
++            if len(vectors) != len(batch):
++                raise ValueError("Embedding count mismatch")
++            return vectors
++        except EmbeddingQuotaError:
++            logger.error("Upload aborted due to quota exhaustion.")
++            raise RuntimeError("Embedding quota exhausted. Please try again later.") from None
++        except EmbeddingConfigurationError:
++            raise
++        except Exception:
++            logger.warning("Upload aborted because document embedding failed.")
++            raise RuntimeError("Failed to generate embeddings. Upload aborted.") from None
+diff --git a/backend/app/domains/knowledge_bases.py b/backend/app/domains/knowledge_bases.py
+index cc41d467ee346129ccbd8bdb8aa9208792105d66..09559ff97d77969f63895f8dcccde577c140469f 100644
+--- a/backend/app/domains/knowledge_bases.py
++++ b/backend/app/domains/knowledge_bases.py
+@@ -228,6 +228,11 @@ class KnowledgeBaseService:
+                 if rem_chats > 0:
+                     raise RuntimeError(f"Residual chats ({rem_chats}) remain after KB delete sweep")
+ 
++            scope = {"user_id": user_id, "kb_id": target_kb_id}
++            await self.mongo.document_registry.delete_many(scope)
++            if await self.mongo.document_registry.count_documents(scope):
++                raise RuntimeError("Registry entries remain after KB delete sweep")
++
+             del_filter = {"kb_id": target_kb_id, "user_id": user_id, "status": "deleting", "delete_token": delete_token}
+             res = await self.mongo.knowledge_bases_collection.delete_one(del_filter)
+             if res.deleted_count == 0:
+diff --git a/backend/app/domains/retrieval.py b/backend/app/domains/retrieval.py
+index 4dd220c3ed8871bcb418c67ecec04cdc4605795a..a287c9dd8b3382f7fe015c39a3ff4c7af7cd0d28 100644
+--- a/backend/app/domains/retrieval.py
++++ b/backend/app/domains/retrieval.py
+@@ -3,6 +3,7 @@
+ import logging
+ import re
+ 
++from app.domains.document_registry import DELETING, FAILED, INGESTING, READY, DocumentRegistry
+ from database import MongoStore
+ from embeddings import EmbeddingClients
+ from llm_providers import ProviderClients, TITLE_MODEL, TITLE_PROVIDER, create_completion
+@@ -63,10 +64,12 @@ def match_target_document(query: str, all_filenames: list[str], chat_history: li
+ 
+ 
+ class RetrievalService:
+-    def __init__(self, mongo: MongoStore, embeddings: EmbeddingClients, llm: ProviderClients):
++    def __init__(self, mongo: MongoStore, embeddings: EmbeddingClients, llm: ProviderClients, *, standalone=False):
+         self.mongo = mongo
++        self.registry = DocumentRegistry(mongo)
+         self.embeddings = embeddings
+         self.llm = llm
++        self.standalone = standalone
+ 
+     async def condense_query_with_history(self, query: str, chat_history: list[dict] | None = None) -> str:
+         """Uses a fast model with bounded tokens to rewrite conversational follow-ups into standalone queries.
+@@ -137,12 +140,23 @@ class RetrievalService:
+             raise ValueError("Authenticated kb_id is required.")
+         clean_user_id = user_id.strip()
+         clean_kb_id = kb_id.strip()
++        if self.standalone:
++            self.mongo.registry_cutover = await self.mongo.document_registry_migrated()
+ 
+         client, _, resolved_model = self.llm.get_provider_client(provider_id, model_id)
+         provider = self.embeddings.get_embedding_provider()
+ 
+         # 1. Query database for all unique filenames belonging to the authenticated user & KB
+-        all_filenames = await self.mongo.collection.distinct("filename", {"user_id": clean_user_id, "kb_id": clean_kb_id})
++        scope = {"user_id": clean_user_id, "kb_id": clean_kb_id}
++        hidden_docs = await self.registry.records.distinct(
++            "doc_id", {**scope, "status": {"$in": [INGESTING, FAILED, DELETING]}},
++        )
++        legacy_filter = {**scope, "registry_managed": {"$ne": True}}
++        if hidden_docs:
++            legacy_filter["doc_id"] = {"$nin": hidden_docs}
++        legacy_filenames = [] if self.mongo.registry_cutover else await self.mongo.collection.distinct("filename", legacy_filter)
++        ready_filenames = await self.registry.records.distinct("filename", {**scope, "status": READY})
++        all_filenames = list(dict.fromkeys(legacy_filenames + ready_filenames))
+ 
+         # 2. Match Target Document with affinity and alias support
+         target_filename = match_target_document(query, all_filenames, chat_history)
+@@ -167,6 +181,9 @@ class RetrievalService:
+         elif target_filename:
+             vector_filter["filename"] = {"$eq": target_filename}
+ 
++        if hidden_docs:
++            vector_filter.setdefault("doc_id", {})["$nin"] = hidden_docs
++
+         # 4. Condense conversational follow-up query if applicable (0 extra LLM calls on turn 1)
+         search_query = await self.condense_query_with_history(query, chat_history)
+ 
+@@ -199,6 +216,8 @@ class RetrievalService:
+             },
+             {
+                 "$project": {
++                    "registry_managed": 1,
++                    "ingestion_attempt": 1,
+                     "text": 1,
+                     "filename": 1,
+                     "page": 1,
+@@ -207,7 +226,8 @@ class RetrievalService:
+                     "chunk_id": 1,
+                     "score": {"$meta": "vectorSearchScore"}
+                 }
+-            }
++            },
++            *self.registry.visibility_stages(scope),
+         ]
+ 
+         cursor = self.mongo.collection.aggregate(pipeline)
+diff --git a/backend/config.py b/backend/config.py
+index 5694b34550cdbf62ca625aa788e61cc0915a5452..a841cd26f5af509f3ef7ede3624de005d72ffe99 100644
+--- a/backend/config.py
++++ b/backend/config.py
+@@ -135,7 +135,7 @@ class Settings:
+             github_client_secret=os.getenv("GITHUB_CLIENT_SECRET"),
+             csrf_token_max_age_seconds=int(os.getenv("CSRF_TOKEN_MAX_AGE_SECONDS", "3600")),
+             oauth_state_max_entries=int(os.getenv("OAUTH_STATE_MAX_ENTRIES", "10000")),
+-            max_pdf_size_mb=int(os.getenv("MAX_PDF_SIZE_MB", "25")),
++            max_pdf_size_mb=_positive_int("MAX_PDF_SIZE_MB", 25),
+             llm=LLMSettings.from_env(),
+             embedding=EmbeddingSettings.from_env(),
+             ingestion=IngestionSettings.from_env(),
+@@ -217,10 +217,15 @@ class EmbeddingSettings:
+ class IngestionSettings:
+     max_pdf_pages: int
+     max_chunks_per_document: int
++    max_pdf_size_bytes: int = 25 * 1024 * 1024
+ 
+     @classmethod
+     def from_env(cls):
+-        return cls(int(os.getenv("MAX_PDF_PAGES", "200")), int(os.getenv("MAX_CHUNKS_PER_DOCUMENT", "5000")))
++        return cls(
++            _positive_int("MAX_PDF_PAGES", 200),
++            _positive_int("MAX_CHUNKS_PER_DOCUMENT", 5000),
++            _positive_int("MAX_PDF_SIZE_MB", 25) * 1024 * 1024,
++        )
+ 
+ 
+ def jina_embedding_model() -> str:
+diff --git a/backend/database.py b/backend/database.py
+index a8bb9ecdc78e6d59f7cce307f57fe0efedb02de9..7935e5e1e76d79fc84996cb215592895bb0c4d0e 100644
+--- a/backend/database.py
++++ b/backend/database.py
+@@ -8,8 +8,10 @@ import uuid
+ from datetime import datetime, timezone
+ from motor.motor_asyncio import AsyncIOMotorClient
+ from pymongo.errors import DuplicateKeyError
++from pymongo.write_concern import WriteConcern
+ 
+ logger = logging.getLogger(__name__)
++DOCUMENT_REGISTRY_MIGRATION = "m04_document_registry"
+ 
+ 
+ @dataclass
+@@ -22,23 +24,36 @@ class MongoStore:
+     """Own the MongoDB client, collection handles and index readiness for an app."""
+ 
+     def __init__(self, settings: MongoSettings):
++        if settings.collection_name == "document_registry":
++            raise ValueError("The chunk collection cannot be named document_registry.")
+         self.settings = settings
+         self.client = AsyncIOMotorClient(settings.uri, **settings.options)
+         self.db = self.client[settings.db_name]
+-        self.collection = self.db[settings.collection_name]
++        durable = WriteConcern(w="majority")
++        self.collection = self.db.get_collection(settings.collection_name, write_concern=durable)
++        self.document_registry = self.db.get_collection("document_registry", write_concern=durable)
++        self.registry_cutover = False
+         self.users_collection = self.db["users"]
+-        self.knowledge_bases_collection = self.db["knowledge_bases"]
++        self.knowledge_bases_collection = self.db.get_collection("knowledge_bases", write_concern=durable)
+         self.chats_collection = self.db["chats"]
+         self.sessions_collection = self.db["sessions"]
+         self.oauth_exchanges_collection = self.db["oauth_exchanges"]
+-        self.migration_state_collection = self.db["migration_state"]
++        self.migration_state_collection = self.db.get_collection("migration_state", write_concern=durable)
+         self.readiness = IndexReadiness()
+ 
+     async def check_connection(self):
+         await check_db_connection(self.client)
+ 
+     async def ensure_indexes(self):
+-        return await ensure_m01_indexes(store=self)
++        result = await ensure_m01_indexes(store=self)
++        await ensure_document_registry_indexes(self.document_registry)
++        self.registry_cutover = await self.document_registry_migrated()
++        return result
++
++    async def document_registry_migrated(self):
++        return bool(await self.migration_state_collection.find_one(
++            {"_id": DOCUMENT_REGISTRY_MIGRATION, "status": "completed"}, {"_id": 1},
++        ))
+ 
+     def close(self):
+         self.client.close()
+@@ -54,7 +69,7 @@ def standalone_store() -> MongoStore:
+ def __getattr__(name):
+     if name in {"client", "db", "collection", "users_collection", "knowledge_bases_collection",
+                 "chats_collection", "sessions_collection", "oauth_exchanges_collection",
+-                "migration_state_collection"}:
++                "migration_state_collection", "document_registry"}:
+         return getattr(standalone_store(), name)
+     fields = {"MONGODB_URI": "uri", "DB_NAME": "db_name", "COLLECTION_NAME": "collection_name"}
+     if name in fields:
+@@ -62,6 +77,19 @@ def __getattr__(name):
+     raise AttributeError(name)
+ 
+ 
++async def ensure_document_registry_indexes(registry):
++    await registry.create_index("doc_id", unique=True, name="uniq_registry_doc_id")
++    await registry.create_index(
++        [("user_id", 1), ("kb_id", 1), ("sha256", 1)],
++        unique=True, partialFilterExpression={"sha256": {"$type": "string"}},
++        name="uniq_registry_scoped_content",
++    )
++    await registry.create_index(
++        [("user_id", 1), ("kb_id", 1), ("status", 1), ("filename", 1)],
++        name="registry_scope_status_filename",
++    )
++
++
+ async def check_db_connection(client=None):
+     target = client if client is not None else standalone_store().client
+     try:
+diff --git a/backend/services.py b/backend/services.py
+index 46f6c1dfc7b39a1a1b032c67f95e37f159a71d3a..69fa2d184839cdafbec2c6b59b479eaa18af3808 100644
+--- a/backend/services.py
++++ b/backend/services.py
+@@ -1,5 +1,8 @@
+ """Standalone entry points retained for callers outside the ASGI application."""
+ 
++import asyncio
++from functools import lru_cache
++
+ from app.domains.ingestion import (
+     COMMON_SECTION_HEADERS,
+     DocumentStorageError,
+@@ -9,8 +12,9 @@ from app.domains.ingestion import (
+     extract_text_from_pdf as _extract_text_from_pdf,
+ )
+ from app.domains.retrieval import RetrievalService, match_target_document
++from app.domains.knowledge_bases import KnowledgeBaseService
+ from config import IngestionSettings, load_environment
+-from database import standalone_store
++from database import ensure_document_registry_indexes, standalone_store
+ from embeddings import standalone_clients as standalone_embeddings
+ from llm_providers import standalone_clients as standalone_llm
+ 
+@@ -23,15 +27,46 @@ def extract_text_from_pdf(pdf_bytes: bytes, max_pages: int | None = None) -> lis
+ 
+ 
+ def _ingestion():
+-    return IngestionService(standalone_store(), standalone_embeddings(), IngestionSettings.from_env())
++    return _standalone_ingestion(standalone_store(), standalone_embeddings(), IngestionSettings.from_env())
++
++
++@lru_cache(maxsize=1)
++def _standalone_ingestion(mongo, embeddings, settings):
++    return IngestionService(mongo, embeddings, settings)
+ 
+ 
+ def _retrieval():
+-    return RetrievalService(standalone_store(), standalone_embeddings(), standalone_llm())
++    return RetrievalService(standalone_store(), standalone_embeddings(), standalone_llm(), standalone=True)
+ 
+ 
+ async def process_and_store_document(filename, pdf_bytes, user_id, kb_id, doc_id=None, pre_insert_check=None):
+-    return await _ingestion().process_and_store_document(filename, pdf_bytes, user_id, kb_id, doc_id, pre_insert_check)
++    if not isinstance(user_id, str) or not user_id.strip():
++        raise ValueError("Authenticated user_id is required.")
++    if not isinstance(kb_id, str) or not kb_id.strip():
++        raise ValueError("Authenticated kb_id is required.")
++    user_id, kb_id = user_id.strip(), kb_id.strip()
++    ingestion = _ingestion()
++    kbs = KnowledgeBaseService(ingestion.mongo)
++    async with ingestion.admission:
++        await ensure_document_registry_indexes(ingestion.registry.records)
++        lease_id = await kbs._acquire_kb_write_lease(user_id, kb_id)
++
++        async def check_kb():
++            await kbs._assert_kb_active_for_write(user_id, kb_id)
++            if pre_insert_check:
++                await pre_insert_check()
++
++        try:
++            result = await ingestion.process_and_store_document(
++                filename, pdf_bytes, user_id, kb_id, doc_id, check_kb, lease_id=lease_id,
++            )
++        except (DocumentStorageError, asyncio.CancelledError):
++            raise
++        except Exception:
++            await kbs._release_kb_write_lease(user_id, kb_id, lease_id)
++            raise
++        await kbs._release_kb_write_lease(user_id, kb_id, lease_id)
++        return result
+ 
+ 
+ async def generate_chat_response(query, user_id, kb_id, provider_id=None, model_id=None, chat_history=None, target_doc_id=None):
+diff --git a/backend/tests/app_support.py b/backend/tests/app_support.py
+index 2618c5750052030dc98cec591116ab7c00cb6f82..d069ff64aee513d88e54f8b69c5744ec7174a4e7 100644
+--- a/backend/tests/app_support.py
++++ b/backend/tests/app_support.py
+@@ -11,3 +11,17 @@ def make_test_app():
+     runtime.mongo.readiness.m01 = "ready"
+     runtime.mongo.readiness.m03 = "ready"
+     return create_app(runtime=runtime)
++
++
++def mock_document_registry():
++    """Isolate persistence in unit tests that already stub chunk writes."""
++    from unittest.mock import AsyncMock, MagicMock
++
++    return MagicMock(
++        name="document_registry",
++        create_index=AsyncMock(),
++        insert_one=AsyncMock(),
++        find_one=AsyncMock(return_value=None),
++        distinct=AsyncMock(return_value=[]),
++        update_one=AsyncMock(return_value=MagicMock(matched_count=1)),
++    )
+diff --git a/backend/tests/test_m01_mongo_integration.py b/backend/tests/test_m01_mongo_integration.py
+index b63f26cef5ecfe417b77b8ccd5993adc72428bbb..39ea652a9214210e9b43f0f40aca9dc9fcd7d101 100644
+--- a/backend/tests/test_m01_mongo_integration.py
++++ b/backend/tests/test_m01_mongo_integration.py
+@@ -94,6 +94,7 @@ def _restore_app_and_db_state():
+         runtime.mongo.sessions_collection,
+         runtime.mongo.oauth_exchanges_collection,
+         runtime.mongo.migration_state_collection,
++        runtime.mongo.document_registry,
+         runtime.mongo.readiness,
+         app.state.limiter.enabled,
+     )
+@@ -126,6 +127,7 @@ def _restore_app_and_db_state():
+         runtime.mongo.sessions_collection,
+         runtime.mongo.oauth_exchanges_collection,
+         runtime.mongo.migration_state_collection,
++        runtime.mongo.document_registry,
+         runtime.mongo.readiness,
+         app.state.limiter.enabled,
+     ) = orig_main
+@@ -158,6 +160,7 @@ async def _reset_db():
+     runtime.mongo.sessions_collection = database.sessions_collection
+     runtime.mongo.oauth_exchanges_collection = database.oauth_exchanges_collection
+     runtime.mongo.migration_state_collection = database.migration_state_collection
++    runtime.mongo.document_registry = db["document_registry"]
+     if hasattr(app.state.limiter, "_storage") and hasattr(app.state.limiter._storage, "reset"):
+         app.state.limiter._storage.reset()
+     return client, db
+diff --git a/backend/tests/test_m02b_provider_privacy.py b/backend/tests/test_m02b_provider_privacy.py
+index f195a27209d672719efec8f0e8cd5d3968c999d2..2d9f5a4abd6da957bbf5071b3fbb55f112031d8b 100644
+--- a/backend/tests/test_m02b_provider_privacy.py
++++ b/backend/tests/test_m02b_provider_privacy.py
+@@ -91,10 +91,11 @@ def chat_api(providers, monkeypatch):
+     from fastapi.testclient import TestClient
+     import database
+     from app.core.dependencies import get_current_user
+-    from tests.app_support import make_test_app
++    from tests.app_support import make_test_app, mock_document_registry
+ 
+     app = make_test_app()
+     runtime = app.state.runtime
++    monkeypatch.setattr(runtime.mongo, "document_registry", mock_document_registry())
+ 
+     monkeypatch.setattr(database, "M01_INDEX_STATUS", "ready")
+     monkeypatch.setattr(database, "M03_INDEX_STATUS", "ready")
+@@ -178,9 +179,9 @@ def test_invalid_embedding_blocks_chat_and_pdf_processing(chat_api, providers, m
+         monkeypatch.setattr(chat_api.app.state.runtime.embeddings, "settings", replace(chat_api.app.state.runtime.embeddings.settings, provider=value))
+     else:
+         monkeypatch.setenv(setting, value)
+-    monkeypatch.setattr(ingestion, "extract_text_from_pdf", lambda *_: [{"page": 1, "text": CHUNK}])
++    monkeypatch.setattr(ingestion, "_read_pdf", lambda *_: ([{"page": 1, "text": CHUNK}], 1))
+     chat = chat_api.post("/chat", json={"message": QUERY})
+-    upload = chat_api.post("/upload", files={"file": ("synthetic.pdf", b"synthetic bytes", "application/pdf")})
++    upload = chat_api.post("/upload", files={"file": ("synthetic.pdf", b"%PDF-1.4 synthetic bytes", "application/pdf")})
+     assert chat.status_code == upload.status_code == 503
+     assert chat_api.get("/api/llm/providers").json()["providers"] == []
+     assert providers[0] == []
+@@ -260,9 +261,9 @@ def test_allowed_rag_routes_sensitive_data_and_only_its_own_credential(chat_api,
+ 
+ def test_allowed_upload_posts_only_to_jina(chat_api, providers, monkeypatch):
+ 
+-    monkeypatch.setattr(ingestion, "extract_text_from_pdf", lambda *_: [{"page": 1, "text": CHUNK}])
++    monkeypatch.setattr(ingestion, "_read_pdf", lambda *_: ([{"page": 1, "text": CHUNK}], 1))
+     chat_api.app.state.runtime.mongo.collection.insert_many = AsyncMock()
+-    response = chat_api.post("/upload", files={"file": ("synthetic.pdf", b"synthetic bytes", "application/pdf")})
++    response = chat_api.post("/upload", files={"file": ("synthetic.pdf", b"%PDF-1.4 synthetic bytes", "application/pdf")})
+     assert response.status_code == 200
+     request, = providers[0]
+     assert str(request.url) == JINA
+@@ -274,9 +275,9 @@ def test_allowed_upload_posts_only_to_jina(chat_api, providers, monkeypatch):
+ def test_upload_storage_error_keeps_document_content_out_of_logs(chat_api, monkeypatch, caplog):
+ 
+     filename = "synthetic-private-filename.pdf"
+-    monkeypatch.setattr(ingestion, "extract_text_from_pdf", lambda *_: [{"page": 1, "text": CHUNK}])
++    monkeypatch.setattr(ingestion, "_read_pdf", lambda *_: ([{"page": 1, "text": CHUNK}], 1))
+     chat_api.app.state.runtime.mongo.collection.insert_many = AsyncMock(side_effect=RuntimeError(CHUNK))
+-    response = chat_api.post("/upload", files={"file": (filename, b"synthetic bytes", "application/pdf")})
++    response = chat_api.post("/upload", files={"file": (filename, b"%PDF-1.4 synthetic bytes", "application/pdf")})
+     assert response.status_code == 500
+     assert response.json()["detail"] == "Database insertion failed. Upload aborted."
+     assert "Document storage failed" in caplog.text
+diff --git a/backend/tests/test_m03_mongo_integration.py b/backend/tests/test_m03_mongo_integration.py
+index 487283d328c8a064cb5f6f90ed6ed42e9059bb5c..501b04813943d442a3ec544ccef558629d6fbb1f 100644
+--- a/backend/tests/test_m03_mongo_integration.py
++++ b/backend/tests/test_m03_mongo_integration.py
+@@ -142,6 +142,7 @@ async def _with_m03_db(coro_fn, *, setup_indexes: bool = True):
+                 migration_col=db["migration_state"],
+             )
+ 
++        await database.ensure_document_registry_indexes(db["document_registry"])
+         app.state.limiter.enabled = False
+         if hasattr(app.state, "limiter"):
+             app.state.limiter.enabled = False
+@@ -155,6 +156,7 @@ async def _with_m03_db(coro_fn, *, setup_indexes: bool = True):
+                 ("chats_collection", "chats"),
+                 ("collection", "documents"),
+                 ("migration_state_collection", "migration_state"),
++                ("document_registry", "document_registry"),
+             ):
+                 stack.enter_context(patch.object(database, col_attr, db[name]))
+                 stack.enter_context(patch.object(runtime.mongo, col_attr, db[name]))
+@@ -395,10 +397,10 @@ def test_cross_user_and_cross_kb_isolation_end_to_end():
+ 
+             # Upload PDFs across Alice Default, Alice Work, and Bob Default
+             with (
+-                patch("app.domains.ingestion.extract_text_from_pdf", side_effect=[
+-                    [{"page": 1, "text": "Alice default public handbook"}],
+-                    [{"page": 1, "text": "Alice work confidential financials"}],
+-                    [{"page": 1, "text": "Bob private patent filing"}],
++                patch("app.domains.ingestion._read_pdf", side_effect=[
++                    ([{"page": 1, "text": "Alice default public handbook"}], 1),
++                    ([{"page": 1, "text": "Alice work confidential financials"}], 1),
++                    ([{"page": 1, "text": "Bob private patent filing"}], 1),
+                 ]),
+                 patch("embeddings.EmbeddingClients.get_embedding_provider", return_value=fake_emb_provider),
+             ):
+@@ -1019,6 +1021,8 @@ async def _atlas_local_real_vector_search_scenario():
+                     },
+                 ),
+                 patch.object(database.standalone_store(), "collection", db["documents"]),
++                patch.object(database.standalone_store(), "document_registry", db["document_registry"]),
++                patch.object(database.standalone_store(), "migration_state_collection", db["migration_state"]),
+                 patch("embeddings.JinaEmbeddingProvider.embed_query", new_callable=AsyncMock, return_value=query_vec),
+                 patch("llm_providers.ProviderClients.get_provider_client", return_value=(mock_llm, "gemini", "gemini-2.5-flash")),
+             ):
+@@ -1619,7 +1623,7 @@ def test_r03_concurrent_kb_deletion_upload_chat_and_partial_failure_recovery():
+                 patch.object(runtime.llm, "default_provider", "gemini"),
+                 patch.object(runtime.llm, "default_model", "gemini-2.5-flash"),
+                 patch.object(runtime.llm.registry["gemini"], "enabled", True),
+-                patch("app.domains.ingestion.extract_text_from_pdf", return_value=[{"page": 1, "text": "Racing chunk content"}]),
++                patch("app.domains.ingestion._read_pdf", return_value=([{"page": 1, "text": "Racing chunk content"}], 1)),
+                 patch("embeddings.EmbeddingClients.get_embedding_provider", return_value=fake_emb_provider),
+                 patch.object(runtime.retrieval, "generate_chat_response", new_callable=AsyncMock, return_value="Race answer"),
+                 patch.object(runtime.retrieval, "generate_auto_title", new_callable=AsyncMock, return_value="Race Title"),
+@@ -1653,13 +1657,14 @@ def test_r03_concurrent_kb_deletion_upload_chat_and_partial_failure_recovery():
+ 
+             # Critical invariant: ZERO orphaned chunks or chats remain and KB is gone!
+             assert await db["documents"].count_documents({"kb_id": race_kb_id}) == 0
++            assert await db["document_registry"].count_documents({"kb_id": race_kb_id}) == 0
+             assert await db["chats"].count_documents({"kb_id": race_kb_id}) == 0
+             assert await db["knowledge_bases"].count_documents({"kb_id": race_kb_id}) == 0
+ 
+             # 2. Partial deletion failure MUST NOT return 200, keeps 'deleting' tombstone, blocks writers, and recovers on retry
+             rec_kb_id = (await ac.post("/api/kbs", json={"name": "RecoverKB"}, headers=headers)).json()["kb_id"]
+             with (
+-                patch("app.domains.ingestion.extract_text_from_pdf", return_value=[{"page": 1, "text": "Recoverable doc"}]),
++                patch("app.domains.ingestion._read_pdf", return_value=([{"page": 1, "text": "Recoverable doc"}], 1)),
+                 patch("embeddings.EmbeddingClients.get_embedding_provider", return_value=fake_emb_provider),
+             ):
+                 up_rec = await ac.post(
+@@ -1698,6 +1703,7 @@ def test_r03_concurrent_kb_deletion_upload_chat_and_partial_failure_recovery():
+             retry_res = await ac.delete(f"/api/kbs/{rec_kb_id}", headers=headers)
+             assert retry_res.status_code == 200
+             assert await db["documents"].count_documents({"kb_id": rec_kb_id}) == 0
++            assert await db["document_registry"].count_documents({"kb_id": rec_kb_id}) == 0
+             assert await db["chats"].count_documents({"kb_id": rec_kb_id}) == 0
+             assert await db["knowledge_bases"].count_documents({"kb_id": rec_kb_id}) == 0
+ 
+@@ -2300,7 +2306,7 @@ def test_r3_actual_delayed_insertion_and_injected_compensation_failure():
+                 await orig_assert(uid, kid)
+ 
+             with (
+-                patch("app.domains.ingestion.extract_text_from_pdf", return_value=[{"page": 1, "text": "Delayed chunk"}]),
++                patch("app.domains.ingestion._read_pdf", return_value=([{"page": 1, "text": "Delayed chunk"}], 1)),
+                 patch("embeddings.EmbeddingClients.get_embedding_provider", return_value=fake_emb),
+                 patch.object(runtime.kbs, "_assert_kb_active_for_write", side_effect=_flip_deleting_after_insert),
+                 patch.object(runtime.mongo.collection, "delete_many", new_callable=AsyncMock, side_effect=RuntimeError("Compensation failed")),
+@@ -2540,7 +2546,7 @@ def test_r4_delayed_insertion_compensation_failure_blocks_deletion_and_recovers_
+                 await orig_assert(uid, kid)
+ 
+             with (
+-                patch("app.domains.ingestion.extract_text_from_pdf", return_value=[{"page": 1, "text": "R4 delayed"}]),
++                patch("app.domains.ingestion._read_pdf", return_value=([{"page": 1, "text": "R4 delayed"}], 1)),
+                 patch("embeddings.EmbeddingClients.get_embedding_provider", return_value=fake_emb),
+                 patch.object(runtime.kbs, "_assert_kb_active_for_write", side_effect=_flip_deleting),
+                 patch.object(runtime.mongo.collection, "delete_many", new_callable=AsyncMock, side_effect=RuntimeError("Comp fail")),
+diff --git a/backend/tests/test_m03_unit.py b/backend/tests/test_m03_unit.py
+index d410eaac71e7ac9e6b116ad8773062351a23f77b..28900526e07159e0088b9c1cd8b022dbdeabd8c3 100644
+--- a/backend/tests/test_m03_unit.py
++++ b/backend/tests/test_m03_unit.py
+@@ -571,8 +571,14 @@ def test_services_fail_closed_without_user_id_or_kb_id_and_stamp_provenance():
+         async def capture_insert_many(docs):
+             inserted_payloads.extend(docs)
+ 
++        from tests.app_support import mock_document_registry
+         with (
+-            patch("app.domains.ingestion.extract_text_from_pdf", return_value=[{"page": 1, "text": "Confidential KB text"}]),
++            patch.object(database.standalone_store(), "document_registry", mock_document_registry()),
++            patch.object(database.standalone_store().collection, "find_one", new_callable=AsyncMock, return_value=None),
++            patch("app.domains.knowledge_bases.KnowledgeBaseService._acquire_kb_write_lease", new_callable=AsyncMock, return_value="lease-test"),
++            patch("app.domains.knowledge_bases.KnowledgeBaseService._assert_kb_active_for_write", new_callable=AsyncMock),
++            patch("app.domains.knowledge_bases.KnowledgeBaseService._release_kb_write_lease", new_callable=AsyncMock),
++            patch("app.domains.ingestion._read_pdf", return_value=([{"page": 1, "text": "Confidential KB text"}], 1)),
+             patch("embeddings.EmbeddingClients.get_embedding_provider", return_value=mock_provider),
+             patch.object(database.standalone_store().collection, "insert_many", side_effect=capture_insert_many),
+         ):
+@@ -601,6 +607,7 @@ def test_services_fail_closed_without_user_id_or_kb_id_and_stamp_provenance():
+ 
+ def test_services_vector_search_enforces_user_kb_and_target_doc_filters():
+     async def _run():
++        from tests.app_support import mock_document_registry
+         mock_coll = MagicMock()
+         mock_coll.distinct = AsyncMock(return_value=["alpha.pdf", "beta.pdf"])
+         mock_cursor = AsyncMock()
+@@ -617,6 +624,8 @@ def test_services_vector_search_enforces_user_kb_and_target_doc_filters():
+         with (
+             patch.dict(os.environ, {"PROVIDER_PRIVACY_APPROVALS": "gemini,groq,jina", "JINA_API_KEY": "synthetic-jina-key"}),
+             patch.object(database.standalone_store(), "collection", mock_coll),
++            patch.object(database.standalone_store(), "document_registry", mock_document_registry()),
++            patch.object(database.standalone_store(), "document_registry_migrated", new_callable=AsyncMock, return_value=False),
+             patch("embeddings.JinaEmbeddingProvider.embed_query", new_callable=AsyncMock, return_value=[0.1] * 768),
+             patch("llm_providers.ProviderClients.get_provider_client", return_value=(mock_client, "gemini", "gemini-2.5-flash")),
+         ):
+@@ -628,7 +637,9 @@ def test_services_vector_search_enforces_user_kb_and_target_doc_filters():
+             )
+ 
+         assert "alpha.pdf" in ans
+-        mock_coll.distinct.assert_awaited_once_with("filename", {"user_id": "usr-alice", "kb_id": "kb-work"})
++        mock_coll.distinct.assert_awaited_once_with(
++            "filename", {"user_id": "usr-alice", "kb_id": "kb-work", "registry_managed": {"$ne": True}},
++        )
+         pipeline = mock_coll.aggregate.call_args[0][0]
+         vfilter = pipeline[0]["$vectorSearch"]["filter"]
+         assert vfilter["user_id"] == {"$eq": "usr-alice"}
+diff --git a/backend/verify_security.py b/backend/verify_security.py
+index fa282a74c9107a44dc0e955d1d62c5831999cced..c28806fbebfed35ee2463b086cf529ce5bf89dce 100644
+--- a/backend/verify_security.py
++++ b/backend/verify_security.py
+@@ -68,8 +68,30 @@ def _csrf_for(subject="anon", session_id="", origin="http://localhost:5173"):
+ client = TestClient(app)
+ 
+ 
+-class TestCYPHRSecurityAndRAG(unittest.IsolatedAsyncioTestCase):
++class RegistryIsolatedTestCase(unittest.IsolatedAsyncioTestCase):
+     def setUp(self):
++        from tests.app_support import mock_document_registry
++
++        for mongo in (database.standalone_store(), runtime.mongo):
++            patcher = patch.object(mongo, "document_registry", mock_document_registry())
++            patcher.start()
++            self.addCleanup(patcher.stop)
++        patcher = patch.object(database.standalone_store(), "document_registry_migrated", new_callable=AsyncMock, return_value=False)
++        patcher.start()
++        self.addCleanup(patcher.stop)
++        kbs = MagicMock(
++            _acquire_kb_write_lease=AsyncMock(return_value="lease-test"),
++            _assert_kb_active_for_write=AsyncMock(),
++            _release_kb_write_lease=AsyncMock(),
++        )
++        patcher = patch("services.KnowledgeBaseService", return_value=kbs)
++        patcher.start()
++        self.addCleanup(patcher.stop)
++
++
++class TestCYPHRSecurityAndRAG(RegistryIsolatedTestCase):
++    def setUp(self):
++        super().setUp()
+         self._kb_fau_patch = patch.object(
+             runtime.mongo.knowledge_bases_collection,
+             "find_one_and_update",
+@@ -566,7 +588,7 @@ print("SET_COOKIE:", set_cookie)
+         mock_pdfreader.side_effect = Exception("corrupt")
+ 
+         with temporary_cookies(client, {'csrf_token': _csrf_for()}):
+-            response = client.post('/upload', files={'file': ('test.pdf', b'bad', 'application/pdf')}, headers={'X-CSRF-Token': client.cookies.get('csrf_token', ''), 'Origin': 'http://localhost:5173'})
++            response = client.post('/upload', files={'file': ('test.pdf', b'%PDF-1.4 bad', 'application/pdf')}, headers={'X-CSRF-Token': client.cookies.get('csrf_token', ''), 'Origin': 'http://localhost:5173'})
+         app.dependency_overrides = {}
+ 
+         self.assertEqual(response.status_code, 400)
+@@ -580,12 +602,12 @@ print("SET_COOKIE:", set_cookie)
+         from app.core.dependencies import get_current_user
+         app.dependency_overrides[get_current_user] = lambda: {"user_id": TEST_USER_ID, "email": "user@test.com"}
+ 
+-        mock_reader_instance = MagicMock()
++        mock_reader_instance = MagicMock(is_encrypted=False)
+         mock_reader_instance.pages = [MagicMock()] * 201
+         mock_pdfreader.return_value = mock_reader_instance
+ 
+         with temporary_cookies(client, {'csrf_token': _csrf_for()}):
+-            response = client.post('/upload', files={'file': ('test.pdf', b'bad', 'application/pdf')}, headers={'X-CSRF-Token': client.cookies.get('csrf_token', ''), 'Origin': 'http://localhost:5173'})
++            response = client.post('/upload', files={'file': ('test.pdf', b'%PDF-1.4 bad', 'application/pdf')}, headers={'X-CSRF-Token': client.cookies.get('csrf_token', ''), 'Origin': 'http://localhost:5173'})
+         app.dependency_overrides = {}
+ 
+         self.assertEqual(response.status_code, 413)
+@@ -599,14 +621,14 @@ print("SET_COOKIE:", set_cookie)
+         from app.core.dependencies import get_current_user
+         app.dependency_overrides[get_current_user] = lambda: {"user_id": TEST_USER_ID, "email": "user@test.com"}
+ 
+-        mock_reader_instance = MagicMock()
++        mock_reader_instance = MagicMock(is_encrypted=False)
+         mock_page = MagicMock()
+         mock_page.extract_text.return_value = "   "
+         mock_reader_instance.pages = [mock_page]
+         mock_pdfreader.return_value = mock_reader_instance
+ 
+         with temporary_cookies(client, {'csrf_token': _csrf_for()}):
+-            response = client.post('/upload', files={'file': ('test.pdf', b'bad', 'application/pdf')}, headers={'X-CSRF-Token': client.cookies.get('csrf_token', ''), 'Origin': 'http://localhost:5173'})
++            response = client.post('/upload', files={'file': ('test.pdf', b'%PDF-1.4 bad', 'application/pdf')}, headers={'X-CSRF-Token': client.cookies.get('csrf_token', ''), 'Origin': 'http://localhost:5173'})
+         app.dependency_overrides = {}
+ 
+         self.assertEqual(response.status_code, 400)
+@@ -620,7 +642,7 @@ print("SET_COOKIE:", set_cookie)
+         from app.core.dependencies import get_current_user
+         app.dependency_overrides[get_current_user] = lambda: {"user_id": TEST_USER_ID, "email": "user@test.com"}
+ 
+-        mock_reader_instance = MagicMock()
++        mock_reader_instance = MagicMock(is_encrypted=False)
+         mock_page = MagicMock()
+         # Generates a massive string to trigger thousands of chunks
+         mock_page.extract_text.return_value = "A" * 5000000
+@@ -628,7 +650,7 @@ print("SET_COOKIE:", set_cookie)
+         mock_pdfreader.return_value = mock_reader_instance
+ 
+         with temporary_cookies(client, {'csrf_token': _csrf_for()}):
+-            response = client.post('/upload', files={'file': ('test.pdf', b'bad', 'application/pdf')}, headers={'X-CSRF-Token': client.cookies.get('csrf_token', ''), 'Origin': 'http://localhost:5173'})
++            response = client.post('/upload', files={'file': ('test.pdf', b'%PDF-1.4 bad', 'application/pdf')}, headers={'X-CSRF-Token': client.cookies.get('csrf_token', ''), 'Origin': 'http://localhost:5173'})
+         app.dependency_overrides = {}
+ 
+         self.assertEqual(response.status_code, 413)
+@@ -643,7 +665,7 @@ print("SET_COOKIE:", set_cookie)
+         from app.core.dependencies import get_current_user
+         app.dependency_overrides[get_current_user] = lambda: {"user_id": TEST_USER_ID, "email": "user@test.com"}
+ 
+-        mock_reader_instance = MagicMock()
++        mock_reader_instance = MagicMock(is_encrypted=False)
+         mock_page = MagicMock()
+         mock_page.extract_text.return_value = "Valid text"
+         mock_reader_instance.pages = [mock_page]
+@@ -652,7 +674,7 @@ print("SET_COOKIE:", set_cookie)
+         mock_embed.side_effect = Exception("API Timeout")
+ 
+         with temporary_cookies(client, {'csrf_token': _csrf_for()}):
+-            response = client.post('/upload', files={'file': ('test.pdf', b'bad', 'application/pdf')}, headers={'X-CSRF-Token': client.cookies.get('csrf_token', ''), 'Origin': 'http://localhost:5173'})
++            response = client.post('/upload', files={'file': ('test.pdf', b'%PDF-1.4 bad', 'application/pdf')}, headers={'X-CSRF-Token': client.cookies.get('csrf_token', ''), 'Origin': 'http://localhost:5173'})
+         app.dependency_overrides = {}
+ 
+         self.assertEqual(response.status_code, 500)
+@@ -669,18 +691,18 @@ print("SET_COOKIE:", set_cookie)
+         from app.core.dependencies import get_current_user
+         app.dependency_overrides[get_current_user] = lambda: {"user_id": TEST_USER_ID, "email": "user@test.com"}
+ 
+-        mock_reader_instance = MagicMock()
++        mock_reader_instance = MagicMock(is_encrypted=False)
+         mock_page = MagicMock()
+         mock_page.extract_text.return_value = "Valid text"
+         mock_reader_instance.pages = [mock_page]
+         mock_pdfreader.return_value = mock_reader_instance
+ 
+-        mock_embed.return_value = [[0.1]*768] if "documents" in str(mock_embed) else [0.1]*768
++        mock_embed.return_value = [[0.1]*768]
+ 
+         mock_insert.side_effect = Exception("DB Down")
+ 
+         with temporary_cookies(client, {'csrf_token': _csrf_for()}):
+-            response = client.post('/upload', files={'file': ('test.pdf', b'bad', 'application/pdf')}, headers={'X-CSRF-Token': client.cookies.get('csrf_token', ''), 'Origin': 'http://localhost:5173'})
++            response = client.post('/upload', files={'file': ('test.pdf', b'%PDF-1.4 bad', 'application/pdf')}, headers={'X-CSRF-Token': client.cookies.get('csrf_token', ''), 'Origin': 'http://localhost:5173'})
+         app.dependency_overrides = {}
+ 
+         self.assertEqual(response.status_code, 500)
+@@ -773,11 +795,11 @@ print("SET_COOKIE:", set_cookie)
+         with patch.object(runtime.security, "decode_access_token", return_value={"sub": "uid-upload", "sid": "sid-u"}):
+             with temporary_cookies(client, cookies):
+                 for _ in range(10):
+-                    res = client.post('/upload', files={'file': ('test.pdf', b'fake', 'application/pdf')}, headers=headers)
++                    res = client.post('/upload', files={'file': ('test.pdf', b'%PDF-1.4 fake', 'application/pdf')}, headers=headers)
+                     self.assertEqual(res.status_code, 200)
+ 
+                 mock_process.reset_mock()
+-                res = client.post('/upload', files={'file': ('test.pdf', b'fake', 'application/pdf')}, headers=headers)
++                res = client.post('/upload', files={'file': ('test.pdf', b'%PDF-1.4 fake', 'application/pdf')}, headers=headers)
+                 self.assertEqual(res.status_code, 429)
+             self.assertIn("Upload rate limit exceeded", res.json()["detail"])
+             self.assertIn("retry-after", res.headers)
+@@ -1182,13 +1204,13 @@ print(ACCESS_TOKEN_EXPIRE_MINUTES * 60)
+         writer.write(pdf_bytes)
+ 
+         # Mock extract_text_from_pdf to return many chunks to trigger batching
+-        with patch("app.domains.ingestion.extract_text_from_pdf") as mock_extract:
++        with patch("app.domains.ingestion._read_pdf") as mock_extract:
+             # We return 3 pages, each will be 1 chunk if we just provide small text
+-            mock_extract.return_value = [
++            mock_extract.return_value = ([
+                 {"page": 1, "text": "Chunk 1 text"},
+                 {"page": 2, "text": "Chunk 2 text"},
+                 {"page": 3, "text": "Chunk 3 text"}
+-            ]
++            ], 3)
+ 
+             # Temporary override EMBEDDING_BATCH_SIZE to 2 to test batching across 3 chunks
+             clients = embeddings.standalone_clients()
+@@ -1203,7 +1225,7 @@ print(ACCESS_TOKEN_EXPIRE_MINUTES * 60)
+ 
+                 mock_embed.side_effect = [mock_embed_response_1, mock_embed_response_2]
+ 
+-                await process_and_store_document("test.pdf", b'pdfbytes', TEST_USER_ID, TEST_KB_ID)
++                await process_and_store_document("test.pdf", b'%PDF-1.4 fixture', TEST_USER_ID, TEST_KB_ID)
+ 
+                 # Should have been called twice (3 chunks / batch size 2)
+                 self.assertEqual(mock_embed.call_count, 2)
+@@ -1229,7 +1251,7 @@ print(ACCESS_TOKEN_EXPIRE_MINUTES * 60)
+                 mock_embed.side_effect = [EmbeddingError("Batch response count mismatch"), mock_embed_response_2]
+ 
+                 with self.assertRaises(Exception) as context:
+-                    await process_and_store_document("test.pdf", b'pdfbytes', TEST_USER_ID, TEST_KB_ID)
++                    await process_and_store_document("test.pdf", b'%PDF-1.4 fixture', TEST_USER_ID, TEST_KB_ID)
+                 self.assertIn("Upload aborted", str(context.exception))
+                 mock_insert.assert_not_called()
+ 
+@@ -1239,7 +1261,7 @@ print(ACCESS_TOKEN_EXPIRE_MINUTES * 60)
+                 mock_embed.side_effect = Exception("Permanent API Error")
+ 
+                 with self.assertRaises(Exception) as context:
+-                    await process_and_store_document("test.pdf", b'pdfbytes', TEST_USER_ID, TEST_KB_ID)
++                    await process_and_store_document("test.pdf", b'%PDF-1.4 fixture', TEST_USER_ID, TEST_KB_ID)
+                 self.assertIn("Upload aborted", str(context.exception))
+                 mock_insert.assert_not_called()
+ 
+@@ -1271,7 +1293,7 @@ class EmojiTestRunner(unittest.TextTestRunner):
+         return EmojiTestResult(self.stream, self.descriptions, self.verbosity)
+ 
+ 
+-class TestCYPHRPatch8A(unittest.IsolatedAsyncioTestCase):
++class TestCYPHRPatch8A(RegistryIsolatedTestCase):
+     async def asyncSetUp(self):
+         import embeddings
+         await embeddings.close_embedding_provider()
+@@ -1330,7 +1352,7 @@ class TestCYPHRPatch8A(unittest.IsolatedAsyncioTestCase):
+         pdf_bytes = io.BytesIO()
+         writer.write(pdf_bytes)
+ 
+-        with patch("app.domains.ingestion.extract_text_from_pdf") as mock_extract, \
++        with patch("app.domains.ingestion._read_pdf") as mock_extract, \
+              patch("embeddings.JinaEmbeddingProvider.embed_documents", new_callable=AsyncMock) as mock_embed_docs, \
+              patch("embeddings.JinaEmbeddingProvider.embed_query", new_callable=AsyncMock) as mock_embed_query, \
+              patch.object(database.standalone_store().collection, "insert_many", new_callable=AsyncMock) as mock_insert, \
+@@ -1339,18 +1361,18 @@ class TestCYPHRPatch8A(unittest.IsolatedAsyncioTestCase):
+              patch("llm_providers.ProviderClients.get_provider_client") as mock_provider:
+ 
+             # K & M
+-            mock_extract.return_value = [{"page": 1, "text": "Doc content"}]
++            mock_extract.return_value = ([{"page": 1, "text": "Doc content"}], 1)
+             # Simulate failure first
+             mock_embed_docs.side_effect = Exception("General Failure")
+             with self.assertRaises(Exception):
+-                await process_and_store_document("test.pdf", b"pdfbytes", TEST_USER_ID, TEST_KB_ID)
++                await process_and_store_document("test.pdf", b"%PDF-1.4 fixture", TEST_USER_ID, TEST_KB_ID)
+             mock_insert.assert_not_called()  # TEST M
+ 
+             # Simulate success
+             mock_embed_docs.reset_mock()
+             mock_embed_docs.side_effect = None
+             mock_embed_docs.return_value = [[0.9]*768]
+-            await process_and_store_document("test.pdf", b"pdfbytes", TEST_USER_ID, TEST_KB_ID)
++            await process_and_store_document("test.pdf", b"%PDF-1.4 fixture", TEST_USER_ID, TEST_KB_ID)
+             mock_embed_docs.assert_called_once()  # TEST K
+             mock_insert.assert_called_once()
+             inserted_doc = mock_insert.call_args[0][0][0]
+@@ -1374,7 +1396,7 @@ class TestCYPHRPatch8A(unittest.IsolatedAsyncioTestCase):
+             mock_embed_query.assert_called_once()  # TEST L
+ 
+ 
+-class TestCYPHRPatch8B2(unittest.IsolatedAsyncioTestCase):
++class TestCYPHRPatch8B2(RegistryIsolatedTestCase):
+     async def asyncSetUp(self):
+         import embeddings
+         await embeddings.close_embedding_provider()
+@@ -1666,9 +1688,9 @@ class TestCYPHRPatch8B2(unittest.IsolatedAsyncioTestCase):
+         }
+         mock_post.return_value = mock_resp
+ 
+-        with patch("app.domains.ingestion.extract_text_from_pdf") as mock_extract:
+-            mock_extract.return_value = [{"page": 1, "text": "Doc content"}]
+-            await process_and_store_document("test.pdf", b"pdfbytes", TEST_USER_ID, TEST_KB_ID)
++        with patch("app.domains.ingestion._read_pdf") as mock_extract:
++            mock_extract.return_value = ([{"page": 1, "text": "Doc content"}], 1)
++            await process_and_store_document("test.pdf", b"%PDF-1.4 fixture", TEST_USER_ID, TEST_KB_ID)
+ 
+         mock_insert.assert_called_once()
+         inserted_doc = mock_insert.call_args[0][0][0]
+@@ -1753,7 +1775,7 @@ class TestCYPHRPatch8B2(unittest.IsolatedAsyncioTestCase):
+             await p.embed_documents(["a", "b"])
+         self.assertIn("Invalid or out-of-bounds", str(ctx.exception))
+ 
+-class TestCYPHRPatch8C(unittest.IsolatedAsyncioTestCase):
++class TestCYPHRPatch8C(RegistryIsolatedTestCase):
+     async def asyncSetUp(self):
+         import embeddings
+         await embeddings.close_embedding_provider()
+@@ -2015,9 +2037,9 @@ class TestCYPHRPatch8C(unittest.IsolatedAsyncioTestCase):
+         mock_resp.json.return_value = {"data": [{"index":0, "embedding": [0.1]*768}]}
+         mock_post.return_value = mock_resp
+ 
+-        with patch("app.domains.ingestion.extract_text_from_pdf") as mock_extract:
+-            mock_extract.return_value = [{"page": 1, "text": "Doc"}]
+-            await process_and_store_document("test.pdf", b"pdfbytes", TEST_USER_ID, TEST_KB_ID)
++        with patch("app.domains.ingestion._read_pdf") as mock_extract:
++            mock_extract.return_value = ([{"page": 1, "text": "Doc"}], 1)
++            await process_and_store_document("test.pdf", b"%PDF-1.4 fixture", TEST_USER_ID, TEST_KB_ID)
+ 
+         mock_acquire.assert_called()
+ 
+@@ -2081,10 +2103,10 @@ class TestCYPHRPatch8C(unittest.IsolatedAsyncioTestCase):
+ 
+         mock_post.side_effect = Exception("Boom")
+ 
+-        with patch("app.domains.ingestion.extract_text_from_pdf") as mock_extract:
+-            mock_extract.return_value = [{"page": 1, "text": "Doc"}]
++        with patch("app.domains.ingestion._read_pdf") as mock_extract:
++            mock_extract.return_value = ([{"page": 1, "text": "Doc"}], 1)
+             with self.assertRaises(Exception):
+-                await process_and_store_document("test.pdf", b"pdfbytes", TEST_USER_ID, TEST_KB_ID)
++                await process_and_store_document("test.pdf", b"%PDF-1.4 fixture", TEST_USER_ID, TEST_KB_ID)
+ 
+         mock_insert.assert_not_called()
+ 
+@@ -2099,9 +2121,9 @@ class TestCYPHRPatch8C(unittest.IsolatedAsyncioTestCase):
+         mock_resp.json.return_value = {"data": [{"index":0, "embedding": [0.1]*768}]}
+         mock_post.return_value = mock_resp
+ 
+-        with patch("app.domains.ingestion.extract_text_from_pdf") as mock_extract:
+-            mock_extract.return_value = [{"page": 1, "text": "Doc"}]
+-            await process_and_store_document("test.pdf", b"pdfbytes", TEST_USER_ID, TEST_KB_ID)
++        with patch("app.domains.ingestion._read_pdf") as mock_extract:
++            mock_extract.return_value = ([{"page": 1, "text": "Doc"}], 1)
++            await process_and_store_document("test.pdf", b"%PDF-1.4 fixture", TEST_USER_ID, TEST_KB_ID)
+ 
+         mock_insert.assert_called_once()
+ 
+@@ -2168,7 +2190,7 @@ class TestCYPHRPatch8C(unittest.IsolatedAsyncioTestCase):
+         self.assertTrue(sleep_count > 0)
+ 
+ 
+-class TestCYPHRPatch8CCorrection(unittest.IsolatedAsyncioTestCase):
++class TestCYPHRPatch8CCorrection(RegistryIsolatedTestCase):
+     async def asyncSetUp(self):
+         import embeddings
+         await embeddings.close_embedding_provider()
+@@ -2417,7 +2439,7 @@ class TestCYPHRPatch8CCorrection(unittest.IsolatedAsyncioTestCase):
+             p.settings = original_settings
+ 
+ import importlib
+-class TestRuntimeRouting(unittest.IsolatedAsyncioTestCase):
++class TestRuntimeRouting(RegistryIsolatedTestCase):
+     @patch("embeddings.EmbeddingClients.get_embedding_provider")
+     @patch.object(database.standalone_store().collection, "distinct")
+     @patch.object(database.standalone_store().collection, "aggregate")
+@@ -2849,8 +2871,9 @@ class TestFrontendURLConfiguration(unittest.TestCase):
+             self.assertEqual(settings.frontend_url, "https://cyphr-rag.vercel.app")
+             self.assertIn(settings.frontend_url, RequestSecurity(settings).get_allowed_origins())
+ 
+-class TestDynamicDualAuthAndMultiDomain(unittest.IsolatedAsyncioTestCase):
++class TestDynamicDualAuthAndMultiDomain(RegistryIsolatedTestCase):
+     def setUp(self):
++        super().setUp()
+         app.dependency_overrides = {}
+         client.cookies.clear()
+         self._kb_fau_patch = patch.object(
+@@ -3544,7 +3567,7 @@ class TestDynamicDualAuthAndMultiDomain(unittest.IsolatedAsyncioTestCase):
+         matched_krypton = match_target_document("What about KRYPTON?", filenames, chat_history=history)
+         self.assertEqual(matched_krypton, "Vittal_JG_Resume.pdf")
+ 
+-    @patch("app.domains.ingestion.extract_text_from_pdf")
++    @patch("app.domains.ingestion._read_pdf")
+     @patch.object(database.standalone_store().collection, "insert_many", new_callable=AsyncMock)
+     @patch("embeddings.EmbeddingClients.get_embedding_provider")
+     async def test_enterprise_rag_contextual_section_propagation(self, mock_get_provider, mock_insert, mock_extract):
+@@ -3563,10 +3586,10 @@ class TestDynamicDualAuthAndMultiDomain(unittest.IsolatedAsyncioTestCase):
+         self.assertEqual(detect_section_header("WORK EXPERIENCE"), "WORK EXPERIENCE")
+ 
+         # Mock extraction of 2 pages
+-        mock_extract.return_value = [
++        mock_extract.return_value = ([
+             {"page": 1, "text": "PROJECTS\nCYPHR: Enterprise RAG system.\nEazyShop: E-commerce platform."},
+             {"page": 2, "text": "AI House Price Estimator: Machine learning pipeline.\nKRYPTON: Security audit tool."}
+-        ]
++        ], 2)
+         await process_and_store_document("resume.pdf", b"%PDF-1.4 dummy", TEST_USER_ID, TEST_KB_ID)
+ 
+         mock_insert.assert_called_once()
+diff --git a/frontend/src/App.jsx b/frontend/src/App.jsx
+index 23ee59b7db604dc47d89082d56a5759d2bc090de..eda51e7b1d737eae04a1993f4b544dfe4c918ba8 100644
+--- a/frontend/src/App.jsx
++++ b/frontend/src/App.jsx
+@@ -227,15 +227,16 @@ function App() {
+     setChats((prev) => prev.map((chat) => (chat.chat_id === chatId ? { ...chat, title } : chat)));
+   }, []);
+ 
+-  const addDocument = useCallback((filename) => {
++  const addDocument = useCallback((filename, document) => {
+     if (!filename) return;
+     setDocuments((prev) =>
+-      prev.some((doc) => doc.filename === filename) ? prev : [...prev, { filename }]
++      prev.some((doc) => (document?.doc_id ? doc.doc_id === document.doc_id : doc.filename === filename))
++        ? prev : [...prev, document ?? { filename }]
+     );
+   }, []);
+ 
+-  const removeDocument = useCallback((filename) => {
+-    setDocuments((prev) => prev.filter((doc) => doc.filename !== filename));
++  const removeDocument = useCallback((filename, docId) => {
++    setDocuments((prev) => prev.filter((doc) => (docId ? doc.doc_id !== docId : doc.filename !== filename)));
+   }, []);
+ 
+   const activeChat = useMemo(
+diff --git a/frontend/src/components/KnowledgeBaseModal.jsx b/frontend/src/components/KnowledgeBaseModal.jsx
+index e5a83fd527f2b88881c3ee82e4736dd78b19f4a2..4ae5f76d296e4a26889afb21c91a904a977c299b 100644
+--- a/frontend/src/components/KnowledgeBaseModal.jsx
++++ b/frontend/src/components/KnowledgeBaseModal.jsx
+@@ -12,14 +12,6 @@ import { errorDetail } from '../lib/errors';
+ const FILTER_THRESHOLD = 6;
+ const CONFIRM_MS = 5000;
+ 
+-/**
+- * The knowledge base: add PDFs, review what is indexed, remove what is not
+- * wanted.
+- *
+- * `/api/documents` reports filenames and nothing else, so filenames are all
+- * this shows — no size, page count or date is implied that the server never
+- * sent.
+- */
+ const KnowledgeBaseModal = ({ isOpen, onClose, documents, onUploaded, onRemoved }) => {
+   const [query, setQuery] = useState('');
+   const [pendingDelete, setPendingDelete] = useState(null);
+@@ -57,12 +49,14 @@ const KnowledgeBaseModal = ({ isOpen, onClose, documents, onUploaded, onRemoved
+   );
+ 
+   const handleDelete = useCallback(
+-    async (filename) => {
+-      setDeleting(filename);
++    async (filename, docId) => {
++      const ref = docId ?? filename;
++      setDeleting(ref);
+       try {
+-        await axios.delete(`/api/documents/${encodeURIComponent(filename)}`);
++        await axios.delete(`/api/documents/${encodeURIComponent(ref)}`);
+         if (!mountedRef.current) return;
+-        onRemoved?.(filename);
++        if (docId) onRemoved?.(filename, docId);
++        else onRemoved?.(filename);
+         toast.success('Document removed');
+       } catch (error) {
+         if (!mountedRef.current) return;
+@@ -152,13 +146,14 @@ const KnowledgeBaseModal = ({ isOpen, onClose, documents, onUploaded, onRemoved
+ 
+       {visible.length > 0 && (
+         <ul className="mt-normal space-y-1.5">
+-          {visible.map(({ filename }) => {
++          {visible.map(({ filename, doc_id: docId }) => {
++            const ref = docId ?? filename;
+             const { stem, ext } = splitFilename(filename);
+-            const armed = pendingDelete === filename;
+-            const busy = deleting === filename;
++            const armed = pendingDelete === ref;
++            const busy = deleting === ref;
+ 
+             return (
+-              <li key={filename}>
++              <li key={ref}>
+                 <div className={clsx('group/doc flex items-center gap-2.5 rounded-lg border border-line-subtle bg-surface-2/60 px-3 py-2.5 transition-all duration-fast ease-standard hover:shadow-subtle hover:-translate-y-px hover:border-line-strong hover:bg-surface-3/90', armed && 'border-danger/40 bg-danger/5', busy && 'opacity-50 grayscale')}>
+                   <span className="grid h-8 w-8 shrink-0 place-items-center rounded-md border border-line bg-surface-3/70 text-accent">
+                     <FileText className="h-4 w-4" aria-hidden="true" />
+@@ -173,7 +168,7 @@ const KnowledgeBaseModal = ({ isOpen, onClose, documents, onUploaded, onRemoved
+                     <span className="flex shrink-0 items-center gap-1">
+                       <button
+                         type="button"
+-                        onClick={() => handleDelete(filename)}
++                        onClick={() => handleDelete(filename, docId)}
+                         disabled={busy}
+                         className="btn btn-danger btn-sm"
+                       >
+@@ -187,7 +182,7 @@ const KnowledgeBaseModal = ({ isOpen, onClose, documents, onUploaded, onRemoved
+                   ) : (
+                     <button
+                       type="button"
+-                      onClick={() => setPendingDelete(filename)}
++                      onClick={() => setPendingDelete(ref)}
+                       className="icon-btn icon-btn-danger h-8 w-8 shrink-0 opacity-0 transition-opacity duration-fast focus-visible:opacity-100 group-hover/doc:opacity-100 [@media(hover:none)]:opacity-100"
+                       aria-label={`Remove ${filename}`}
+                     >
+diff --git a/frontend/src/hooks/useDocumentUpload.js b/frontend/src/hooks/useDocumentUpload.js
+index 3a07c7045fe2996d956a8586eafad6caa3b6f1f7..e6ce87ef9032873f20896babd5b8de79e0fe178b 100644
+--- a/frontend/src/hooks/useDocumentUpload.js
++++ b/frontend/src/hooks/useDocumentUpload.js
+@@ -28,7 +28,7 @@ const IDLE = Object.freeze({
+  * the composer's attach control call this, so there is exactly one upload
+  * implementation in the app.
+  *
+- * @param {{ onUploaded?: (filename: string) => void }} options
++ * @param {{ onUploaded?: (filename: string, document?: object) => void }} options
+  */
+ export function useDocumentUpload({ onUploaded } = {}) {
+   const [state, setState] = useState(IDLE);
+@@ -100,7 +100,7 @@ export function useDocumentUpload({ onUploaded } = {}) {
+       body.append('file', file);
+ 
+       try {
+-        await axios.post('/upload', body, {
++        const response = await axios.post('/upload', body, {
+           headers: { 'Content-Type': 'multipart/form-data' },
+           signal: controller.signal,
+           onUploadProgress: (event) => {
+@@ -124,8 +124,11 @@ export function useDocumentUpload({ onUploaded } = {}) {
+         if (!mountedRef.current || controllerRef.current !== controller) return false;
+         controllerRef.current = null;
+         setState({ status: 'success', progress: 100, file, error: null });
+-        onUploadedRef.current?.(file.name);
+-        toast.success(`${file.name} added to your knowledge base`);
++        const document = response?.data;
++        const filename = document?.filename ?? file.name;
++        if (document?.doc_id) onUploadedRef.current?.(filename, document);
++        else onUploadedRef.current?.(filename);
++        toast.success(`${filename} added to your knowledge base`);
+         resetTimerRef.current = setTimeout(() => {
+           if (mountedRef.current) setState(IDLE);
+         }, 2600);
+diff --git a/frontend/src/test/components.test.jsx b/frontend/src/test/components.test.jsx
+index 87df7d0ff1ecd0523ef766ddb9b4c7f5ed99613f..547ca3e18fae90396cffa4343077871217ed75cc 100644
+--- a/frontend/src/test/components.test.jsx
++++ b/frontend/src/test/components.test.jsx
+@@ -390,6 +390,27 @@ describe('components/KnowledgeBaseModal', () => {
+     expect(screen.queryByText('Keep')).not.toBeInTheDocument();
+     expect(screen.getByLabelText('Remove hr_policy.pdf')).toBeInTheDocument();
+   });
++
++  it('deletes the selected immutable document ID when names match', async () => {
++    const user = userEvent.setup();
++    const onRemoved = vi.fn();
++    axios.delete.mockResolvedValueOnce({ data: { message: 'Deleted' } });
++    render(
++      <KnowledgeBaseModal
++        isOpen
++        onClose={vi.fn()}
++        documents={[
++          { filename: 'same.pdf', doc_id: 'doc-first' },
++          { filename: 'same.pdf', doc_id: 'doc-second' },
++        ]}
++        onRemoved={onRemoved}
++      />
++    );
++    await user.click(screen.getAllByLabelText('Remove same.pdf')[1]);
++    await user.click(screen.getByText('Remove'));
++    await waitFor(() => expect(onRemoved).toHaveBeenCalledWith('same.pdf', 'doc-second'));
++    expect(axios.delete).toHaveBeenCalledWith('/api/documents/doc-second');
++  });
+ });
+ 
+ describe('components/TopBar', () => {
+diff --git a/backend/app/domains/document_registry.py b/backend/app/domains/document_registry.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..4a2ce02947438d623c329fd51f6046279675b3ac
+--- /dev/null
++++ b/backend/app/domains/document_registry.py
+@@ -0,0 +1,162 @@
++"""Durable document ownership and visibility over the existing chunk store."""
++
++import uuid
++from datetime import datetime, timezone
++
++from fastapi import HTTPException
++from pymongo import ReturnDocument
++from pymongo.errors import DuplicateKeyError
++
++from database import MongoStore
++
++
++INGESTING = "INGESTING"
++READY = "READY"
++FAILED = "FAILED"
++DELETING = "DELETING"
++DELETED = "DELETED"
++
++
++def now():
++    return datetime.now(timezone.utc)
++
++
++class DocumentStorageError(RuntimeError):
++    """An operation may have changed persistent state despite failing locally."""
++
++
++class DocumentRegistry:
++    def __init__(self, mongo: MongoStore):
++        self.mongo = mongo
++
++    @property
++    def records(self):
++        return self.mongo.document_registry
++
++    async def claim(self, scope, sha256, filename, doc_id, token, lease_id):
++        key = {**scope, "sha256": sha256}
++        claim = {"status": INGESTING, "attempt": token, "lease_id": lease_id, "updated_at": now()}
++        if doc_id and await self.mongo.collection.find_one({"doc_id": doc_id, "registry_managed": {"$ne": True}}, {"_id": 1}):
++            raise HTTPException(409, "Document identifier already exists.")
++        record = {**key, **claim, "doc_id": doc_id or str(uuid.uuid4()), "filename": filename, "created_at": now()}
++        try:
++            await self.records.insert_one(record)
++            return record, True
++        except DuplicateKeyError:
++            existing = await self.records.find_one(key)
++            if not existing or (doc_id is not None and existing["doc_id"] != doc_id):
++                raise HTTPException(409, "Document identifier already exists.") from None
++            if existing["status"] == READY:
++                return existing, False
++            if existing["status"] == FAILED:
++                claimed = await self.records.find_one_and_update(
++                    {**key, "doc_id": existing["doc_id"], "status": FAILED},
++                    {"$set": claim}, return_document=ReturnDocument.AFTER,
++                )
++                if claimed:
++                    return claimed, True
++            raise HTTPException(409, "A matching document is being processed or deleted.") from None
++
++    def visibility_stages(self, scope):
++        # Atlas results may lag MongoDB. Check publication again after vector selection.
++        published = [
++            {"registry_managed": {"$ne": True}, "_registry.legacy": True, "_registry.status": READY},
++            {"registry_managed": True, "_registry.status": READY,
++             "ingestion_attempt": {"$type": "string"},
++             "$expr": {"$in": [{"$ifNull": ["$ingestion_attempt", ""]}, "$_registry.published_attempt"]}},
++        ]
++        if not self.mongo.registry_cutover:
++            published.append({"_registry": [], "registry_managed": {"$ne": True}})
++        return [
++            {"$lookup": {
++                "from": self.records.name,
++                "localField": "doc_id",
++                "foreignField": "doc_id",
++                "pipeline": [{"$match": scope}, {"$project": {"status": 1, "legacy": 1, "published_attempt": 1}}],
++                "as": "_registry",
++            }},
++            {"$match": {"$or": published}},
++        ]
++
++    async def list_ready(self, scope):
++        # Unmarked pre-cutover chunks represent already published legacy documents.
++        pipeline = [
++            {"$match": {**scope, "registry_managed": {"$ne": True}}},
++            {"$group": {
++                "_id": "$doc_id", "doc_id": {"$first": "$doc_id"}, "filename": {"$first": "$filename"},
++                "kb_id": {"$first": "$kb_id"}, "page_count": {"$max": "$page"},
++            }},
++            *self.visibility_stages(scope),
++            {"$set": {"status": READY}},
++            {"$project": {"_id": 0, "_registry": 0}},
++        ]
++        documents = {} if self.mongo.registry_cutover else {
++            doc["doc_id"]: doc async for doc in self.mongo.collection.aggregate(pipeline)
++            if doc.get("doc_id") and doc.get("filename")
++        }
++        async for record in self.records.find(
++            {**scope, "status": READY}, {"_id": 0, "doc_id": 1, "filename": 1, "kb_id": 1, "status": 1, "page_count": 1},
++        ):
++            documents[record["doc_id"]] = record
++        return sorted(documents.values(), key=lambda doc: (doc["filename"], doc["doc_id"]))
++
++    async def transition(self, scope, doc_id, token, status, *, metadata=None):
++        result = await self.records.update_one(
++            {**scope, "doc_id": doc_id, "attempt": token, "status": INGESTING},
++            {"$set": {"status": status, "updated_at": now(), **(metadata or {})},
++             "$unset": {"attempt": "", "lease_id": ""}},
++        )
++        if result.matched_count != 1:
++            raise DocumentStorageError("Document state changed unexpectedly.")
++
++    async def delete(self, scope, ref):
++        record = await self.records.find_one({**scope, "doc_id": ref})
++        if not record:
++            legacy = await self.mongo.collection.find_one(
++                {**scope, "doc_id": ref, "registry_managed": {"$ne": True}}, {"filename": 1, "doc_id": 1},
++            )
++            if legacy:
++                record = await self._legacy_tombstone(scope, legacy)
++        if not record:
++            # Compatibility for clients sending a filename. Ambiguous names must use doc_id.
++            matches = await self.records.find(
++                {**scope, "filename": ref, "status": {"$in": [INGESTING, READY, DELETING]}},
++            ).to_list(length=2)
++            legacy_ids = await self.mongo.collection.distinct(
++                "doc_id", {**scope, "filename": ref, "registry_managed": {"$ne": True}},
++            )
++            if len({row["doc_id"] for row in matches} | set(legacy_ids)) > 1:
++                raise HTTPException(409, "Multiple documents have this filename. Use a document identifier.")
++            if matches:
++                record = matches[0]
++            elif legacy_ids:
++                record = await self._legacy_tombstone(scope, {"doc_id": legacy_ids[0], "filename": ref})
++        if not record or record["status"] == DELETED:
++            raise HTTPException(404, "Document not found")
++
++        identity = {**scope, "doc_id": record["doc_id"]}
++        claimed = await self.records.update_one(
++            {**identity, "status": {"$in": [READY, FAILED, DELETING]}},
++            {"$set": {"status": DELETING, "updated_at": now()}},
++        )
++        if claimed.matched_count != 1:
++            raise HTTPException(409, "Document has an active ingestion or deletion.")
++        await self.mongo.collection.delete_many(identity)
++        if await self.mongo.collection.count_documents(identity):
++            raise DocumentStorageError("Document deletion left chunks behind.")
++        await self.records.update_one(
++            {**identity, "status": DELETING},
++            {"$set": {"status": DELETED, "updated_at": now()}, "$unset": {"sha256": ""}},
++        )
++
++    async def _legacy_tombstone(self, scope, legacy):
++        record = {**scope, "doc_id": legacy["doc_id"], "filename": legacy["filename"], "status": DELETING,
++                  "legacy": True, "updated_at": now()}
++        try:
++            await self.records.insert_one(record)
++            return record
++        except DuplicateKeyError:
++            current = await self.records.find_one({**scope, "doc_id": legacy["doc_id"]})
++            if current:
++                return current
++            raise HTTPException(409, "Document state changed. Retry deletion.") from None
+diff --git a/backend/migrations/m04_document_registry.py b/backend/migrations/m04_document_registry.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..3c2f18a5dccfaa5267bafc930a0e33e198d2a130
+--- /dev/null
++++ b/backend/migrations/m04_document_registry.py
+@@ -0,0 +1,189 @@
++"""Add and verify document metadata without modifying chunks or citations."""
++
++import argparse
++import asyncio
++import json
++from collections import Counter
++
++from app.domains.document_registry import DELETED, DELETING, FAILED, INGESTING, READY, DocumentRegistry, now
++from database import DOCUMENT_REGISTRY_MIGRATION, ensure_document_registry_indexes, is_valid_id, standalone_store
++
++PROVENANCE = ("embedding_provider", "embedding_model", "embedding_dimensions")
++
++
++async def _chunk_groups(store):
++    async for group in store.collection.aggregate([
++        {"$group": {
++            "_id": "$doc_id", "first_owner": {"$min": "$user_id"}, "last_owner": {"$max": "$user_id"},
++            "first_kb": {"$min": "$kb_id"}, "last_kb": {"$max": "$kb_id"},
++            "first_filename": {"$min": "$filename"}, "last_filename": {"$max": "$filename"},
++            "chunk_count": {"$sum": 1}, "page_count": {"$max": "$page"},
++            "first_index": {"$min": "$chunk_index"}, "last_index": {"$max": "$chunk_index"},
++            "managed_count": {"$sum": {"$cond": [{"$eq": ["$registry_managed", True]}, 1, 0]}},
++            "first_attempt": {"$min": "$ingestion_attempt"}, "last_attempt": {"$max": "$ingestion_attempt"},
++            **{f"{field}_{edge}": {f"${edge}": f"${field}"} for field in PROVENANCE for edge in ("min", "max")},
++        }},
++    ], allowDiskUse=True):
++        yield group
++
++
++async def _scan(store, *, backfill=False):
++    counts = Counter()
++    registry = store.document_registry
++    invalid = await store.collection.find_one({
++        "$or": [{field: {"$not": {"$type": "string", "$regex": r"^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$"}}}
++                for field in ("doc_id", "chunk_id", "user_id", "kb_id")]
++        + [{"filename": {"$not": {"$type": "string", "$regex": r"\S"}}}],
++    }, {"_id": 1})
++    if invalid:
++        counts["invalid_chunk_identity"] += 1
++        return counts
++
++    async for group in _chunk_groups(store):
++        doc_id = group["_id"]
++        scope = {"user_id": group["first_owner"], "kb_id": group["first_kb"]}
++        if (
++            group["first_owner"] != group["last_owner"] or group["first_kb"] != group["last_kb"]
++            or group["first_filename"] != group["last_filename"]
++            or not await store.knowledge_bases_collection.find_one(scope, {"_id": 1})
++        ):
++            counts["conflicting_chunk_ownership"] += 1
++            continue
++        record = await registry.find_one({"doc_id": doc_id})
++        chunk_count = group["chunk_count"]
++        managed_count = group["managed_count"]
++        if record:
++            if any(record.get(key) != value for key, value in scope.items()) or record.get("filename") != group["first_filename"]:
++                counts["conflicting_registry_ownership"] += 1
++            elif record.get("status") == READY:
++                if (
++                    record.get("chunk_count") != chunk_count
++                    or (managed_count != (0 if record.get("legacy") else chunk_count))
++                    or (not record.get("legacy") and (
++                        group["first_index"] != 0 or group["last_index"] != chunk_count - 1
++                        or not is_valid_id(record.get("published_attempt"))
++                        or record["published_attempt"] != group["first_attempt"]
++                        or record["published_attempt"] != group["last_attempt"]
++                        or not isinstance(record.get("page_count"), int)
++                        or not isinstance(group["page_count"], int)
++                        or record["page_count"] < group["page_count"]
++                        or any(record.get(field) != group[f"{field}_min"] or record.get(field) != group[f"{field}_max"]
++                               for field in PROVENANCE)
++                    ))
++                ):
++                    counts["inconsistent_ready_document"] += 1
++            elif record.get("status") not in (INGESTING, DELETING):
++                counts["chunks_for_inactive_document"] += 1
++            continue
++        if managed_count:
++            counts["unregistered_managed_chunks"] += 1
++            continue
++
++        counts["legacy_to_backfill"] += 1
++        if backfill:
++            payload = {
++                **scope, "doc_id": doc_id, "filename": group["first_filename"], "status": READY, "legacy": True,
++                "page_count": group["page_count"], "chunk_count": chunk_count, "updated_at": now(),
++                **{field: group[f"{field}_min"] if group[f"{field}_min"] == group[f"{field}_max"] else None
++                   for field in PROVENANCE},
++            }
++            await registry.update_one({"doc_id": doc_id}, {"$setOnInsert": payload}, upsert=True)
++
++    async for record in registry.find({}, {"_id": 0}):
++        scope = {field: record.get(field) for field in ("user_id", "kb_id")}
++        doc_id, status = record.get("doc_id"), record.get("status")
++        if (
++            not is_valid_id(doc_id) or not all(is_valid_id(value) for value in scope.values())
++            or status not in (READY, INGESTING, FAILED, DELETING, DELETED)
++            or not await store.knowledge_bases_collection.find_one(scope, {"_id": 1})
++        ):
++            counts["invalid_registry_record"] += 1
++        elif status == READY and not await store.collection.find_one({**scope, "doc_id": doc_id}, {"_id": 1}):
++            counts["ready_without_chunks"] += 1
++        elif status in (INGESTING, DELETING):
++            counts["recoverable_operations"] += 1
++    return counts
++
++
++async def migrate_document_registry(store, *, apply=False, writers_stopped=False, writes_drained=False):
++    if apply and not (writers_stopped and writes_drained):
++        raise ValueError("Registry backfill requires stopped writers and drained database operations.")
++    counts = await _scan(store)
++    blocking = set(counts) - {"legacy_to_backfill", "recoverable_operations"}
++    if blocking or (apply and counts["recoverable_operations"]):
++        return {"status": "blocked", "counts": dict(counts)}
++    if not apply:
++        return {"status": "dry_run", "counts": dict(counts)}
++    await ensure_document_registry_indexes(store.document_registry)
++    await _scan(store, backfill=True)
++    remaining = await _scan(store)
++    if remaining:
++        return {"status": "blocked", "counts": dict(remaining)}
++    await store.migration_state_collection.update_one(
++        {"_id": DOCUMENT_REGISTRY_MIGRATION}, {"$set": {"status": "completed", "updated_at": now()}}, upsert=True,
++    )
++    return {"status": "ok", "counts": dict(counts)}
++
++
++async def recover_ingestion(
++    store, *, user_id, kb_id, doc_id, expected_attempt, expected_lease,
++    writers_stopped=False, writes_drained=False,
++):
++    """Discard an interrupted, unpublished attempt while the original KB lease is held."""
++    if not (writers_stopped and writes_drained):
++        raise ValueError("Ingestion recovery requires stopped writers and drained database operations.")
++    if not all(is_valid_id(value) for value in (user_id, kb_id, doc_id, expected_attempt, expected_lease)):
++        raise ValueError("Recovery requires valid document, owner, attempt and lease identifiers.")
++    scope = {"user_id": user_id, "kb_id": kb_id}
++    identity = {**scope, "doc_id": doc_id}
++    attempt = {**identity, "status": INGESTING, "attempt": expected_attempt, "lease_id": expected_lease}
++    lease_field = f"active_write_leases.{expected_lease}"
++    if not await store.document_registry.find_one(attempt) or not await store.knowledge_bases_collection.find_one(
++        {**scope, lease_field: {"$exists": True}}, {"_id": 1},
++    ):
++        return {"status": "conflict_or_not_found"}
++    # A second recovery runner can only sweep the same unpublished attempt.
++    await store.collection.delete_many({**identity, "ingestion_attempt": expected_attempt})
++    if await store.collection.count_documents(identity):
++        return {"status": "blocked"}
++    await DocumentRegistry(store).transition(scope, doc_id, expected_attempt, FAILED)
++    result = await store.knowledge_bases_collection.update_one(
++        {**scope, lease_field: {"$exists": True}}, {"$unset": {lease_field: ""}},
++    )
++    return {"status": "ok" if result.matched_count == 1 else "lease_conflict"}
++
++
++async def _run(args):
++    store = standalone_store()
++    try:
++        if args.recover:
++            user_id, kb_id, doc_id, attempt, lease_id = args.recover
++            return await recover_ingestion(
++                store, user_id=user_id, kb_id=kb_id, doc_id=doc_id, expected_attempt=attempt, expected_lease=lease_id,
++                writers_stopped=args.writers_stopped, writes_drained=args.writes_drained,
++            )
++        return await migrate_document_registry(
++            store, apply=args.apply, writers_stopped=args.writers_stopped, writes_drained=args.writes_drained,
++        )
++    finally:
++        store.close()
++
++
++def main():
++    parser = argparse.ArgumentParser(description=__doc__)
++    operation = parser.add_mutually_exclusive_group()
++    operation.add_argument("--dry-run", action="store_true", help="Report discrepancies and missing legacy registry rows (default)")
++    operation.add_argument("--apply", action="store_true")
++    operation.add_argument("--recover", nargs=5, metavar=("USER_ID", "KB_ID", "DOC_ID", "ATTEMPT", "LEASE_ID"))
++    parser.add_argument("--writers-stopped", action="store_true")
++    parser.add_argument("--writes-drained", action="store_true")
++    args = parser.parse_args()
++    if (args.apply or args.recover) and not (args.writers_stopped and args.writes_drained):
++        parser.error("confirm both --writers-stopped and --writes-drained")
++    result = asyncio.run(_run(args))
++    print(json.dumps(result, sort_keys=True))
++    return 0 if result["status"] in ("ok", "dry_run") else 1
++
++
++if __name__ == "__main__":
++    raise SystemExit(main())
+diff --git a/backend/tests/test_m04_ingestion.py b/backend/tests/test_m04_ingestion.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..8d9c5d1f140484c9fa4a9ef5f6df736cca6330cb
+--- /dev/null
++++ b/backend/tests/test_m04_ingestion.py
+@@ -0,0 +1,446 @@
++"""Document lifecycle regressions using synthetic PDFs/providers and loopback MongoDB."""
++
++import asyncio
++import io
++import json
++import os
++import threading
++import uuid
++from contextlib import asynccontextmanager
++from dataclasses import replace
++from pathlib import Path
++from unittest.mock import AsyncMock, MagicMock, patch
++
++import httpx
++import pytest
++from pypdf import PdfWriter
++from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
++from pymongo.errors import AutoReconnect
++from pymongo.operations import SearchIndexModel
++
++from app.core.dependencies import get_current_user
++from app.core.lifecycle import Runtime
++from app.domains import ingestion
++from app.domains.document_registry import DELETED, DELETING, FAILED, INGESTING, READY
++from config import MongoSettings, Settings, get_motor_client_options
++from database import MongoStore, ensure_document_registry_indexes
++from main import create_app
++from migrations.m04_document_registry import migrate_document_registry, recover_ingestion
++
++
++ORIGIN = "http://localhost:5173"
++SCOPE = {"user_id": "m04-alice", "kb_id": "m04-alice-default"}
++VECTOR = [1.0] + [0.0] * 767
++MONGO_URI = "mongodb://127.0.0.1:27028"
++ATLAS_URI = "mongodb://127.0.0.1:27029/?directConnection=true"
++
++
++def pdf_bytes(text="A local sample document", *, pages=1, encrypted=False):
++    writer = PdfWriter()
++    font = DictionaryObject({
++        NameObject("/Type"): NameObject("/Font"),
++        NameObject("/Subtype"): NameObject("/Type1"),
++        NameObject("/BaseFont"): NameObject("/Helvetica"),
++    })
++    resources = DictionaryObject({NameObject("/Font"): DictionaryObject({NameObject("/F1"): font})})
++    for _ in range(pages):
++        page = writer.add_blank_page(width=160, height=120)
++        page[NameObject("/Resources")] = resources
++        stream = DecodedStreamObject()
++        stream.set_data(f"BT /F1 12 Tf 10 90 Td ({text}) Tj ET".encode())
++        page.replace_contents(stream)
++    if encrypted:
++        writer.encrypt("synthetic")
++    with io.BytesIO() as output:
++        writer.write(output)
++        return output.getvalue()
++
++
++@pytest.fixture
++def settings(monkeypatch):
++    for name, value in {
++        "PYTHON_DOTENV_DISABLED": "1", "ENVIRONMENT": "development", "FRONTEND_URL": ORIGIN,
++        "MONGODB_URI": MONGO_URI, "JWT_SECRET_KEY": "m04-synthetic-signing-key-only-for-tests",
++    }.items():
++        monkeypatch.setenv(name, value)
++    base = Settings.from_env()
++    return replace(base, max_pdf_size_mb=1, ingestion=replace(base.ingestion, max_pdf_size_bytes=1024 * 1024))
++
++
++@asynccontextmanager
++async def local_store(uri=MONGO_URI):
++    name = f"cyphr_m04_test_{uuid.uuid4().hex}"
++    store = MongoStore(MongoSettings(uri, name, "documents", get_motor_client_options()))
++    try:
++        await store.client.admin.command("ping")
++        await ensure_document_registry_indexes(store.document_registry)
++        await store.knowledge_bases_collection.insert_one({
++            **SCOPE, "name": "Default", "name_canonical": "default", "is_default": True,
++        })
++        yield store
++    finally:
++        await store.client.drop_database(name)
++        store.close()
++
++
++def fake_provider():
++    return MagicMock(
++        provider_id="jina", model_id="jina-embeddings-v3", dimensions=768,
++        embed_query=AsyncMock(return_value=VECTOR),
++        embed_documents=AsyncMock(side_effect=lambda batch: [VECTOR] * len(batch)),
++    )
++
++
++@asynccontextmanager
++async def api_client(settings, store, provider):
++    runtime = Runtime(settings, store)
++    app = create_app(runtime=runtime)
++    app.state.limiter.enabled = False
++    app.dependency_overrides[get_current_user] = lambda: {"user_id": SCOPE["user_id"]}
++    with patch.object(runtime.embeddings, "get_embedding_provider", return_value=provider):
++        async with httpx.AsyncClient(
++            transport=httpx.ASGITransport(app=app), base_url="http://localhost:8000", headers={"Origin": ORIGIN},
++        ) as client:
++            csrf = await client.get("/api/csrf")
++            client.headers["X-CSRF-Token"] = csrf.json()["csrf_token"]
++            yield client, runtime
++
++
++def post_pdf(client, payload, filename="document.pdf", **kwargs):
++    return client.post("/upload", files={"file": (filename, payload, "application/pdf")}, **kwargs)
++
++
++def test_upload_validates_pdf_and_returns_registry_metadata(settings):
++    async def scenario():
++        async with local_store() as store:
++            provider = fake_provider()
++            limits = replace(settings, ingestion=replace(settings.ingestion, max_pdf_pages=2))
++            async with api_client(limits, store, provider) as (client, _):
++                for payload, status, detail in (
++                    (b"invalid", 400, "Invalid or corrupted"),
++                    (b"%PDF-1.4\ncorrupt", 400, "Invalid or corrupted"),
++                    (pdf_bytes(encrypted=True), 400, "Encrypted PDF"),
++                    (pdf_bytes(pages=3), 413, "too many pages"),
++                    (b"%PDF-" + b"x" * (1024 * 1024), 413, "too large"),
++                ):
++                    result = await post_pdf(client, payload)
++                    assert result.status_code == status, result.text
++                    assert detail in result.json()["detail"]
++
++                async def oversized_body():
++                    yield b"--test\r\nContent-Disposition: form-data; name=\"file\"; filename=\"test.pdf\"\r\n\r\n"
++                    for _ in range(18):
++                        yield b"x" * 65536
++                    yield b"\r\n--test--\r\n"
++
++                streamed = await client.post(
++                    "/upload", headers={"Content-Type": "multipart/form-data; boundary=test"}, content=oversized_body(),
++                )
++                assert streamed.status_code == 413, streamed.text
++                provider.embed_documents.assert_not_awaited()
++
++                result = await post_pdf(client, pdf_bytes(pages=2), "incoming/unsafe?.PDF")
++                assert result.status_code == 200, result.text
++                document = result.json()
++                assert document["filename"] == "unsafe_.PDF"
++                assert document["page_count"] == 2 and document["status"] == READY
++                assert (await client.get("/api/documents")).json() == [{
++                    "doc_id": document["doc_id"], "filename": "unsafe_.PDF",
++                    "kb_id": SCOPE["kb_id"], "status": READY, "page_count": 2,
++                }]
++                assert (await client.delete(f"/api/documents/{document['doc_id']}")).status_code == 200
++                assert (await client.get("/api/documents")).json() == []
++                assert await store.collection.count_documents(SCOPE) == 0
++                assert await store.document_registry.count_documents({**SCOPE, "status": DELETED}) == 1
++
++    asyncio.run(scenario())
++
++
++def test_duplicate_claim_delete_race_and_reupload(settings):
++    async def scenario():
++        async with local_store() as store:
++            async with api_client(settings, store, fake_provider()) as (client, runtime):
++                provider = runtime.embeddings.get_embedding_provider()
++                started = asyncio.Event()
++                finish = asyncio.Event()
++
++                async def embed(batch):
++                    started.set()
++                    await finish.wait()
++                    return [VECTOR] * len(batch)
++
++                provider.embed_documents.side_effect = embed
++                payload = pdf_bytes()
++                first = asyncio.create_task(post_pdf(client, payload, "same.pdf"))
++                await asyncio.wait_for(started.wait(), 5)
++                pending = await store.document_registry.find_one({**SCOPE, "status": INGESTING})
++                doc_id = pending["doc_id"]
++                assert (await client.get("/api/documents")).json() == []
++                assert (await post_pdf(client, payload, "renamed.pdf")).status_code == 409
++                assert (await client.delete(f"/api/documents/{doc_id}")).status_code == 409
++                finish.set()
++                assert (await first).json()["doc_id"] == doc_id
++                replay = await post_pdf(client, payload, "renamed.pdf")
++                assert replay.json()["doc_id"] == doc_id and replay.json()["filename"] == "same.pdf"
++                provider.embed_documents.assert_awaited_once()
++                another = await post_pdf(client, pdf_bytes("Other content"), "same.pdf")
++                assert another.json()["doc_id"] != doc_id
++                assert (await client.delete("/api/documents/same.pdf")).status_code == 409
++
++                started.clear()
++                finish.clear()
++                delete_many = store.collection.delete_many
++
++                async def delayed_delete(scope):
++                    started.set()
++                    await finish.wait()
++                    return await delete_many(scope)
++
++                with patch.object(store.collection, "delete_many", side_effect=delayed_delete):
++                    deletion = asyncio.create_task(client.delete(f"/api/documents/{doc_id}"))
++                    await asyncio.wait_for(started.wait(), 5)
++                    assert await store.document_registry.count_documents({**SCOPE, "doc_id": doc_id, "status": DELETING}) == 1
++                    assert [row["doc_id"] for row in (await client.get("/api/documents")).json()] == [another.json()["doc_id"]]
++                    assert (await post_pdf(client, payload)).status_code == 409
++                    finish.set()
++                    assert (await deletion).status_code == 200
++
++                replacement = await post_pdf(client, payload)
++                assert replacement.json()["doc_id"] != doc_id
++                assert await store.collection.count_documents(SCOPE) == 2
++
++    asyncio.run(scenario())
++
++
++def test_partial_write_and_offline_recovery_use_attempt_and_lease(settings):
++    async def scenario():
++        async with local_store() as store:
++            async with api_client(settings, store, fake_provider()) as (client, _):
++                insert_many = store.collection.insert_many
++
++                async def partially_insert(chunks):
++                    await insert_many(chunks[:1])
++                    raise AutoReconnect("synthetic uncertain write")
++
++                payload = pdf_bytes(pages=2)
++                with patch.object(store.collection, "insert_many", side_effect=partially_insert):
++                    assert (await post_pdf(client, payload)).status_code == 500
++                record = await store.document_registry.find_one({**SCOPE, "status": INGESTING})
++                chunk = await store.collection.find_one(SCOPE)
++                assert await store.collection.count_documents(SCOPE) == 1
++                assert (await client.get("/api/documents")).json() == []
++                assert (await post_pdf(client, payload)).status_code == 409
++                args = {**SCOPE, "doc_id": record["doc_id"], "expected_attempt": record["attempt"],
++                        "expected_lease": record["lease_id"], "writers_stopped": True, "writes_drained": True}
++                with pytest.raises(ValueError, match="stopped writers"):
++                    await recover_ingestion(store, **{**args, "writers_stopped": False})
++                assert (await recover_ingestion(store, **{**args, "user_id": "m04-bob"}))["status"] == "conflict_or_not_found"
++                assert (await recover_ingestion(store, **{**args, "expected_attempt": "m04-wrong"}))["status"] == "conflict_or_not_found"
++                assert (await recover_ingestion(store, **args))["status"] == "ok"
++                assert (await recover_ingestion(store, **args))["status"] == "conflict_or_not_found"
++                assert await store.collection.count_documents(SCOPE) == 0
++                assert await store.document_registry.count_documents({**SCOPE, "status": FAILED}) == 1
++                assert not (await store.knowledge_bases_collection.find_one(SCOPE)).get("active_write_leases")
++                retried = await post_pdf(client, payload)
++                assert retried.json()["doc_id"] == record["doc_id"]
++                assert await store.collection.count_documents({**SCOPE, "chunk_id": chunk["chunk_id"]}) == 1
++                assert await store.collection.count_documents(SCOPE) == 2
++
++    asyncio.run(scenario())
++
++
++def test_health_during_200_page_parse_and_parser_slots_survive_cancellation(settings):
++    async def scenario():
++        async with local_store() as store:
++            async with api_client(settings, store, fake_provider()) as (client, runtime):
++                began = threading.Event()
++                unblock = threading.Event()
++                parsed = ingestion._prepare_pdf
++                loop = asyncio.get_running_loop()
++                payload = pdf_bytes(pages=200)
++
++                def slow_parse(*args):
++                    began.set()
++                    assert unblock.wait(5)
++                    return parsed(*args)
++
++                with patch("app.domains.ingestion._prepare_pdf", side_effect=slow_parse):
++                    upload = asyncio.create_task(post_pdf(client, payload))
++                    try:
++                        assert await asyncio.to_thread(began.wait, 3)
++                        start = loop.time()
++                        assert (await client.get("/health")).status_code == 200
++                        assert loop.time() - start < 0.1
++                        upload.cancel()
++                        with pytest.raises(asyncio.CancelledError):
++                            await upload
++                        assert runtime.ingestion._parsers._value == 1
++                        assert await store.document_registry.count_documents({**SCOPE, "status": INGESTING}) == 1
++                        assert (await client.get("/api/documents")).json() == []
++                    finally:
++                        unblock.set()
++                for _ in range(100):
++                    if runtime.ingestion._parsers._value == 2:
++                        break
++                    await asyncio.sleep(0.01)
++                assert runtime.ingestion._parsers._value == 2
++                runtime.embeddings.get_embedding_provider().embed_documents.assert_not_awaited()
++
++    asyncio.run(scenario())
++
++
++def test_embedding_deadline_and_chunk_bound(settings):
++    async def scenario():
++        async with local_store() as store:
++            limits = replace(settings, ingestion=replace(settings.ingestion, max_chunks_per_document=1))
++            async with api_client(limits, store, fake_provider()) as (client, runtime):
++                provider = runtime.embeddings.get_embedding_provider()
++                too_many = await post_pdf(client, pdf_bytes(pages=2))
++                assert too_many.status_code == 413
++                assert "too many text chunks" in too_many.json()["detail"]
++                provider.embed_documents.assert_not_awaited()
++
++                async def stall(_):
++                    await asyncio.sleep(10)
++
++                provider.embed_documents.side_effect = stall
++                with patch.object(ingestion, "INGESTION_TIMEOUT_SECONDS", 0.2):
++                    response = await post_pdf(client, pdf_bytes())
++                assert response.status_code == 504, response.text
++                assert await store.document_registry.count_documents({**SCOPE, "status": FAILED}) == 2
++                assert await store.collection.count_documents(SCOPE) == 0
++                assert not (await store.knowledge_bases_collection.find_one(SCOPE)).get("active_write_leases")
++
++    asyncio.run(scenario())
++
++
++def test_additive_migration_preserves_chunks_citations_and_verifies_cutover(settings):
++    async def scenario():
++        async with local_store() as store:
++            chunk = {**SCOPE, "doc_id": "legacy-id", "chunk_id": "legacy-chunk", "filename": "old/nested.pdf",
++                     "text": "Legacy text", "page": 3, "chunk_index": 0, "embedding": VECTOR}
++            await store.collection.insert_one(chunk)
++            chat = {**SCOPE, "chat_id": "legacy-chat", "messages": [{
++                "role": "assistant", "citations": [{"doc_id": chunk["doc_id"], "chunk_id": chunk["chunk_id"], "page": 3}],
++            }]}
++            await store.chats_collection.insert_one(chat)
++            assert (await migrate_document_registry(store)) == {"status": "dry_run", "counts": {"legacy_to_backfill": 1}}
++            with pytest.raises(ValueError):
++                await migrate_document_registry(store, apply=True)
++            assert await store.document_registry.count_documents({}) == 0
++            options = {"apply": True, "writers_stopped": True, "writes_drained": True}
++            assert (await migrate_document_registry(store, **options))["status"] == "ok"
++            assert (await migrate_document_registry(store, **options)) == {"status": "ok", "counts": {}}
++            assert await store.collection.find_one(SCOPE) == chunk
++            assert await store.chats_collection.find_one(SCOPE) == chat
++            assert await store.document_registry_migrated()
++            store.registry_cutover = True
++
++            await store.collection.insert_one({**SCOPE, "doc_id": "stray-id", "chunk_id": "stray-chunk",
++                                                "filename": "stray.pdf", "page": 1, "text": "Unregistered"})
++            async with api_client(settings, store, fake_provider()) as (client, _):
++                rows = (await client.get("/api/documents")).json()
++                assert [row["doc_id"] for row in rows] == ["legacy-id"]
++                assert (await client.delete("/api/documents/legacy-id")).status_code == 200
++                assert await store.collection.find_one({"doc_id": "legacy-id"}) is None
++
++    asyncio.run(scenario())
++
++
++def test_batches_are_bounded_and_failure_after_staging_sweeps_chunks(settings):
++    async def scenario():
++        async with local_store() as store:
++            limits = replace(
++                settings, ingestion=replace(settings.ingestion, max_pdf_pages=600),
++                embedding=replace(settings.embedding, batch_size=500),
++            )
++            provider = fake_provider()
++            async with api_client(limits, store, provider) as (client, _):
++                insert_many = store.collection.insert_many
++                batch_sizes = []
++
++                async def insert_batch(chunks):
++                    batch_sizes.append(len(chunks))
++                    return await insert_many(chunks)
++
++                with patch.object(store.collection, "insert_many", new=insert_batch):
++                    response = await post_pdf(client, pdf_bytes(pages=501))
++                    assert response.status_code == 200, response.text
++                    assert batch_sizes == [500, 1]
++                    assert [len(call.args[0]) for call in provider.embed_documents.await_args_list] == [500, 1]
++
++                provider.embed_documents.side_effect = [[VECTOR] * 500, RuntimeError("synthetic later failure")]
++                batch_sizes.clear()
++                with patch.object(store.collection, "insert_many", new=insert_batch):
++                    failed = await post_pdf(client, pdf_bytes("Different document", pages=501))
++                    assert failed.status_code == 500, failed.text
++                    assert batch_sizes == [500]
++                failed_record = await store.document_registry.find_one({**SCOPE, "status": FAILED})
++                assert await store.collection.count_documents({**SCOPE, "doc_id": failed_record["doc_id"]}) == 0
++                assert await store.collection.count_documents(SCOPE) == 501
++
++    asyncio.run(scenario())
++
++
++def test_real_atlas_filters_registry_state_scope_and_attempt(settings):
++    if os.getenv("M03_ATLAS_LOCAL_URI") != ATLAS_URI:
++        pytest.skip("Requires the allowlisted loopback Atlas Local instance on port 27029.")
++    async def scenario():
++        async with local_store(ATLAS_URI) as store:
++            store.registry_cutover = True
++            provenance = {"embedding_provider": "jina", "embedding_model": "jina-embeddings-v3", "embedding_dimensions": 768}
++            for label, state, owner, registered, published, marked in (
++                ("ready", READY, SCOPE["user_id"], True, "attempt", True),
++                ("ingesting", INGESTING, SCOPE["user_id"], True, "attempt", True),
++                ("failed", FAILED, SCOPE["user_id"], True, "attempt", True),
++                ("deleting", DELETING, SCOPE["user_id"], True, "attempt", True),
++                ("deleted", DELETED, SCOPE["user_id"], True, "attempt", True),
++                ("foreign", READY, "m04-bob", True, "attempt", True),
++                ("stale", READY, SCOPE["user_id"], True, "different-attempt", True),
++                ("orphan", None, SCOPE["user_id"], False, None, True),
++                ("unregistered-legacy", None, SCOPE["user_id"], False, None, False),
++                ("legacy", READY, SCOPE["user_id"], True, None, False),
++            ):
++                identity = {**SCOPE, "user_id": owner, "doc_id": f"m04-{label}", "filename": f"{label}.pdf"}
++                if registered:
++                    await store.document_registry.insert_one({
++                        **identity, "status": state, "published_attempt": published, "legacy": not marked,
++                    })
++                await store.collection.insert_one({
++                    **identity, **provenance, "chunk_id": f"chunk-{label}", "page": 1,
++                    "embedding": VECTOR, "text": f"sample-{label}-marker",
++                    **({"registry_managed": True, "ingestion_attempt": "attempt"} if marked else {}),
++                })
++
++            spec_path = Path(__file__).resolve().parents[2] / "infra" / "atlas" / "vector_index.json"
++            spec = json.loads(spec_path.read_text())
++            await store.collection.create_search_index(SearchIndexModel(
++                name=spec["name"], type=spec["type"], definition=spec["definition"],
++            ))
++            async with asyncio.timeout(45):
++                while True:
++                    indexes = await store.collection.list_search_indexes(spec["name"]).to_list(length=1)
++                    if indexes and indexes[0].get("queryable"):
++                        break
++                    await asyncio.sleep(0.25)
++            runtime = Runtime(settings, store)
++            provider = fake_provider()
++            mock_answer = MagicMock(choices=[MagicMock(message=MagicMock(content="Synthetic response"))])
++            llm = MagicMock()
++            llm.chat.completions.create = AsyncMock(return_value=mock_answer)
++            with (patch.object(runtime.embeddings, "get_embedding_provider", return_value=provider),
++                  patch.object(runtime.llm, "get_provider_client", return_value=(llm, "gemini", "synthetic"))):
++                for _ in range(20):
++                    await runtime.retrieval.generate_chat_response("List complete details", **SCOPE)
++                    prompt = llm.chat.completions.create.call_args.kwargs["messages"][0]["content"]
++                    if "sample-ready-marker" in prompt and "sample-legacy-marker" in prompt:
++                        break
++                    await asyncio.sleep(0.25)
++                assert "sample-ready-marker" in prompt and "sample-legacy-marker" in prompt
++                for hidden in ("ingesting", "failed", "deleting", "deleted", "foreign", "stale", "orphan", "unregistered-legacy"):
++                    assert f"sample-{hidden}-marker" not in prompt
++                await runtime.retrieval.generate_chat_response("Find result", target_doc_id="m04-ingesting", **SCOPE)
++                targeted = llm.chat.completions.create.call_args.kwargs["messages"][0]["content"]
++                assert "sample-ingesting-marker" not in targeted and "sample-ready-marker" not in targeted
++
++    asyncio.run(scenario())
+diff --git a/docs/remediation/M-04/REPORT.md b/docs/remediation/M-04/REPORT.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..318cae90a84c494f3e9011988c58abdef64677f5
+--- /dev/null
++++ b/docs/remediation/M-04/REPORT.md
+@@ -0,0 +1,92 @@
++# M-04 document registry and ingestion
++
++Branch `feat/enterprise-rag-modernization`, base `af2a954`. Implements the document registry, PDF validation and asynchronous offloading described in the validated roadmap and M-04 requirements. The local Chromium upload flow was partially verified. The browser deletion and reload gate remains open.
++
++## Storage and concurrency
++
++| State | Behavior |
++| --- | --- |
++| `INGESTING` | A registry record reserves the SHA-256 within `(user_id, kb_id)`. Chunks are staged under the immutable document ID and the active attempt token. The upload holds its existing durable KB write lease. |
++| `READY` | A conditional update on the document, scope, status and attempt publishes the document after all chunk writes and the final KB check. MongoDB records the published attempt, chunk count, page count and embedding provenance. |
++| `FAILED` | A confirmed processing failure leaves no staged chunks. Retrying the same content reclaims the record with a new attempt token and the same document ID. |
++| `DELETING` | The status change hides a document before its chunk sweep. An active ingestion cannot be deleted by document ID. A failed sweep can be retried. |
++| `DELETED` | The tombstone reserves the old ID and frees the hash so a later upload receives a new ID. KB deletion drains write leases and sweeps chunks, chats and registry records before removing the KB. |
++
++The separate `document_registry` collection keeps the existing `documents` chunk collection and Atlas vector index in place. Unique indexes cover global `doc_id` and scoped content hashes. New chunk IDs are deterministic within a document. Chunk writes, registry changes and KB leases use majority write concern. Uncertain writes or cancellations retain the attempt and KB lease when cancellation occurs before confirmed publication or cleanup. A successful write whose reply is lost can already be published. A replay after confirmed publication returns the existing document instead of re-embedding it.
++
++Atlas searches retain the existing scope, provenance and ranking settings. They exclude known in-flight, failed and deleting document IDs before vector selection, then use authoritative MongoDB registry state and the published attempt to filter the selected chunks. A stale index result can be dropped, so an in-flight state change can reduce the number of returned results. Before registry cutover, only unmarked legacy chunks can use the compatibility path. After backfill and process restart, the registry is required for legacy chunks too.
++
++## Input limits and HTTP compatibility
++
++- The route accepts case-insensitive `.pdf` filenames, strips path components and replaces unsupported characters. Inputs are checked for PDF magic, encryption, parser errors, pages, extractable text, bytes and chunk count.
++- An app admits two uploads at a time. Multipart spooling is capped at the configured file limit plus 64 KiB of form overhead and receives a 30-second read deadline. Parsing and chunk preparation run off the event loop, with two parser slots and a 5-million-character extraction ceiling. A timed-out or cancelled request cannot release its parser slot while the thread is still executing. Python cannot forcibly terminate a parser thread.
++- Ingestion has a 120-second asynchronous deadline, alongside existing provider retry and transport limits. Embedding batches and MongoDB inserts are capped at 500 chunks each. The default embedding batch remains 50. Known failure after a staged batch sweeps that attempt before permitting another one. Password hashing and verification use FastAPI's bounded worker pool.
++- Existing paths and methods remain. `GET /api/documents` returns published records and adds `status` and `page_count` to the existing `doc_id`, `filename` and `kb_id`. The successful upload response preserves its fields and adds `status` and `page_count`. The first accepted filename is canonical for matching content in a KB. An in-flight duplicate returns 409, and identical bytes in different KBs or users are independent.
++- The frontend updates and deletes rows by document ID. The temporary filename fallback resolves an unambiguous, scoped name to an ID. Ambiguity returns 409. No existing chat or citation records are rewritten.
++
++## Offline migration and recovery
++
++Use a backup or snapshot, complete M-03 first, and stop all API and standalone writers before applying M-04. Confirm outstanding MongoDB operations have drained. Run from the backend directory with the intended database selected through the existing configuration.
++
++```bash
++python -m migrations.m04_document_registry --dry-run
++python -m migrations.m04_document_registry --apply --writers-stopped --writes-drained
++python -m migrations.m04_document_registry --dry-run
++```
++
++Review the preflight counts and resolve inconsistent owners, invalid IDs, orphaned managed chunks or recoverable operations before applying. The command backfills one READY record per consistent legacy document and writes a cutover marker only after verification. It preserves chunks, embeddings, legacy filenames, IDs and chat/citation payloads. Legacy page counts reflect the highest stored page. Original PDF bytes are unavailable, so legacy records have no SHA-256 and cannot participate in content-hash deduplication. Restart M-04 readers only after the post-apply check is clean. Rerun apply after an interrupted backfill under the same stopped-and-drained conditions. Before M-04 writes, the additive metadata leaves the old chunks readable by the prior release. After M-04 traffic, keep M-04 readers during recovery or restore the pre-cutover snapshot with the corresponding code. An older reader could expose staged M-04 chunks.
++
++For an interrupted `INGESTING` attempt, inspect the scoped registry record and the KB's active leases while writers are stopped and database operations drained. Recover the exact recorded attempt and lease before releasing its KB lock.
++
++```bash
++python -m migrations.m04_document_registry \
++  --recover USER_ID KB_ID DOC_ID ATTEMPT LEASE_ID --writers-stopped --writes-drained
++```
++
++Recovery deletes only the matched unpublished attempt's chunks, confirms the sweep, marks it FAILED and releases the expected KB lease. When publication may have succeeded, check registry and chunk integrity first. If the document is READY and consistent, use the M-03 offline expected-owner procedure for a stranded lease. That procedure also covers cancellation before a registry claim was written and uncertain deletion leases. Resume a DELETING document by ID after recovering any stranded lease. If its KB is deleting, retry KB deletion after lock recovery. Never clear a lease merely because its timestamp has expired.
++
++## Local verification
++
++| Check | Fresh result |
++| --- | --- |
++| Targeted backend | 99 affected M-03, M-02b and architecture tests passed in the first focused baseline run. The new targeted suite exercised real MongoDB and Atlas Local. Initial failures exposed a streamed-body status mapping issue and harness problems. The full modular rerun confirmed all eight new M-04 tests, including 500/1 batch boundaries and cleanup after a later embedding failure. |
++| Full modular backend | 170 passed with no skips. Uses real local MongoDB 7.0 and Atlas Local, synthetic providers and loopback-only verification. Includes encrypted and malformed input, uppercase and sanitized filenames, both upload byte limits, chunk/page limits, a sub-100 ms health check while a 200-page parse worker was paused, parser cancellation, concurrent duplicate claims and deletion, injected partial writes, expected-owner recovery, migration/citation preservation, and registry-gated real vector retrieval. Existing middleware and OpenAPI contract checks passed. |
++| Full legacy backend | 178 passed with no skips in the final rerun. |
++| Full frontend | 112 passed across nine Vitest files. ESLint and the Vite production build passed. The new test verifies selecting an immutable ID for a same-name deletion. |
++| Migration CLI | Dry run found one legacy document, apply succeeded, and the post-apply dry run returned no findings on a disposable local database. |
++| Chromium | The owned local Chromium/Vite test exercised password registration, uppercase PDF upload, exact-content replay and two same-name records against the real local backend. Its deletion assertion fired before the asynchronous request settled, because the harness counted the armed button as already absent. Deletion completion and reload were not verified after the two retries. Real MongoDB API deletion and the frontend component's ID-targeting checks passed independently. |
++| Patch | `git diff HEAD --check` passed. The patch applied with strict whitespace checks to a clean archive of `af2a954`. Every patched file matched the workspace byte for byte. |
++
++The full suites passed 460 tests, including all 451 baseline tests and nine new tests. The prior M-01 through M-03 and M-06 reports provide historical evidence for cross-origin authentication, provider quarantine and deployment checks. The broader browser matrix was outside this run. No production or cloud access, paid calls, commits, pushes or deployments were used.
++
++## Patch inventory
++
++`M-04.patch` contains the tracked changes and new files below. It excludes `docs/audit/` and all patch and diff artifacts.
++
++### Tracked modifications (18)
++
++- `backend/app/api/authentication.py`
++- `backend/app/api/documents.py`
++- `backend/app/domains/ingestion.py`
++- `backend/app/domains/knowledge_bases.py`
++- `backend/app/domains/retrieval.py`
++- `backend/config.py`
++- `backend/database.py`
++- `backend/services.py`
++- `backend/tests/app_support.py`
++- `backend/tests/test_m01_mongo_integration.py`
++- `backend/tests/test_m02b_provider_privacy.py`
++- `backend/tests/test_m03_mongo_integration.py`
++- `backend/tests/test_m03_unit.py`
++- `backend/verify_security.py`
++- `frontend/src/App.jsx`
++- `frontend/src/components/KnowledgeBaseModal.jsx`
++- `frontend/src/hooks/useDocumentUpload.js`
++- `frontend/src/test/components.test.jsx`
++
++### New files (4)
++
++- `backend/app/domains/document_registry.py`
++- `backend/migrations/m04_document_registry.py`
++- `backend/tests/test_m04_ingestion.py`
++- `docs/remediation/M-04/REPORT.md`

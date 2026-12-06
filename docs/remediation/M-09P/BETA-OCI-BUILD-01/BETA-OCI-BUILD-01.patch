@@ -1,0 +1,3345 @@
+diff --git a/docs/remediation/M-09P/BETA-OCI-01/CADDY-INTEGRATION.md b/docs/remediation/M-09P/BETA-OCI-01/CADDY-INTEGRATION.md
+index ca07f3e..7d568d8 100644
+--- a/docs/remediation/M-09P/BETA-OCI-01/CADDY-INTEGRATION.md
++++ b/docs/remediation/M-09P/BETA-OCI-01/CADDY-INTEGRATION.md
+@@ -1,6 +1,6 @@
+ # JobPilot Caddy integration proposal
+ 
+-The existing Caddy 2.8.4 service in container `jobpilot_frontend` remains the sole listener for host ports 80/443. On the owner’s next approved release, opt the service into the external, internal Docker bridge `cyphr_beta_ingress` using **only** address `172.30.241.2`. The beta API binds `172.30.241.3:8000` and Uvicorn trusts forwarding headers only from `172.30.241.2`. Caddy keeps its existing networks and Internet-facing default route. Beta joins none of the JobPilot networks for DB or application traffic.
++The existing JobPilot Compose service `caddy` runs Caddy 2.8.4 and owns host ports 80/443. `jobpilot_frontend` is its existing Docker network. The Compose project assigns the container name. Use the owner’s release invocation with `ps -q caddy` to identify the container. On the owner’s next approved release, opt the service into the external, internal Docker bridge `cyphr_beta_ingress` using **only** address `172.30.241.2`. The beta API binds `172.30.241.3:8000` and Uvicorn trusts forwarding headers only from `172.30.241.2`. Caddy keeps its existing networks and Internet-facing default route. Beta joins none of the JobPilot networks for DB or application traffic.
+ 
+ ## Durable release integration
+ 
+@@ -8,11 +8,11 @@ The JobPilot release owner should install a stopped-by-default, operator-maintai
+ 
+ For each release or rollback, obtain the exact service key, config mount target and project invocation from that JobPilot release’s resolved Compose model. Generate a new complete Caddyfile **from that release’s** Caddyfile with a trailing newline and the API site appended once. Pin hashes of the originals, site and generated file. Retain any imports, their source paths and existing volume mappings. If the upstream config uses relative imports, verify that their container paths still resolve when the generated file replaces the original at the same in-container path. Validate on the installed Caddy version. Stop if the base already claims the beta hostname, the admin endpoint is publicly accessible, the existing catch-all would accept unintended beta traffic, or config/TLS/default route behavior changes outside the approved plan.
+ 
+-Render an override using the actual Compose service key. The example assumes the current Caddyfile target is `/etc/caddy/Caddyfile`. Check the merged model for exactly one mount at that target and retention of all other existing mounts, networks and ports. The source is a stable release-specific path that stays available for the lifetime of the container.
++Render an override for the `caddy` service and confirm the key in the owner’s exact release. The example assumes the current Caddyfile target is `/etc/caddy/Caddyfile`. Check the merged model for exactly one mount at that target and retention of all other existing mounts, networks and ports. The source is a stable release-specific path that stays available for the lifetime of the container.
+ 
+ ```yaml
+ services:
+-  ACTUAL_CADDY_SERVICE_KEY:
++  caddy:
+     volumes:
+       - type: bind
+         source: /srv/jobpilot-ops/cyphr-beta/RELEASE_ID/Caddyfile
+diff --git a/docs/remediation/M-09P/BETA-OCI-01/RUNBOOK.md b/docs/remediation/M-09P/BETA-OCI-01/RUNBOOK.md
+index 461e2b4..5b842a9 100644
+--- a/docs/remediation/M-09P/BETA-OCI-01/RUNBOOK.md
++++ b/docs/remediation/M-09P/BETA-OCI-01/RUNBOOK.md
+@@ -8,21 +8,7 @@ Target the owner-supplied Oracle Linux 9.8 ARM64 host with two CPUs, approximate
+ 
+ Build from a clean export of an approved release. The standard backend Dockerfile uses a moving Python tag and unpinned package installation, and copies the backend broadly. The [beta Dockerfile](../../../../infra/beta/oci/Dockerfile) retains the Python 3.12 slim/glibc family and installs only reviewed, hash-locked wheels. It copies the runtime source and excludes dotenv, caches, migrations, tests, docs and private inputs. See the [ARM64 audit](REPORT.md#arm64-and-reproducibility) for remaining build requirements.
+ 
+-For the future release, supply a reviewed, locally available Python 3.12 slim **linux/arm64 image pinned to the platform manifest digest**. Prepare a separate ARM64 wheelhouse directory containing compatible wheels and a fully resolved `requirements.lock` using only `package==version --hash=sha256:...` records for the full dependency closure. Verify the wheel hashes, package metadata and the lock against `backend/requirements.txt`, then retain their digests alongside the source commit. No package credentials, source distributions, alternate indexes or direct URLs belong in the bundle. Use BuildKit/buildx with support for local named contexts and only the reviewed base. The packaging command is intended for a separately approved ARM64-capable builder.
+-
+-```bash
+-docker buildx build --platform linux/arm64 --pull=false --network=none --load \
+-  --build-context "wheels=$REVIEWED_ARM64_WHEELHOUSE" \
+-  --build-arg "PYTHON_IMAGE=$REVIEWED_ARM64_PYTHON_DIGEST" \
+-  -f infra/beta/oci/Dockerfile -t "cyphr-beta-api:$RELEASE_ID" .
+-docker image inspect "cyphr-beta-api:$RELEASE_ID" --format '{{.Id}} {{.Os}}/{{.Architecture}}'
+-docker run --rm --pull=never --platform linux/arm64 --network none --read-only \
+-  --user 10001:10001 --cap-drop ALL --security-opt no-new-privileges:true \
+-  --entrypoint python "cyphr-beta-api:$RELEASE_ID" \
+-  -c 'import main, bcrypt, pymongo, pydantic_core, jiter; assert main.app'
+-```
+-
+-Retain the approved immutable image ID or local repository digest, signed checksum of the image archive, base digest, dependency lock, source commit, platform and build/test receipts. Verify the loaded image architecture and ID before each start or rollback. The OCI host runs the prebuilt reviewed artifact with `pull_policy: never`. No build runs during deployment. Rebuilding from the same verified inputs reproduces the dependency/source selection. Deployment reproducibility uses the immutable image identifier.
++Use the [BETA-OCI-BUILD-01 build procedure](../BETA-OCI-BUILD-01/OPERATOR-BUILD.md) for the pinned Python base, hash-locked wheels, clean source export and Fish-safe native build. The lock preserves the tested dependency versions for verification. Its advisory findings must be resolved before using the package for hosting. Retain the immutable image ID, archive digest and build receipts from a reviewed native build. The OCI service’s `pull_policy: never` prevents pulls during deployment.
+ 
+ Use Docker Compose v2.33.1 or newer with `env_file.format: raw` and `gw_priority` support, a Docker Engine supporting the declared limits and network controls, and a verified local CLI context. Check cgroup memory, CPU and PID controllers and SELinux behavior. Keep a mode-0700 operator-owned private directory outside the release checkout. Fill the release env file with the verified image ID/digest and absolute directory path. Supply only `MONGODB_URI`, `JWT_SECRET_KEY` and `BETA_ALLOWED_USER_IDS` in the mode-0600 raw `runtime.env`. Use a beta-only database credential, a distinct signing key and the exact three privately provisioned account IDs. In that directory install the approved `manifest.json` as root-owned/group 10001, mode 0440, or the equivalent ownership under verified user namespace mapping. The private SELinux bind label applies to that file. Keep the private directory traversable only to its trusted operator and Docker daemon. Verify that app UID 10001 reads the manifest through the bind. Never put secrets in the Dockerfile, Vite settings, image tags or command line. Docker administrators can read process environment. Limit that group and use only sanitized inspect fields. Do not export full rendered Compose or container inspection with runtime secrets.
+ 
+diff --git a/docs/remediation/M-09P/BETA-OCI-BUILD-01/ARTIFACTS.sha256 b/docs/remediation/M-09P/BETA-OCI-BUILD-01/ARTIFACTS.sha256
+new file mode 100644
+index 0000000..14aba92
+--- /dev/null
++++ b/docs/remediation/M-09P/BETA-OCI-BUILD-01/ARTIFACTS.sha256
+@@ -0,0 +1,2 @@
++f0a054daa245430792f26072a4ab4e1e49d9d79f5a31cf62945c932dabefc2bc  arm64-inputs.tar
++0f90b11e7c83d9de1b8a054c1fde174d64d2849ffc06824a5aeb06314bf19b5e  runtime-6ce40ae.tar.gz
+diff --git a/docs/remediation/M-09P/BETA-OCI-BUILD-01/OPERATOR-BUILD.md b/docs/remediation/M-09P/BETA-OCI-BUILD-01/OPERATOR-BUILD.md
+new file mode 100644
+index 0000000..5602dd3
+--- /dev/null
++++ b/docs/remediation/M-09P/BETA-OCI-BUILD-01/OPERATOR-BUILD.md
+@@ -0,0 +1,67 @@
++# BETA-OCI-BUILD-01 operator build
++
++This procedure builds a reproducible candidate for independent review. The pinned set preserves the tested package versions and carries open advisories. The build, archive and probes do not approve the image for hosting. See the [audit and release blockers](REPORT.md).
++
++## 1. Verify and unpack the local artifacts
++
++Use the checked-out release tooling, the supplied archives and the pinned SHA-256 list. Prepare inputs and outputs outside the checkout. These commands run in Fish. Replace the two example absolute paths with your local paths. The tooling uses Python 3.9 or newer and an already installed Docker Buildx. The only Python package used for verification is loaded from its verified wheel.
++
++```fish
++set cyphr_checkout /absolute/path/to/CYPHR-RAG
++set cyphr_artifacts /absolute/path/to/.beta-oci-build-01
++set cyphr_tools "$cyphr_checkout/infra/beta/oci/release"
++set cyphr_docs "$cyphr_checkout/docs/remediation/M-09P/BETA-OCI-BUILD-01"
++set cyphr_inputs (mktemp -d)
++set cyphr_output "$cyphr_inputs/result"
++umask 077
++
++begin
++    cd "$cyphr_artifacts"
++    and sha256sum -c "$cyphr_docs/ARTIFACTS.sha256"
++    and mkdir "$cyphr_inputs/context"
++    and tar --no-same-owner --same-permissions -xzf runtime-6ce40ae.tar.gz -C "$cyphr_inputs/context"
++    and tar -xf arm64-inputs.tar -C "$cyphr_inputs"
++end
++```
++
++The runtime archive contains exactly 38 Git-derived files. Preserve its 0644 file and 0755 directory modes inside the private extraction directory so UID 10001 can import the application in the built image. [Source manifest](../../../../infra/beta/oci/release/source.json) lists their byte hashes. It contains neither credentials nor private manifests. The ARM64 archive contains only `wheels/` and `base-arm64/`. Keep `runtime.env` and any approved runtime manifest strictly outside every build input.
++
++If an archive is unavailable, reacquire the inputs in a separate, approved download phase. The script exports from the exact Git commit, downloads only the manifest-listed public wheels with hash/size checks, and works without ambient proxies. An incomplete acquisition has no completed lock. Reacquire into a fresh directory. The base-copy example uses an already approved Skopeo binary, a temporary empty registry auth file, the exact public manifest digest and `--preserve-digests`. Treat conversion or digest mismatch as failure.
++
++```fish
++set cyphr_commit 6ce40ae7ef6d93b53ec690eaf2c78cbff404483e
++set cyphr_base sha256:209c477b2d5268b578d813ae5a4668682b55252a5b32ad1148dd49e937119101
++python3 "$cyphr_tools/release.py" export "$cyphr_checkout" "$cyphr_commit" "$cyphr_inputs/runtime.tar.gz"
++and mkdir "$cyphr_inputs/context"
++and tar --no-same-owner --same-permissions -xzf "$cyphr_inputs/runtime.tar.gz" -C "$cyphr_inputs/context"
++and timeout 180 python3 "$cyphr_tools/release.py" download-wheels "$cyphr_inputs/wheels"
++and printf '{}\n' > "$cyphr_inputs/public-registry.json"
++and timeout 180 skopeo copy --authfile "$cyphr_inputs/public-registry.json" --preserve-digests \
++    "docker://docker.io/library/python@$cyphr_base" "oci:$cyphr_inputs/base-arm64:python"
++```
++
++The build helper verifies the extracted file set, wheel dependency closure and base config/layers before invoking Docker. This supports choosing either acquisition path. [Docker Buildx local OCI contexts](https://docs.docker.com/reference/cli/docker/buildx/build/#use-an-oci-layout-directory-as-build-context) · [Skopeo digest preservation](https://github.com/containers/skopeo/blob/main/docs/skopeo-copy.1.md)
++
++## 2. Native build and offline probes
++
++Use the native ARM64 host and existing local default Docker builder with OCI-layout context support and per-step resource limits. The helper refuses an x86 host, a nonlocal builder configuration or missing `--resource` support. If the installed BuildKit daemon rejects limits or offline named contexts, stop and record the prerequisite. Keep available disk and memory under review alongside JobPilot.
++
++```fish
++bash "$cyphr_tools/build-native.sh" "$cyphr_inputs" "$cyphr_output" beta-build01-review
++```
++
++The build uses the supplied base OCI layout by digest, a separately mounted verified wheelhouse and a network-disabled install. Its single install step is capped at one CPU and 1 GiB including swap. The build client has a ten-minute timeout. BuildKit image transfer and export are separate from the install-step limits. Check builder state before any retry after a timeout. The wrapper records Docker/Buildx versions, input metadata hashes, the build metadata JSON, the immutable local image ID and an image tar SHA-256. Retain those together with the reviewed source and image archive. Compare the recorded loaded architecture and ID before using any artifact.
++
++The import probe runs as UID/GID 10001 in a read-only container with zero capabilities, no new privileges and no network. It checks CPython 3.12.16, native modules and bcrypt, and the app import. The blank-config startup probe expects Uvicorn to exit on missing MongoDB configuration. Neither probe claims that the beta can start successfully against the real runtime database.
++
++## 3. Deferred positive startup and health probe
++
++For a separately approved disposable native rehearsal, follow the [OCI runbook](../BETA-OCI-01/RUNBOOK.md) for the internal bridge, sealed runtime configuration, exact MongoDB roles and operator-managed paused ledger. Use the isolated beta artifact. Verify boot and then run this inside the Compose service using the existing project invocation.
++
++```fish
++docker compose --env-file "$cyphr_release_env" --project-name cyphr-beta \
++    -f "$cyphr_inputs/context/infra/beta/oci/compose.yaml" \
++    exec -T api python - health < "$cyphr_tools/probe.py"
++```
++
++Set `cyphr_release_env` to the approved rehearsal metadata file first. The probe confirms disabled inference settings, read-only/non-root operation, exact Host and Origin behavior, cookie-free health and denial of unauthenticated account access. Record positive startup and a clean shutdown. Test the persistent worker lock and paused replacement with the separate operator identity. The probe sends only requests to the container’s private listener. The shared Caddy, hostname/TLS and full native rollback rehearsal remain separate checks.
+diff --git a/docs/remediation/M-09P/BETA-OCI-BUILD-01/REPORT.md b/docs/remediation/M-09P/BETA-OCI-BUILD-01/REPORT.md
+new file mode 100644
+index 0000000..08145db
+--- /dev/null
++++ b/docs/remediation/M-09P/BETA-OCI-BUILD-01/REPORT.md
+@@ -0,0 +1,36 @@
++# BETA-OCI-BUILD-01 release build report
++
++Base `6ce40ae7ef6d93b53ec690eaf2c78cbff404483e`. The offline inputs are ready for independent review. **The pinned dependency set has open advisories, and native ARM64 execution remains unverified.** The beta stays disabled. No package versions were upgraded. The release uses exactly the distribution versions already installed for the 800-test baseline. The 15 original requirement entries resolve to 50 distributions, including the existing `pytest` requirement. [Operator build](OPERATOR-BUILD.md) · [Exact staging paths](STAGE-PATHS.txt)
++
++## Inputs and provenance
++
++- **Base image.** Docker Official Python `3.12.16-slim-bookworm`, ARM64/v8 platform manifest `sha256:209c477b2d5268b578d813ae5a4668682b55252a5b32ad1148dd49e937119101`. Verified the registry index, selected manifest, image config and all layer digests. The ARM64 layer state contained Debian 12.15 and glibc 2.36. The [base record](../../../../infra/beta/oci/release/python-base.json) contains both platform manifests and their config and layer digests. [Docker Official Images](https://github.com/docker-library/official-images/blob/master/library/python)
++- **Dependencies.** Every ARM64 wheel matched its public PyPI release digest and checked-in lock entry. The verifier checked the internal `WHEEL` tags, `Requires-Python`, active dependencies, extras and marker evaluation for Linux/AArch64 CPython 3.12.16. It verified eight wheels containing 64-bit AArch64 ELF objects. A separate acquisition produced the same wheel set and hashes. This establishes availability and metadata consistency. Native loading and dynamic link behavior require the ARM64 probe. [Pinned requirements](../../../../infra/beta/oci/release/requirements.lock) · [Wheel and license metadata](../../../../infra/beta/oci/release/wheels.json) · [PyPI JSON API](https://docs.pypi.org/api/json/)
++- **Release export.** `runtime-6ce40ae.tar.gz` contains 38 allowlisted Git blobs and was reproduced byte for byte locally. It excludes local environment files, private manifests, tests, migration tooling, cached vectors and evaluation data. `arm64-inputs.tar` contains the verified base OCI layout, 50 wheels and the lock. Both archives were written outside the checkout in a mode-0700 local artifact directory. The build verifies their extracted contents before passing any inputs to Docker. [Per-file source provenance](../../../../infra/beta/oci/release/source.json) · [Archive checksums](ARTIFACTS.sha256)
++
++## Dependency audit
++
++The 30 November 2026 public package audit matched 86 advisory identifiers across seven pinned packages. The count includes aliases. OSV and the PyPI release API returned the same identifier sets. The JSON records exact versions, IDs, summaries and reported fixed versions. Advisory matches require reachability and impact review for auth, databases, PDF parsing, DNS and TLS before hosting. No replacement versions were selected. [Audit data](../../../../infra/beta/oci/release/dependency-audit.json) · [OSV version queries](https://google.github.io/osv.dev/post-v1-querybatch/)
++
++| Package | Locked | Advisory IDs | Fixed versions reported in the matched GitHub records |
++| --- | --- | ---: | --- |
++| certifi | 2026.7.22 | 2 | 2026.10.18 |
++| dnspython | 2.8.0 | 2 | 2.9.0, 2.9.2 |
++| pyasn1 | 0.6.4 | 4 | 0.6.5 |
++| PyJWT | 2.13.0 | 29 | 2.14.0, 2.15.0 |
++| PyMongo | 4.17.0 | 9 | 4.18.1–4.18.3 |
++| pypdf | 6.16.2 | 34 | Releases from 6.17.0 through 6.21.4, enumerated in the audit |
++| urllib3 | 2.7.0 | 6 | 2.8.0 |
++
++The wheel inventory records 32 license expressions and 18 legacy metadata records. Most entries report MIT, BSD or Apache terms. The inventory flags certifi’s MPL-2.0 terms and legacy notices such as Passlib’s generic BSD declaration. Review bundled license texts and notice obligations before distribution, including native wheel libraries and the Debian base. The Python advisory audit does not cover Debian packages or bundled native libraries. The final image still needs a full security and license scan.
++
++## Local verification
++
++- **CPython 3.12.16 on AMD64:** Using Docker 29.10.0 and checksum-verified Buildx v0.39.1, built the baseline Dockerfile offline from the verified AMD64 OCI layout and matching wheels. Hash-required installation, `pip check`, dry-run coverage of `backend/requirements.txt`, compiled-module imports and bcrypt passed. A private umask initially removed runtime read permissions. The final archive normalizes source modes and the verifier rejects incorrect modes before build. Retest passed as UID/GID 10001 with a read-only root, no new privileges and no capabilities. Uvicorn failed closed on absent MongoDB configuration. The local validation image digest was `sha256:757d88f53884c0952f5d20334fd626fb01599566774a2e4a29a1fd5f99c8361d`. The Dockerfile emits a build lint warning when checking its deliberately required base argument without a default.
++- **Runtime health:** The built AMD64 image started with three synthetic password accounts, a synthetic manifest and a paused ledger in an internal Docker network. The read-only probe verified the static response, exact Host and Origin behavior, no health cookie and denied unauthenticated access. A deliberate stop and replacement attempt failed on the persisted worker owner. This smoke test used disposable standalone MongoDB, while restricted Atlas roles remain covered by the prior beta readiness evidence.
++- **Regression and boundary checks:** 45 targeted beta and FreeLLM accounting regressions passed on CPython 3.12.16 with isolated MongoDB and mocks. Twenty historical-evidence tests passed with the project interpreter, verifying all 26 protected artifacts. The full 800-test baseline was not rerun. The restored Atlas Local and offline comparisons matched all four prior deterministic hashes and original gate diagnostics. Both retained 127 v1 diagnostics and 11 v2 blockers with zero isolation failures. Compose parsed with the same security values, network, quota and worker configuration. The verifier rejected an altered wheel, unreadable context modes, an extra dotenv file and an x86 invocation of the native wrapper. Bash and Fish syntax checks passed. [Frozen gate inventory](../../M-08-M-09-JV/acceptance-v1/FROZEN-GATES.json)
++- **Caddy naming:** The local JobPilot production Compose model uses service `caddy`, with Docker network `jobpilot_frontend` and a project-assigned container name. The integration proposal now uses the service key and shows how to look up its container. No JobPilot files or services changed. [Corrected proposal](../BETA-OCI-01/CADDY-INTEGRATION.md)
++
++## Review handoff
++
++Review vulnerability remediation or disposition, exact wheel notices and the final-image security scan before hosting. Perform a separately approved native ARM64 build and record its image provenance, resource limits, imports, paused startup and health. The existing Caddy, managed Atlas and rollback rehearsals remain open. The patch applies to `6ce40ae` with strict whitespace and excludes binary archives and patch exports. M-08/M-09 acceptance remains open. [Patch](BETA-OCI-BUILD-01.patch)
+diff --git a/docs/remediation/M-09P/BETA-OCI-BUILD-01/STAGE-PATHS.txt b/docs/remediation/M-09P/BETA-OCI-BUILD-01/STAGE-PATHS.txt
+new file mode 100644
+index 0000000..300b4c8
+--- /dev/null
++++ b/docs/remediation/M-09P/BETA-OCI-BUILD-01/STAGE-PATHS.txt
+@@ -0,0 +1,14 @@
++docs/remediation/M-09P/BETA-OCI-01/CADDY-INTEGRATION.md
++docs/remediation/M-09P/BETA-OCI-01/RUNBOOK.md
++docs/remediation/M-09P/BETA-OCI-BUILD-01/ARTIFACTS.sha256
++docs/remediation/M-09P/BETA-OCI-BUILD-01/OPERATOR-BUILD.md
++docs/remediation/M-09P/BETA-OCI-BUILD-01/REPORT.md
++docs/remediation/M-09P/BETA-OCI-BUILD-01/STAGE-PATHS.txt
++infra/beta/oci/release/build-native.sh
++infra/beta/oci/release/dependency-audit.json
++infra/beta/oci/release/probe.py
++infra/beta/oci/release/python-base.json
++infra/beta/oci/release/release.py
++infra/beta/oci/release/requirements.lock
++infra/beta/oci/release/source.json
++infra/beta/oci/release/wheels.json
+diff --git a/infra/beta/oci/release/build-native.sh b/infra/beta/oci/release/build-native.sh
+new file mode 100644
+index 0000000..5301e27
+--- /dev/null
++++ b/infra/beta/oci/release/build-native.sh
+@@ -0,0 +1,59 @@
++#!/usr/bin/env bash
++# Invoked explicitly with bash, including from Fish.
++set -euo pipefail
++umask 077
++
++if [[ $# != 3 || $1 != /* || $2 != /* || ! $3 =~ ^[a-z0-9][a-z0-9._-]{0,63}$ ]]; then
++    echo "Usage: bash build-native.sh /absolute/verified-input-dir /absolute/new-output-dir release-tag" >&2
++    exit 2
++fi
++inputs=$1
++output=$2
++tag="cyphr-beta-api:$3"
++tools_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
++python=${CYPHR_BUILD_PYTHON:-python3}
++unset DOCKER_HOST DOCKER_CONTEXT BUILDX_BUILDER BUILDKIT_HOST
++docker=(docker --host unix:///var/run/docker.sock)
++
++[[ "$(uname -m)" == aarch64 ]]
++engine=$("${docker[@]}" info --format '{{.OSType}}/{{.Architecture}}')
++[[ "$engine" == linux/aarch64 || "$engine" == linux/arm64 ]]
++builder=$("${docker[@]}" buildx inspect default)
++grep -Eq '^Driver:[[:space:]]+docker$' <<< "$builder"
++options=$("${docker[@]}" buildx build --help)
++grep -q -- '--resource' <<< "$options"
++
++"$python" "$tools_dir/release.py" verify-base "$inputs/base-arm64"
++"$python" "$tools_dir/release.py" verify-wheels "$inputs/wheels" "$inputs/context/backend/requirements.txt"
++"$python" "$tools_dir/release.py" verify-context "$inputs/context"
++base_digest=$("$python" -c 'import json, sys; print(json.load(open(sys.argv[1]))["arm64"]["manifest_digest"])' "$tools_dir/python-base.json")
++mkdir -- "$output"
++"${docker[@]}" version --format '{{.Server.Version}}' > "$output/docker-version.txt"
++awk '/^(Driver:|BuildKit version:|Platforms:)/' <<< "$builder" > "$output/builder.txt"
++"${docker[@]}" buildx version > "$output/buildx-version.txt"
++(cd -- "$tools_dir" && sha256sum source.json requirements.lock wheels.json python-base.json) > "$output/input-metadata.sha256"
++
++timeout 600 "${docker[@]}" buildx build --builder default --platform linux/arm64 \
++    --pull=false --network none --resource cpu-period=100000 --resource cpu-quota=100000 \
++    --resource memory=1g --resource memory-swap=1g --load \
++    --build-context "beta-python=oci-layout://$inputs/base-arm64@$base_digest" \
++    --build-context "wheels=$inputs/wheels" --build-arg PYTHON_IMAGE=beta-python \
++    --iidfile "$output/image-id.txt" --metadata-file "$output/build-metadata.json" \
++    -f "$inputs/context/infra/beta/oci/Dockerfile" -t "$tag" "$inputs/context"
++
++image_id=$("${docker[@]}" image inspect "$tag" --format '{{.Id}}')
++printf '%s\n' "$image_id" > "$output/local-image-id.txt"
++[[ "$("${docker[@]}" image inspect "$image_id" --format '{{.Os}}/{{.Architecture}}')" == linux/arm64 ]]
++isolation=(--rm --pull never --network none --read-only --user 10001:10001
++    --cap-drop ALL --security-opt no-new-privileges:true --cpus 0.5 --memory 768m --pids-limit 128)
++timeout 30 "${docker[@]}" run -i "${isolation[@]}" --entrypoint python "$image_id" - imports < "$tools_dir/probe.py"
++
++rc=0
++timeout 30 "${docker[@]}" run "${isolation[@]}" --entrypoint uvicorn \
++    -e ENVIRONMENT=production -e BETA_MODE=true -e FRONTEND_URL=https://beta.cyphr.cfd \
++    "$image_id" main:app --lifespan on --workers 1 --no-access-log \
++    > "$output/missing-config.log" 2>&1 || rc=$?
++[[ $rc == 3 ]]
++grep -q 'MONGODB_URI environment variable is not set' "$output/missing-config.log"
++timeout 120 "${docker[@]}" image save --output "$output/image.tar" "$image_id"
++(cd -- "$output" && sha256sum image.tar > image.tar.sha256)
+diff --git a/infra/beta/oci/release/dependency-audit.json b/infra/beta/oci/release/dependency-audit.json
+new file mode 100644
+index 0000000..155d65f
+--- /dev/null
++++ b/infra/beta/oci/release/dependency-audit.json
+@@ -0,0 +1,1032 @@
++{
++  "checked_at_utc": "2026-11-30T15:44:10+00:00",
++  "sources": [
++    "https://api.osv.dev/v1/querybatch",
++    "https://pypi.org/pypi/{package}/{version}/json"
++  ],
++  "packages": {
++    "annotated-doc": {
++      "version": "0.0.5",
++      "osv": [],
++      "pypi": []
++    },
++    "annotated-types": {
++      "version": "0.8.0",
++      "osv": [],
++      "pypi": []
++    },
++    "anyio": {
++      "version": "4.14.2",
++      "osv": [],
++      "pypi": []
++    },
++    "bcrypt": {
++      "version": "5.0.0",
++      "osv": [],
++      "pypi": []
++    },
++    "certifi": {
++      "version": "2026.7.22",
++      "osv": [
++        "GHSA-6q48-6c7w-9gw2",
++        "PYSEC-2026-4320"
++      ],
++      "pypi": [
++        "GHSA-6q48-6c7w-9gw2",
++        "PYSEC-2026-4320"
++      ]
++    },
++    "cffi": {
++      "version": "2.1.1",
++      "osv": [],
++      "pypi": []
++    },
++    "charset-normalizer": {
++      "version": "3.5.1",
++      "osv": [],
++      "pypi": []
++    },
++    "click": {
++      "version": "8.5.0",
++      "osv": [],
++      "pypi": []
++    },
++    "cryptography": {
++      "version": "50.0.1",
++      "osv": [],
++      "pypi": []
++    },
++    "deprecated": {
++      "version": "1.3.1",
++      "osv": [],
++      "pypi": []
++    },
++    "dnspython": {
++      "version": "2.8.0",
++      "osv": [
++        "GHSA-45c3-73f7-pv4m",
++        "GHSA-vvf4-9x63-8xvv"
++      ],
++      "pypi": [
++        "GHSA-45c3-73f7-pv4m",
++        "GHSA-vvf4-9x63-8xvv"
++      ]
++    },
++    "email-validator": {
++      "version": "2.3.0",
++      "osv": [],
++      "pypi": []
++    },
++    "fastapi": {
++      "version": "0.141.1",
++      "osv": [],
++      "pypi": []
++    },
++    "google-auth": {
++      "version": "2.57.0",
++      "osv": [],
++      "pypi": []
++    },
++    "h11": {
++      "version": "0.16.0",
++      "osv": [],
++      "pypi": []
++    },
++    "httpcore": {
++      "version": "1.0.9",
++      "osv": [],
++      "pypi": []
++    },
++    "httpcore2": {
++      "version": "2.12.0",
++      "osv": [],
++      "pypi": []
++    },
++    "httpx": {
++      "version": "0.28.1",
++      "osv": [],
++      "pypi": []
++    },
++    "httpx2": {
++      "version": "2.12.0",
++      "osv": [],
++      "pypi": []
++    },
++    "idna": {
++      "version": "3.19",
++      "osv": [],
++      "pypi": []
++    },
++    "iniconfig": {
++      "version": "2.3.0",
++      "osv": [],
++      "pypi": []
++    },
++    "jiter": {
++      "version": "0.16.0",
++      "osv": [],
++      "pypi": []
++    },
++    "limits": {
++      "version": "5.8.0",
++      "osv": [],
++      "pypi": []
++    },
++    "motor": {
++      "version": "3.7.1",
++      "osv": [],
++      "pypi": []
++    },
++    "openai": {
++      "version": "3.6.0",
++      "osv": [],
++      "pypi": []
++    },
++    "packaging": {
++      "version": "26.3",
++      "osv": [],
++      "pypi": []
++    },
++    "passlib": {
++      "version": "1.7.4",
++      "osv": [],
++      "pypi": []
++    },
++    "pluggy": {
++      "version": "1.6.0",
++      "osv": [],
++      "pypi": []
++    },
++    "pyasn1": {
++      "version": "0.6.4",
++      "osv": [
++        "GHSA-2qm8-x737-gmw5",
++        "GHSA-9m75-vc3g-4x39",
++        "GHSA-fm9c-5rcf-2q5p",
++        "GHSA-mm57-4v3p-rchx"
++      ],
++      "pypi": [
++        "GHSA-2qm8-x737-gmw5",
++        "GHSA-9m75-vc3g-4x39",
++        "GHSA-fm9c-5rcf-2q5p",
++        "GHSA-mm57-4v3p-rchx"
++      ]
++    },
++    "pyasn1-modules": {
++      "version": "0.4.2",
++      "osv": [],
++      "pypi": []
++    },
++    "pycparser": {
++      "version": "3.0",
++      "osv": [],
++      "pypi": []
++    },
++    "pydantic": {
++      "version": "2.13.5",
++      "osv": [],
++      "pypi": []
++    },
++    "pydantic-core": {
++      "version": "2.46.5",
++      "osv": [],
++      "pypi": []
++    },
++    "pygments": {
++      "version": "2.21.0",
++      "osv": [],
++      "pypi": []
++    },
++    "pyjwt": {
++      "version": "2.13.0",
++      "osv": [
++        "GHSA-2gx3-rcp4-g85q",
++        "GHSA-42vr-xj54-vc7v",
++        "GHSA-8wjv-2p76-3863",
++        "GHSA-9j54-fg26-wv3r",
++        "GHSA-9v7f-9g4p-ffgj",
++        "GHSA-ffc3-869f-jxw9",
++        "GHSA-gvp8-978c-rx2q",
++        "GHSA-hxm8-2xgr-2p9m",
++        "GHSA-jwrc-g2q2-pq5p",
++        "GHSA-p4g4-x82p-q773",
++        "GHSA-pxh4-856f-4h89",
++        "GHSA-r6x4-923q-g947",
++        "GHSA-w2cx-738m-mc7w",
++        "GHSA-w6j9-cwv2-h6wq",
++        "GHSA-x33g-cr3x-6449",
++        "PYSEC-2026-4140",
++        "PYSEC-2026-4141",
++        "PYSEC-2026-4142",
++        "PYSEC-2026-4143",
++        "PYSEC-2026-4144",
++        "PYSEC-2026-4145",
++        "PYSEC-2026-4146",
++        "PYSEC-2026-4147",
++        "PYSEC-2026-4148",
++        "PYSEC-2026-4149",
++        "PYSEC-2026-4150",
++        "PYSEC-2026-4151",
++        "PYSEC-2026-4152",
++        "PYSEC-2026-4183"
++      ],
++      "pypi": [
++        "GHSA-2gx3-rcp4-g85q",
++        "GHSA-42vr-xj54-vc7v",
++        "GHSA-8wjv-2p76-3863",
++        "GHSA-9j54-fg26-wv3r",
++        "GHSA-9v7f-9g4p-ffgj",
++        "GHSA-ffc3-869f-jxw9",
++        "GHSA-gvp8-978c-rx2q",
++        "GHSA-hxm8-2xgr-2p9m",
++        "GHSA-jwrc-g2q2-pq5p",
++        "GHSA-p4g4-x82p-q773",
++        "GHSA-pxh4-856f-4h89",
++        "GHSA-r6x4-923q-g947",
++        "GHSA-w2cx-738m-mc7w",
++        "GHSA-w6j9-cwv2-h6wq",
++        "GHSA-x33g-cr3x-6449",
++        "PYSEC-2026-4140",
++        "PYSEC-2026-4141",
++        "PYSEC-2026-4142",
++        "PYSEC-2026-4143",
++        "PYSEC-2026-4144",
++        "PYSEC-2026-4145",
++        "PYSEC-2026-4146",
++        "PYSEC-2026-4147",
++        "PYSEC-2026-4148",
++        "PYSEC-2026-4149",
++        "PYSEC-2026-4150",
++        "PYSEC-2026-4151",
++        "PYSEC-2026-4152",
++        "PYSEC-2026-4183"
++      ]
++    },
++    "pymongo": {
++      "version": "4.17.0",
++      "osv": [
++        "GHSA-8fvv-fgr5-f8ch",
++        "GHSA-98qm-wvgf-w4cf",
++        "GHSA-qx36-8mw2-4r3x",
++        "GHSA-v4x9-3549-crwv",
++        "GHSA-vp6j-j7w5-5xjj",
++        "PYSEC-2026-4294",
++        "PYSEC-2026-4295",
++        "PYSEC-2026-4296",
++        "PYSEC-2026-4297"
++      ],
++      "pypi": [
++        "GHSA-8fvv-fgr5-f8ch",
++        "GHSA-98qm-wvgf-w4cf",
++        "GHSA-qx36-8mw2-4r3x",
++        "GHSA-v4x9-3549-crwv",
++        "GHSA-vp6j-j7w5-5xjj",
++        "PYSEC-2026-4294",
++        "PYSEC-2026-4295",
++        "PYSEC-2026-4296",
++        "PYSEC-2026-4297"
++      ]
++    },
++    "pypdf": {
++      "version": "6.16.2",
++      "osv": [
++        "GHSA-39mj-jf6j-2qj3",
++        "GHSA-42gh-23hr-vphw",
++        "GHSA-4vqv-7265-gm2w",
++        "GHSA-5849-834g-hvw5",
++        "GHSA-5hx5-vpf9-5wcv",
++        "GHSA-5jq2-8x83-x246",
++        "GHSA-62m5-6wh8-28x7",
++        "GHSA-6c7f-9265-g8fw",
++        "GHSA-6vvc-x485-93v7",
++        "GHSA-7mh2-4gg2-979f",
++        "GHSA-9mx8-4j7g-633p",
++        "GHSA-cgf9-327m-v77c",
++        "GHSA-cggf-277g-3q54",
++        "GHSA-f54x-cmq8-qg57",
++        "GHSA-fp3h-c4fm-7vvf",
++        "GHSA-g9cg-prrw-2r8q",
++        "GHSA-gmh7-3g9r-mjh5",
++        "GHSA-jr96-gvgh-j3r4",
++        "GHSA-jw7q-gvrg-4vj3",
++        "GHSA-mfr5-77xh-9j7h",
++        "GHSA-php9-fj8v-98fj",
++        "GHSA-qfv9-64jg-mh7p",
++        "GHSA-qv6h-rv94-w285",
++        "GHSA-v247-6f48-mgcj",
++        "GHSA-w23x-9jrw-r45c",
++        "GHSA-x3rh-gjgm-fmqc",
++        "PYSEC-2026-4153",
++        "PYSEC-2026-4154",
++        "PYSEC-2026-4155",
++        "PYSEC-2026-4156",
++        "PYSEC-2026-4157",
++        "PYSEC-2026-4158",
++        "PYSEC-2026-4159",
++        "PYSEC-2026-4160"
++      ],
++      "pypi": [
++        "GHSA-39mj-jf6j-2qj3",
++        "GHSA-42gh-23hr-vphw",
++        "GHSA-4vqv-7265-gm2w",
++        "GHSA-5849-834g-hvw5",
++        "GHSA-5hx5-vpf9-5wcv",
++        "GHSA-5jq2-8x83-x246",
++        "GHSA-62m5-6wh8-28x7",
++        "GHSA-6c7f-9265-g8fw",
++        "GHSA-6vvc-x485-93v7",
++        "GHSA-7mh2-4gg2-979f",
++        "GHSA-9mx8-4j7g-633p",
++        "GHSA-cgf9-327m-v77c",
++        "GHSA-cggf-277g-3q54",
++        "GHSA-f54x-cmq8-qg57",
++        "GHSA-fp3h-c4fm-7vvf",
++        "GHSA-g9cg-prrw-2r8q",
++        "GHSA-gmh7-3g9r-mjh5",
++        "GHSA-jr96-gvgh-j3r4",
++        "GHSA-jw7q-gvrg-4vj3",
++        "GHSA-mfr5-77xh-9j7h",
++        "GHSA-php9-fj8v-98fj",
++        "GHSA-qfv9-64jg-mh7p",
++        "GHSA-qv6h-rv94-w285",
++        "GHSA-v247-6f48-mgcj",
++        "GHSA-w23x-9jrw-r45c",
++        "GHSA-x3rh-gjgm-fmqc",
++        "PYSEC-2026-4153",
++        "PYSEC-2026-4154",
++        "PYSEC-2026-4155",
++        "PYSEC-2026-4156",
++        "PYSEC-2026-4157",
++        "PYSEC-2026-4158",
++        "PYSEC-2026-4159",
++        "PYSEC-2026-4160"
++      ]
++    },
++    "pytest": {
++      "version": "9.1.1",
++      "osv": [],
++      "pypi": []
++    },
++    "python-dotenv": {
++      "version": "1.2.3",
++      "osv": [],
++      "pypi": []
++    },
++    "python-multipart": {
++      "version": "0.0.32",
++      "osv": [],
++      "pypi": []
++    },
++    "requests": {
++      "version": "2.34.2",
++      "osv": [],
++      "pypi": []
++    },
++    "slowapi": {
++      "version": "0.1.10",
++      "osv": [],
++      "pypi": []
++    },
++    "sniffio": {
++      "version": "1.3.1",
++      "osv": [],
++      "pypi": []
++    },
++    "starlette": {
++      "version": "1.6.0",
++      "osv": [],
++      "pypi": []
++    },
++    "truststore": {
++      "version": "0.10.4",
++      "osv": [],
++      "pypi": []
++    },
++    "typing-extensions": {
++      "version": "4.16.0",
++      "osv": [],
++      "pypi": []
++    },
++    "typing-inspection": {
++      "version": "0.4.4",
++      "osv": [],
++      "pypi": []
++    },
++    "urllib3": {
++      "version": "2.7.0",
++      "osv": [
++        "GHSA-8988-9cw3-xx77",
++        "GHSA-gh4c-6fx4-qh6g",
++        "GHSA-vxq7-64xx-v4gw",
++        "PYSEC-2026-4175",
++        "PYSEC-2026-4176",
++        "PYSEC-2026-4177"
++      ],
++      "pypi": [
++        "GHSA-8988-9cw3-xx77",
++        "GHSA-gh4c-6fx4-qh6g",
++        "GHSA-vxq7-64xx-v4gw",
++        "PYSEC-2026-4175",
++        "PYSEC-2026-4176",
++        "PYSEC-2026-4177"
++      ]
++    },
++    "uvicorn": {
++      "version": "0.52.4",
++      "osv": [],
++      "pypi": []
++    },
++    "wrapt": {
++      "version": "2.4.0",
++      "osv": [],
++      "pypi": []
++    }
++  },
++  "ghsa_details": {
++    "GHSA-6q48-6c7w-9gw2": {
++      "summary": "certifi bundles emSign root CAs with compromised intermediate CA keys",
++      "aliases": [
++        "PYSEC-2026-4320"
++      ],
++      "fixed_versions": [
++        "2026.10.18"
++      ],
++      "withdrawn": null
++    },
++    "GHSA-45c3-73f7-pv4m": {
++      "summary": "dnspython dns.name.from_wire_parser() excessive CPU use",
++      "aliases": [
++        "CVE-2026-114605"
++      ],
++      "fixed_versions": [
++        "2.9.0"
++      ],
++      "withdrawn": null
++    },
++    "GHSA-vvf4-9x63-8xvv": {
++      "summary": "dnspython has excessive memory and CPU use",
++      "aliases": [
++        "CVE-2026-128089"
++      ],
++      "fixed_versions": [
++        "2.9.2"
++      ],
++      "withdrawn": null
++    },
++    "GHSA-2qm8-x737-gmw5": {
++      "summary": "pyasn1 has quadratic CPU consumption in constructed BIT STRING decoding",
++      "aliases": [
++        "CVE-2026-119196"
++      ],
++      "fixed_versions": [
++        "0.6.5"
++      ],
++      "withdrawn": null
++    },
++    "GHSA-9m75-vc3g-4x39": {
++      "summary": "pyasn1 has quadratic-time denial of service in constructed string and indefinite-length ANY decoding",
++      "aliases": [
++        "CVE-2026-119195"
++      ],
++      "fixed_versions": [
++        "0.6.5"
++      ],
++      "withdrawn": null
++    },
++    "GHSA-fm9c-5rcf-2q5p": {
++      "summary": "pyasn1 has quadratic CPU use in schemaless BER/CER/DER container decoding",
++      "aliases": [
++        "CVE-2026-119194"
++      ],
++      "fixed_versions": [
++        "0.6.5"
++      ],
++      "withdrawn": null
++    },
++    "GHSA-mm57-4v3p-rchx": {
++      "summary": "pyasn1 has quadratic-complexity denial of service in binary REAL decoding",
++      "aliases": [
++        "CVE-2026-119197"
++      ],
++      "fixed_versions": [
++        "0.6.5"
++      ],
++      "withdrawn": null
++    },
++    "GHSA-2gx3-rcp4-g85q": {
++      "summary": "PyJWT: PyJWKClient still amplifies unauthenticated JWKS fetches on unknown kid values (incomplete fix of CVE-2026-48524)",
++      "aliases": [
++        "CVE-2026-101917",
++        "PYSEC-2026-4140"
++      ],
++      "fixed_versions": [
++        "2.14.0"
++      ],
++      "withdrawn": null
++    },
++    "GHSA-42vr-xj54-vc7v": {
++      "summary": "PyJWT: Unauthenticated RecursionError DoS in pre-verification payload parse (PyJWKClient.get_signing_key_from_jwt / verify_signature=False)",
++      "aliases": [
++        "CVE-2026-101918",
++        "PYSEC-2026-4141"
++      ],
++      "fixed_versions": [
++        "2.15.0"
++      ],
++      "withdrawn": null
++    },
++    "GHSA-8wjv-2p76-3863": {
++      "summary": "PyJWT: Uncaught RecursionError in jwt.decode() on deeply nested token header",
++      "aliases": [
++        "CVE-2026-102265",
++        "PYSEC-2026-4142"
++      ],
++      "fixed_versions": [
++        "2.14.0"
++      ],
++      "withdrawn": null
++    },
++    "GHSA-9j54-fg26-wv3r": {
++      "summary": "PyJWT: PyJWK accepts empty HMAC keys, bypassing PyJWT's empty-key validation",
++      "aliases": [
++        "CVE-2026-102266",
++        "PYSEC-2026-4143"
++      ],
++      "fixed_versions": [
++        "2.14.0"
++      ],
++      "withdrawn": null
++    },
++    "GHSA-9v7f-9g4p-ffgj": {
++      "summary": "PyJWT: PyJWKClient follows redirects when fetching JWKS",
++      "aliases": [
++        "CVE-2026-102267",
++        "PYSEC-2026-4144"
++      ],
++      "fixed_versions": [
++        "2.14.0"
++      ],
++      "withdrawn": null
++    },
++    "GHSA-ffc3-869f-jxw9": {
++      "summary": "PyJWT: Asymmetric-PEM detection bypass: whitespace/line-ending-mutated public keys skip the HS/asymmetric confusion guard",
++      "aliases": [
++        "CVE-2026-102268",
++        "PYSEC-2026-4145"
++      ],
++      "fixed_versions": [
++        "2.14.0"
++      ],
++      "withdrawn": null
++    },
++    "GHSA-gvp8-978c-rx2q": {
++      "summary": "PyJWT.decode() reintroduces options-dict mutation, enabling silent claim-verification bypass on dict reuse",
++      "aliases": [
++        "CVE-2026-103001",
++        "PYSEC-2026-4146"
++      ],
++      "fixed_versions": [],
++      "withdrawn": null
++    },
++    "GHSA-hxm8-2xgr-2p9m": {
++      "summary": "PyJWT: Non-canonical signature segments enable raw-token revocation bypass",
++      "aliases": [
++        "CVE-2026-102269",
++        "PYSEC-2026-4147"
++      ],
++      "fixed_versions": [
++        "2.14.0"
++      ],
++      "withdrawn": null
++    },
++    "GHSA-jwrc-g2q2-pq5p": {
++      "summary": "PyJWT: ReDoS vulnerability when calling the `is_pem_format` function.",
++      "aliases": [
++        "CVE-2026-102270",
++        "PYSEC-2026-4148"
++      ],
++      "fixed_versions": [
++        "2.14.0"
++      ],
++      "withdrawn": null
++    },
++    "GHSA-p4g4-x82p-q773": {
++      "summary": "PyJWT: Public keys in DER form are accepted as HMAC secrets, bypassing the CVE-2022-29217 guard",
++      "aliases": [
++        "CVE-2026-102271",
++        "PYSEC-2026-4149"
++      ],
++      "fixed_versions": [
++        "2.14.0"
++      ],
++      "withdrawn": null
++    },
++    "GHSA-pxh4-856f-4h89": {
++      "summary": "PyJWT: HS256/384/512 verify accepts empty HMAC key via oct JWK (PyJWK/PyJWKClient) enabling token forgery",
++      "aliases": [],
++      "fixed_versions": [
++        "2.14.0"
++      ],
++      "withdrawn": null
++    },
++    "GHSA-r6x4-923q-g947": {
++      "summary": "PyJWT BOM Bypass",
++      "aliases": [
++        "CVE-2026-102272",
++        "PYSEC-2026-4150"
++      ],
++      "fixed_versions": [
++        "2.14.0"
++      ],
++      "withdrawn": null
++    },
++    "GHSA-w2cx-738m-mc7w": {
++      "summary": "PyJWT accepts public JWK containers as HMAC secrets",
++      "aliases": [
++        "CVE-2026-102273",
++        "PYSEC-2026-4151"
++      ],
++      "fixed_versions": [
++        "2.14.0"
++      ],
++      "withdrawn": null
++    },
++    "GHSA-w6j9-cwv2-h6wq": {
++      "summary": "PyJWT: Malformed RSA JWK aborts parsing of an entire JWK Set",
++      "aliases": [
++        "CVE-2026-102274",
++        "PYSEC-2026-4152"
++      ],
++      "fixed_versions": [
++        "2.14.0"
++      ],
++      "withdrawn": null
++    },
++    "GHSA-x33g-cr3x-6449": {
++      "summary": "PyJWT accepts inconsistent OKP x/d JWKs, causing public/private key identity confusion",
++      "aliases": [
++        "CVE-2026-102275",
++        "PYSEC-2026-4183"
++      ],
++      "fixed_versions": [
++        "2.15.0"
++      ],
++      "withdrawn": null
++    },
++    "GHSA-8fvv-fgr5-f8ch": {
++      "summary": "pymongo: PYTHON-5994 Use exact match for file ID in GridFS delete methods",
++      "aliases": [
++        "CVE-2026-88029",
++        "PYSEC-2026-4294"
++      ],
++      "fixed_versions": [
++        "4.18.1"
++      ],
++      "withdrawn": null
++    },
++    "GHSA-98qm-wvgf-w4cf": {
++      "summary": "MongoDB Python Driver: Out-of-bounds read in BSON decoding via a malformed Regex element",
++      "aliases": [
++        "CVE-2026-106435"
++      ],
++      "fixed_versions": [
++        "4.18.3"
++      ],
++      "withdrawn": null
++    },
++    "GHSA-qx36-8mw2-4r3x": {
++      "summary": "PyMongo: PYTHON-5990 Forced Unix domain socket connection via a .sock KMS endpoint in client-side field level encryption",
++      "aliases": [
++        "CVE-2026-96747",
++        "PYSEC-2026-4295"
++      ],
++      "fixed_versions": [
++        "4.18.2"
++      ],
++      "withdrawn": null
++    },
++    "GHSA-v4x9-3549-crwv": {
++      "summary": "PyMongo: PYTHON-5996 Heap out-of-bounds write via signed size overflow in BSON document encoding",
++      "aliases": [
++        "CVE-2026-96749",
++        "PYSEC-2026-4296"
++      ],
++      "fixed_versions": [
++        "4.18.2"
++      ],
++      "withdrawn": null
++    },
++    "GHSA-vp6j-j7w5-5xjj": {
++      "summary": "PyMongo: PYTHON-5986 Host injection in PyMongo connection string parsing via percent-encoded delimiters",
++      "aliases": [
++        "CVE-2026-96748",
++        "PYSEC-2026-4297"
++      ],
++      "fixed_versions": [
++        "4.18.2"
++      ],
++      "withdrawn": null
++    },
++    "GHSA-39mj-jf6j-2qj3": {
++      "summary": "pypdf: Possible infinite loop when hitting EOF in standard xref table",
++      "aliases": [
++        "CVE-2026-113794"
++      ],
++      "fixed_versions": [
++        "6.20.0"
++      ],
++      "withdrawn": null
++    },
++    "GHSA-42gh-23hr-vphw": {
++      "summary": "pypdf has possible long runtimes when retrieving page labels",
++      "aliases": [
++        "CVE-2026-119206"
++      ],
++      "fixed_versions": [
++        "6.21.3"
++      ],
++      "withdrawn": null
++    },
++    "GHSA-4vqv-7265-gm2w": {
++      "summary": "pypdf has possible large memory usage for exceptions in strict mode",
++      "aliases": [
++        "CVE-2026-119207"
++      ],
++      "fixed_versions": [
++        "6.21.3"
++      ],
++      "withdrawn": null
++    },
++    "GHSA-5849-834g-hvw5": {
++      "summary": "pypdf has possible infinite loop when hitting EOF in standard xref table during trailer search",
++      "aliases": [
++        "CVE-2026-119203"
++      ],
++      "fixed_versions": [
++        "6.21.4"
++      ],
++      "withdrawn": null
++    },
++    "GHSA-5hx5-vpf9-5wcv": {
++      "summary": "pypdf: Unvalidated JPEG image data loading",
++      "aliases": [
++        "CVE-2026-113786"
++      ],
++      "fixed_versions": [
++        "6.21.1"
++      ],
++      "withdrawn": null
++    },
++    "GHSA-5jq2-8x83-x246": {
++      "summary": "pypdf: Possible long runtimes/large memory usage when parsing indirect objects",
++      "aliases": [
++        "CVE-2026-102994",
++        "PYSEC-2026-4153"
++      ],
++      "fixed_versions": [
++        "6.18.0"
++      ],
++      "withdrawn": null
++    },
++    "GHSA-62m5-6wh8-28x7": {
++      "summary": "pypdf has possible long runtimes/large memory usage for encrypted PDF files",
++      "aliases": [
++        "CVE-2026-119208"
++      ],
++      "fixed_versions": [
++        "6.21.3"
++      ],
++      "withdrawn": null
++    },
++    "GHSA-6c7f-9265-g8fw": {
++      "summary": "pypdf: Possible long runtimes for repeated references to the same missing object",
++      "aliases": [
++        "CVE-2026-115572"
++      ],
++      "fixed_versions": [
++        "6.21.2"
++      ],
++      "withdrawn": null
++    },
++    "GHSA-6vvc-x485-93v7": {
++      "summary": "pypdf: Possible long runtimes/large memory usage when retrieving form fields",
++      "aliases": [
++        "CVE-2026-113789"
++      ],
++      "fixed_versions": [
++        "6.21.0"
++      ],
++      "withdrawn": null
++    },
++    "GHSA-7mh2-4gg2-979f": {
++      "summary": "pypdf: Possible large memory usage for streams with multiple filters",
++      "aliases": [
++        "CVE-2026-113795"
++      ],
++      "fixed_versions": [
++        "6.20.0"
++      ],
++      "withdrawn": null
++    },
++    "GHSA-9mx8-4j7g-633p": {
++      "summary": "pypdf: Possible infinite loop when removing tree items",
++      "aliases": [
++        "CVE-2026-113793"
++      ],
++      "fixed_versions": [
++        "6.20.1"
++      ],
++      "withdrawn": null
++    },
++    "GHSA-cgf9-327m-v77c": {
++      "summary": "pypdf: Possible large memory usage when parsing content streams",
++      "aliases": [
++        "CVE-2026-113791"
++      ],
++      "fixed_versions": [
++        "6.21.0"
++      ],
++      "withdrawn": null
++    },
++    "GHSA-cggf-277g-3q54": {
++      "summary": "pypdf has possible large memory usage when parsing page tree",
++      "aliases": [
++        "CVE-2026-119204"
++      ],
++      "fixed_versions": [
++        "6.21.4"
++      ],
++      "withdrawn": null
++    },
++    "GHSA-f54x-cmq8-qg57": {
++      "summary": "pypdf: Possible large memory usage when parsing arrays and dictionaries",
++      "aliases": [
++        "CVE-2026-113790"
++      ],
++      "fixed_versions": [
++        "6.21.0"
++      ],
++      "withdrawn": null
++    },
++    "GHSA-fp3h-c4fm-7vvf": {
++      "summary": "pypdf: Possible large memory usage for large /ToUnicode streams (Follow-up 2)",
++      "aliases": [
++        "CVE-2026-102995",
++        "PYSEC-2026-4154"
++      ],
++      "fixed_versions": [
++        "6.18.1"
++      ],
++      "withdrawn": null
++    },
++    "GHSA-g9cg-prrw-2r8q": {
++      "summary": "pypdf: Possible large memory usage when parsing font data",
++      "aliases": [
++        "CVE-2026-102996",
++        "PYSEC-2026-4155"
++      ],
++      "fixed_versions": [
++        "6.18.1"
++      ],
++      "withdrawn": null
++    },
++    "GHSA-gmh7-3g9r-mjh5": {
++      "summary": "pypdf: Possible long runtimes for large xref table header limits",
++      "aliases": [
++        "CVE-2026-115580"
++      ],
++      "fixed_versions": [
++        "6.21.2"
++      ],
++      "withdrawn": null
++    },
++    "GHSA-jr96-gvgh-j3r4": {
++      "summary": "pypdf: Possible long runtimes for repeated malformed cross-reference entries (Follow-up)",
++      "aliases": [
++        "CVE-2026-115585"
++      ],
++      "fixed_versions": [
++        "6.21.2"
++      ],
++      "withdrawn": null
++    },
++    "GHSA-jw7q-gvrg-4vj3": {
++      "summary": "pypdf: Possible long runtimes for partially malformed FlateDecode streams (Follow-up)",
++      "aliases": [
++        "CVE-2026-102997",
++        "PYSEC-2026-4156"
++      ],
++      "fixed_versions": [
++        "6.18.1"
++      ],
++      "withdrawn": null
++    },
++    "GHSA-mfr5-77xh-9j7h": {
++      "summary": "pypdf has possible infinite loop when cloning dictionaries",
++      "aliases": [
++        "CVE-2026-119205"
++      ],
++      "fixed_versions": [
++        "6.21.4"
++      ],
++      "withdrawn": null
++    },
++    "GHSA-php9-fj8v-98fj": {
++      "summary": "pypdf: Possible long runtimes when generating appearance streams",
++      "aliases": [
++        "CVE-2026-102998",
++        "PYSEC-2026-4157"
++      ],
++      "fixed_versions": [
++        "6.19.0"
++      ],
++      "withdrawn": null
++    },
++    "GHSA-qfv9-64jg-mh7p": {
++      "summary": "pypdf: Possible infinite loop in PdfWriter.find_outline_item",
++      "aliases": [
++        "CVE-2026-113792"
++      ],
++      "fixed_versions": [
++        "6.20.1"
++      ],
++      "withdrawn": null
++    },
++    "GHSA-qv6h-rv94-w285": {
++      "summary": "pypdf: Possible large memory usage when retrieving Roman page labels",
++      "aliases": [
++        "CVE-2026-102993",
++        "PYSEC-2026-4158"
++      ],
++      "fixed_versions": [
++        "6.17.0"
++      ],
++      "withdrawn": null
++    },
++    "GHSA-v247-6f48-mgcj": {
++      "summary": "pypdf: Possible long runtimes with large amount of embedded files",
++      "aliases": [
++        "CVE-2026-102999",
++        "PYSEC-2026-4159"
++      ],
++      "fixed_versions": [
++        "6.19.0"
++      ],
++      "withdrawn": null
++    },
++    "GHSA-w23x-9jrw-r45c": {
++      "summary": "pypdf: Possible large memory usage when retrieving alphabetical page labels",
++      "aliases": [
++        "CVE-2026-103000",
++        "PYSEC-2026-4160"
++      ],
++      "fixed_versions": [
++        "6.19.0"
++      ],
++      "withdrawn": null
++    },
++    "GHSA-x3rh-gjgm-fmqc": {
++      "summary": "pypdf has possible large memory usage when parsing cross-reference streams",
++      "aliases": [
++        "CVE-2026-119209"
++      ],
++      "fixed_versions": [
++        "6.21.3"
++      ],
++      "withdrawn": null
++    },
++    "GHSA-8988-9cw3-xx77": {
++      "summary": "urllib3: HTTPS proxy TLS configuration may be ignored or overridden",
++      "aliases": [
++        "CVE-2026-97687",
++        "PYSEC-2026-4175"
++      ],
++      "fixed_versions": [
++        "2.8.0"
++      ],
++      "withdrawn": null
++    },
++    "GHSA-gh4c-6fx4-qh6g": {
++      "summary": "urllib3: Chunked Deflate streaming can enter an infinite loop",
++      "aliases": [
++        "CVE-2026-97688",
++        "PYSEC-2026-4176"
++      ],
++      "fixed_versions": [
++        "2.8.0"
++      ],
++      "withdrawn": null
++    },
++    "GHSA-vxq7-64xx-v4gw": {
++      "summary": "urllib3: HTTPResponse.stream()/read_chunked() buffers an unbounded chunk-size line into memory",
++      "aliases": [
++        "CVE-2026-97689",
++        "PYSEC-2026-4177"
++      ],
++      "fixed_versions": [
++        "2.8.0"
++      ],
++      "withdrawn": null
++    }
++  }
++}
+diff --git a/infra/beta/oci/release/probe.py b/infra/beta/oci/release/probe.py
+new file mode 100644
+index 0000000..594cf66
+--- /dev/null
++++ b/infra/beta/oci/release/probe.py
+@@ -0,0 +1,78 @@
++"""Probe the reviewed container without credentials or inference."""
++
++import argparse
++from http.client import HTTPConnection
++import os
++from pathlib import Path
++import platform
++import sys
++
++
++HOST = "api.beta.cyphr.cfd"
++ORIGIN = "https://beta.cyphr.cfd"
++
++
++def check_runtime(architecture):
++    if platform.machine() != architecture or sys.version_info[:3] != (3, 12, 16):
++        raise RuntimeError("Unexpected machine or CPython build")
++    if (os.getuid(), os.getgid()) != (10001, 10001) or not os.statvfs("/").f_flag & os.ST_RDONLY:
++        raise RuntimeError("Expected the read-only non-root runtime")
++    status = dict(line.split(":", 1) for line in Path("/proc/self/status").read_text().splitlines()
++                  if ":" in line)
++    if int(status["CapEff"], 16) or int(status["NoNewPrivs"]) != 1:
++        raise RuntimeError("Container privilege policy differs")
++    import bcrypt
++    import bson._cbson
++    import _cffi_backend
++    import cryptography.hazmat.bindings._rust
++    import jiter
++    import pydantic_core
++    import pymongo._cmessage
++    from main import app
++
++    if not app or not bcrypt.checkpw(b"synthetic-auth-probe", bcrypt.hashpw(b"synthetic-auth-probe", bcrypt.gensalt(rounds=4))):
++        raise RuntimeError("Application import or native bcrypt check failed")
++    print(f"{architecture} CPython 3.12.16 runtime imports and isolation verified")
++
++
++def check_health():
++    if any(os.environ.get(key) != "false" for key in (
++        "LLM_FREELLM_ENABLED", "LLM_GEMINI_ENABLED", "LLM_GROQ_ENABLED",
++    )) or os.environ.get("PROVIDER_PRIVACY_APPROVALS") or os.environ.get("JINA_API_KEY"):
++        raise RuntimeError("Health probe requires the reviewed disabled-provider configuration")
++
++    def get(path, host, origin):
++        conn = HTTPConnection("172.30.241.3", 8000, timeout=3)
++        try:
++            conn.request("GET", path, headers={"Host": host, "Origin": origin})
++            response = conn.getresponse()
++            return response.status, response.headers, response.read(1024)
++        finally:
++            conn.close()
++
++    status, headers, body = get("/health", HOST, ORIGIN)
++    if (status != 200 or body != b'{"status":"ok","service":"CYPHR-RAG"}'
++            or headers.get("Set-Cookie") or headers.get("Access-Control-Allow-Origin") != ORIGIN
++            or headers.get("Access-Control-Allow-Credentials") != "true"):
++        raise RuntimeError("Health body, cookie or origin contract differs")
++    status, _, _ = get("/api/me", "wrong.invalid", ORIGIN)
++    if status != 400:
++        raise RuntimeError("Unexpected response to wrong Host")
++    status, headers, _ = get("/api/me", HOST, "https://foreign.invalid")
++    if status != 401 or headers.get("Access-Control-Allow-Origin"):
++        raise RuntimeError("Unexpected foreign origin or unauthenticated account access")
++    print("Sealed beta health, Host, origin and authentication probes passed")
++
++
++def main():
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument("mode", choices=["imports", "health"])
++    parser.add_argument("--architecture", choices=["aarch64", "x86_64"], default="aarch64")
++    args = parser.parse_args()
++    check_runtime(args.architecture)
++    if args.mode == "health":
++        check_health()
++
++
++if __name__ == "__main__":
++    main()
+diff --git a/infra/beta/oci/release/python-base.json b/infra/beta/oci/release/python-base.json
+new file mode 100644
+index 0000000..3becb93
+--- /dev/null
++++ b/infra/beta/oci/release/python-base.json
+@@ -0,0 +1,43 @@
++{
++  "repository": "docker.io/library/python",
++  "resolved_at_utc": "2026-11-30",
++  "python": "3.12.16",
++  "tag": "3.12.16-slim-bookworm",
++  "index_digest": "sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64",
++  "arm64": {
++    "manifest_digest": "sha256:209c477b2d5268b578d813ae5a4668682b55252a5b32ad1148dd49e937119101",
++    "config_digest": "sha256:4eee15a53627d0220cd72cc3e8f7ddb6470faa49caac1cfcaba4902b88fb617f",
++    "platform": {
++      "architecture": "arm64",
++      "os": "linux",
++      "variant": "v8"
++    },
++    "layer_digests": [
++      "sha256:7f1aa0b5c351d0542b2066749ed47608e5873bcdd1fd14f4df6f0a05cac02f8e",
++      "sha256:d141e1bd6e2723d582c51a7e27d5f26c69bd9141513874cdc1c65604f75b63ae",
++      "sha256:26e3e88d5ee23002b4357b56a5ad87fa1931ffbaceac38fdc2e0fc0b11f40eb3",
++      "sha256:0b59b11107a0e699ce213ed795e934d2d5125d59a8f249f3e4c25672af1b1803"
++    ],
++    "debian_snapshot": {
++      "release": "12.15",
++      "libc6": "2.36-9+deb12u14",
++      "libssl3": "3.0.22-1~deb12u2",
++      "ca-certificates": "20250419~deb12u2",
++      "final_inventory_count": 105
++    }
++  },
++  "amd64": {
++    "manifest_digest": "sha256:1475c4f5b6bcb7d35e57661d6f5d7429ec4041275633c15f2b49350ac898276d",
++    "config_digest": "sha256:f4a31709c79ea38eafccf1234211e87d36625b5f9752d3df28319b43b48c0f23",
++    "platform": {
++      "architecture": "amd64",
++      "os": "linux"
++    },
++    "layer_digests": [
++      "sha256:b1dd3d113aab1041fd80cc61d9db7ffbc058f756bf46fc149a0d9aa8b85935f4",
++      "sha256:38f2d47d8c02a8b2c0f46dc00c861a3b89c027ec20b2e590d3450602712e0c21",
++      "sha256:35c1cb66845b3aef2b1ae2be2e19f9dac3d5f1e270939a83ced7cb1824b99e8f",
++      "sha256:700042941e8d4889ec9caa986c482ca1b8a4f738fba14472a8af8f7f178ea8cf"
++    ]
++  }
++}
+diff --git a/infra/beta/oci/release/release.py b/infra/beta/oci/release/release.py
+new file mode 100644
+index 0000000..e6f0231
+--- /dev/null
++++ b/infra/beta/oci/release/release.py
+@@ -0,0 +1,305 @@
++"""Export reviewed runtime files and verify offline build inputs."""
++
++import argparse
++from collections import deque
++from concurrent.futures import ThreadPoolExecutor
++from email import policy
++from email.parser import BytesParser
++import gzip
++from hashlib import sha256 as new_sha256
++import json
++from pathlib import Path
++import re
++import stat
++import subprocess
++import sys
++import urllib.request
++from urllib.parse import urlsplit
++from zipfile import ZipFile
++
++
++INPUTS = Path(__file__).resolve().parent
++BACKEND_FILES = (
++    "auth.py", "config.py", "database.py", "embeddings.py", "llm_providers.py",
++    "main.py", "provider_privacy.py", "requirements.txt", "services.py",
++)
++OCI_FILES = (
++    "Dockerfile", "Dockerfile.dockerignore", "api.Caddyfile",
++    "compose.yaml", "release.env.example", "runtime.env.example",
++)
++
++
++def sha256(path):
++    digest = new_sha256()
++    with path.open("rb") as stream:
++        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
++            digest.update(chunk)
++    return digest.hexdigest()
++
++
++def run_git(repo, *args):
++    return subprocess.check_output(["git", "-C", str(repo), *args], timeout=25)
++
++
++def export(repo, revision, output):
++    if not re.fullmatch(r"[0-9a-f]{40}", revision):
++        raise ValueError("Use an explicit full Git commit SHA")
++    if run_git(repo, "rev-parse", f"{revision}^{{commit}}").decode().strip() != revision:
++        raise ValueError("Source does not resolve to an exact commit")
++    app = run_git(repo, "ls-tree", "-rz", revision, "--", "backend/app").split(b"\0")
++    paths = [f"backend/{name}" for name in BACKEND_FILES]
++    paths.extend(f"infra/beta/oci/{name}" for name in OCI_FILES)
++    for entry in filter(None, app):
++        info, raw_path = entry.decode().split("\t", 1)
++        if not info.startswith("100644 blob ") or not re.fullmatch(
++            r"backend/app/(?:[a-zA-Z0-9_]+/)*[a-zA-Z0-9_]+\.py", raw_path,
++        ):
++            raise ValueError(f"Unexpected runtime source entry: {raw_path}")
++        paths.append(raw_path)
++    paths.sort()
++    if len(paths) <= len(BACKEND_FILES) + len(OCI_FILES):
++        raise ValueError("Runtime app files are missing")
++    for path in paths:
++        if not run_git(repo, "ls-tree", revision, "--", path).startswith(b"100644 blob "):
++            raise ValueError(f"Runtime file is missing or not a regular blob: {path}")
++    archive = run_git(repo, "-c", "tar.umask=0022", "archive", "--format=tar", revision, "--", *paths)
++    with output.open("xb") as stream, gzip.GzipFile(filename="", mode="wb", fileobj=stream, mtime=0) as compressed:
++        compressed.write(archive)
++    print(f"{revision} {len(paths)} files SHA-256 {sha256(output)}")
++
++
++def verify_context(directory):
++    source = json.loads((INPUTS / "source.json").read_text())
++    expected = source["files"]
++    found = {}
++    for path in directory.rglob("*"):
++        if path.is_symlink() or not (path.is_dir() or path.is_file()):
++            raise ValueError("Context contains a symlink or special file")
++        mode = 0o755 if path.is_dir() else 0o644
++        if stat.S_IMODE(path.stat().st_mode) != mode:
++            raise ValueError(f"Unexpected build context permissions: {path.relative_to(directory)}")
++        if path.is_file():
++            found[path.relative_to(directory).as_posix()] = sha256(path)
++    if directory.is_symlink() or found != expected:
++        raise ValueError("Build context differs from the exact reviewed Git export")
++    print(f"{len(expected)} clean runtime files verified")
++
++
++def wheel_inputs():
++    data = json.loads((INPUTS / "wheels.json").read_text())
++    if data["target"] != {
++        "arch": "aarch64", "os": "Linux", "implementation": "CPython", "python": "3.12.16", "glibc": "2.36",
++    }:
++        raise ValueError("Unexpected wheel target")
++    packages = data["packages"]
++    lock = "".join(f"{name}=={p['version']} --hash=sha256:{p['sha256']}\n" for name, p in sorted(packages.items()))
++    if lock != (INPUTS / "requirements.lock").read_text():
++        raise ValueError("Wheel manifest and lock differ")
++    names = set()
++    for package in packages.values():
++        filename = package["filename"]
++        if (not re.fullmatch(r"[A-Za-z0-9_.+!-]+\.whl", filename)
++                or filename in names
++                or not re.fullmatch(r"[0-9a-f]{64}", package["sha256"])
++                or not 1 <= package["size"] <= 20 * 1024 * 1024):
++            raise ValueError("Invalid wheel manifest record")
++        names.add(filename)
++    return packages, lock
++
++
++class RejectRedirect(urllib.request.HTTPRedirectHandler):
++    def redirect_request(self, request, fp, code, msg, headers, newurl):
++        raise ValueError("Unexpected PyPI wheel redirect")
++
++
++def download_wheels(directory):
++    packages, lock = wheel_inputs()
++    directory.mkdir(mode=0o700)
++    def acquire(package):
++        url = urlsplit(package["url"])
++        if (url.scheme != "https" or url.netloc != "files.pythonhosted.org"
++                or url.query or url.fragment or Path(url.path).name != package["filename"]):
++            raise ValueError("Wheel URL is outside approved public PyPI files")
++        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), RejectRedirect())
++        with opener.open(package["url"], timeout=15) as response:
++            data = response.read(package["size"] + 1)
++        target = directory / package["filename"]
++        target.write_bytes(data)
++        check_file(target, package)
++
++    with ThreadPoolExecutor(max_workers=4) as pool:
++        for _ in pool.map(acquire, packages.values()):
++            pass
++    (directory / "requirements.lock").write_text(lock)
++
++
++def check_file(path, package):
++    if (path.is_symlink() or not path.is_file() or path.stat().st_size != package["size"]
++            or sha256(path) != package["sha256"]):
++        raise ValueError(f"Wheel integrity check failed: {path.name}")
++
++
++def verify_wheels(directory, requirements):
++    packages, lock = wheel_inputs()
++    expected = {"requirements.lock", *(p["filename"] for p in packages.values())}
++    if directory.is_symlink() or {p.name for p in directory.iterdir()} != expected:
++        raise ValueError("Wheelhouse has missing or unexpected entries")
++    saved_lock = directory / "requirements.lock"
++    if saved_lock.is_symlink() or saved_lock.read_text() != lock:
++        raise ValueError("Wheelhouse lock differs from the reviewed lock")
++
++    # The operator needs only stdlib Python. Import the reviewed pure-Python
++    # packaging wheel directly after checking its bytes.
++    packaging = packages["packaging"]
++    package_path = directory / packaging["filename"]
++    check_file(package_path, packaging)
++    sys.path.insert(0, str(package_path.resolve()))
++    from packaging.requirements import Requirement
++    from packaging.specifiers import SpecifierSet
++    from packaging.tags import compatible_tags, cpython_tags, parse_tag
++    from packaging.utils import canonicalize_name, parse_wheel_filename
++    from packaging.version import Version
++
++    platforms = [f"manylinux_2_{v}_aarch64" for v in range(36, 16, -1)] + ["manylinux2014_aarch64"]
++    tags = set(cpython_tags((3, 12), platforms=platforms))
++    tags.update(compatible_tags((3, 12), interpreter="cp312", platforms=platforms))
++    marker_env = {
++        "implementation_name": "cpython", "implementation_version": "3.12.16",
++        "os_name": "posix", "platform_machine": "aarch64", "platform_python_implementation": "CPython",
++        "platform_release": "", "platform_system": "Linux", "platform_version": "",
++        "python_full_version": "3.12.16", "python_version": "3.12", "sys_platform": "linux",
++    }
++    metadata = {}
++    native_wheels = 0
++    for name, package in packages.items():
++        path = directory / package["filename"]
++        check_file(path, package)
++        wheel_name, version, _, wheel_tags = parse_wheel_filename(path.name)
++        with ZipFile(path) as wheel:
++            records = [entry for entry in wheel.namelist() if entry.endswith(".dist-info/METADATA")]
++            if len(records) != 1:
++                raise ValueError(f"Expected a single metadata record in {path.name}")
++            parse = BytesParser(policy=policy.default).parsebytes
++            meta = parse(wheel.read(records[0]))
++            wheel_info = parse(wheel.read(records[0].removesuffix("METADATA") + "WHEEL"))
++            binary_tags = set().union(*(parse_tag(tag) for tag in wheel_info.get_all("Tag", [])))
++            if wheel_tags != binary_tags:
++                raise ValueError(f"Filename and internal WHEEL tags differ: {path.name}")
++            libraries = [entry for entry in wheel.namelist() if re.search(r"\.so(?:\.[0-9]+)*$", entry)]
++            for library in libraries:
++                with wheel.open(library) as stream:
++                    header = stream.read(20)
++                if not header.startswith(b"\x7fELF\x02\x01") or int.from_bytes(header[18:20], "little") != 183:
++                    raise ValueError(f"Expected an AArch64 ELF shared object in {path.name}")
++            native_wheels += bool(libraries)
++        dependencies = sorted(meta.get_all("Requires-Dist", []))
++        extras = sorted(meta.get_all("Provides-Extra", []))
++        requires_python = meta.get("Requires-Python", "")
++        if (wheel_name != name or canonicalize_name(meta["Name"]) != name
++                or version != Version(package["version"]) or version != Version(meta["Version"])
++                or not tags & wheel_tags or not SpecifierSet(requires_python).contains("3.12.16")
++                or dependencies != package["requires_dist"] or extras != package["provides_extra"]
++                or requires_python != package["requires_python"]):
++            raise ValueError(f"Wheel tags or dependency metadata differ: {path.name}")
++        metadata[name] = ([Requirement(req) for req in dependencies], set(map(canonicalize_name, extras)))
++
++    queue = deque(Requirement(line.split("#", 1)[0].strip()) for line in requirements.read_text().splitlines()
++                  if line.split("#", 1)[0].strip())
++    visited = set()
++    while queue:
++        req = queue.popleft()
++        if req.marker and not req.marker.evaluate({**marker_env, "extra": ""}):
++            continue
++        name = canonicalize_name(req.name)
++        if req.url or name not in packages or not req.specifier.contains(packages[name]["version"]):
++            raise ValueError(f"Uncovered dependency: {req}")
++        dependencies, provided = metadata[name]
++        for extra in {"", *map(canonicalize_name, req.extras)}:
++            if (name, extra) in visited:
++                continue
++            visited.add((name, extra))
++            if extra and extra not in provided:
++                raise ValueError(f"Missing extra for {name}: {extra}")
++            for dep in dependencies:
++                if not dep.marker or dep.marker.evaluate({**marker_env, "extra": extra}):
++                    # Already evaluated in the parent package's extra context.
++                    child = Requirement(str(dep))
++                    child.marker = None
++                    queue.append(child)
++    if {name for name, _ in visited} != packages.keys():
++        raise ValueError("Lock contains distributions outside the backend dependency closure")
++    print(f"{len(packages)} wheels verified for Linux ARM64 CPython 3.12, including {native_wheels} with AArch64 ELF objects")
++
++
++def verify_base(layout, architecture):
++    base = json.loads((INPUTS / "python-base.json").read_text())[architecture]
++    manifest_digest = base["manifest_digest"]
++    index = json.loads((layout / "index.json").read_text())
++    if json.loads((layout / "oci-layout").read_text()) != {"imageLayoutVersion": "1.0.0"}:
++        raise ValueError("Invalid OCI layout version")
++    if [descriptor["digest"] for descriptor in index["manifests"]] != [manifest_digest]:
++        raise ValueError("OCI layout does not select the pinned platform manifest")
++
++    def blob(digest):
++        if not re.fullmatch(r"sha256:[a-f0-9]{64}", digest):
++            raise ValueError("Unexpected OCI digest algorithm")
++        path = layout / "blobs/sha256" / digest.split(":")[1]
++        if path.is_symlink() or sha256(path) != digest.split(":")[1]:
++            raise ValueError("OCI base digest differs")
++        return path
++
++    manifest = json.loads(blob(manifest_digest).read_text())
++    layers = [layer["digest"] for layer in manifest["layers"]]
++    if manifest["config"]["digest"] != base["config_digest"] or layers != base["layer_digests"]:
++        raise ValueError("OCI config or layers differ from reviewed provenance")
++    config = json.loads(blob(base["config_digest"]).read_text())
++    if config["os"] != "linux" or config["architecture"] != architecture or (
++        "PYTHON_VERSION=3.12.16" not in config["config"]["Env"]
++    ):
++        raise ValueError("OCI operating system, platform or Python version differ")
++    expected = {"index.json", "oci-layout", *(
++        f"blobs/sha256/{digest[7:]}" for digest in [manifest_digest, base["config_digest"], *layers]
++    )}
++    found = set()
++    for path in layout.rglob("*"):
++        if path.is_symlink() or not (path.is_dir() or path.is_file()):
++            raise ValueError("OCI layout contains a symlink or special file")
++        if path.is_file():
++            found.add(path.relative_to(layout).as_posix())
++    if layout.is_symlink() or found != expected:
++        raise ValueError("OCI layout has missing or unexpected entries")
++    for layer in layers:
++        blob(layer)
++    print(f"Verified linux/{architecture} base {manifest_digest}")
++
++
++def main():
++    parser = argparse.ArgumentParser(description=__doc__)
++    sub = parser.add_subparsers(dest="command", required=True)
++    source = sub.add_parser("export")
++    source.add_argument("repo", type=Path)
++    source.add_argument("revision")
++    source.add_argument("output", type=Path)
++    sub.add_parser("verify-context").add_argument("directory", type=Path)
++    sub.add_parser("download-wheels").add_argument("directory", type=Path)
++    wheels = sub.add_parser("verify-wheels")
++    wheels.add_argument("directory", type=Path)
++    wheels.add_argument("requirements", type=Path)
++    base = sub.add_parser("verify-base")
++    base.add_argument("layout", type=Path)
++    base.add_argument("--architecture", choices=["arm64", "amd64"], default="arm64")
++    args = parser.parse_args()
++    if args.command == "export":
++        export(args.repo, args.revision, args.output)
++    elif args.command == "verify-context":
++        verify_context(args.directory)
++    elif args.command == "download-wheels":
++        download_wheels(args.directory)
++    elif args.command == "verify-wheels":
++        verify_wheels(args.directory, args.requirements)
++    elif args.command == "verify-base":
++        verify_base(args.layout, args.architecture)
++
++
++if __name__ == "__main__":
++    main()
+diff --git a/infra/beta/oci/release/requirements.lock b/infra/beta/oci/release/requirements.lock
+new file mode 100644
+index 0000000..f4a939f
+--- /dev/null
++++ b/infra/beta/oci/release/requirements.lock
+@@ -0,0 +1,50 @@
++annotated-doc==0.0.5 --hash=sha256:117bac03a25ede5df5440e855b32d556049ca169ead221505badf432fed4b101
++annotated-types==0.8.0 --hash=sha256:f072f4d804ea359e4eaf198b1af7a8b0943881a87f31bb764f8bf219bb9419e0
++anyio==4.14.2 --hash=sha256:9f505dda5ac9f0c8309b5e8bd445a8c2bf7246f3ce950121e45ea15bc41d1494
++bcrypt==5.0.0 --hash=sha256:edfcdcedd0d0f05850c52ba3127b1fce70b9f89e0fe5ff16517df7e81fa3cbb8
++certifi==2026.7.22 --hash=sha256:62f22742b58a1a33014a2b6b706588a8d7e2a88ae7bd1a6ebe8c992928483775
++cffi==2.1.1 --hash=sha256:68e62fe11f30d5ca8289242866f0a5291402d8529ca2178ab8afc5c9694ae890
++charset-normalizer==3.5.1 --hash=sha256:4582c27e8c889d64811987b5967fbd3ae0c823fe1fd933b543d55ac20bb475fa
++click==8.5.0 --hash=sha256:255bc9599cf7748b4b1a446ccc735421bd08a2ae529a8b88597d3de5664ee360
++cryptography==50.0.1 --hash=sha256:e2ca8fd1b6b4b82a1c4cb02841d0837e3c12336c2e24b520ab8ab3b969733d8f
++deprecated==1.3.1 --hash=sha256:597bfef186b6f60181535a29fbe44865ce137a5079f295b479886c82729d5f3f
++dnspython==2.8.0 --hash=sha256:01d9bbc4a2d76bf0db7c1f729812ded6d912bd318d3b1cf81d30c0f845dbf3af
++email-validator==2.3.0 --hash=sha256:80f13f623413e6b197ae73bb10bf4eb0908faf509ad8362c5edeb0be7fd450b4
++fastapi==0.141.1 --hash=sha256:bfb91aa2d334c61cb35ba9a116fc123b3d3df31640b801cf57a7a78ec3f603b3
++google-auth==2.57.0 --hash=sha256:180dafe015cfb62193bea26b677500fab5b9fd51a1e825ebf3ad9b182047ae59
++h11==0.16.0 --hash=sha256:63cf8bbe7522de3bf65932fda1d9c2772064ffb3dae62d55932da54b31cb6c86
++httpcore==1.0.9 --hash=sha256:2d400746a40668fc9dec9810239072b40b4484b640a8c38fd654a024c7a1bf55
++httpcore2==2.12.0 --hash=sha256:7e04258ce01013d7d615e5b910a3b27fac937d7a95038227e79652b4ba3b4ceb
++httpx==0.28.1 --hash=sha256:d909fcccc110f8c7faf814ca82a9a4d816bc5a6dbfea25d6591d6985b8ba59ad
++httpx2==2.12.0 --hash=sha256:cc8b6eecb8661c146b8f89a60e97456ee086e91a784ed31ac450c3a9e613dd36
++idna==3.19 --hash=sha256:815e7be7a7806d54abb586dc943addc79e8b2ee16915059658cbeff4b1b43bf4
++iniconfig==2.3.0 --hash=sha256:f631c04d2c48c52b84d0d0549c99ff3859c98df65b3101406327ecc7d53fbf12
++jiter==0.16.0 --hash=sha256:d5bf78d0e05e45cfdd66558893938d59afe3d1b1a824a202039b20e607d25a72
++limits==5.8.0 --hash=sha256:ae1b008a43eb43073c3c579398bd4eb4c795de60952532dc24720ab45e1ac6b8
++motor==3.7.1 --hash=sha256:8a63b9049e38eeeb56b4fdd57c3312a6d1f25d01db717fe7d82222393c410298
++openai==3.6.0 --hash=sha256:508e2158bf971687f953b62e44b02f207792c815aac306816386d7ba34d37f5f
++packaging==26.3 --hash=sha256:d7193f7c8e4e93f444fde0262bf90af30e16fa0ad0ad44cb553c87339b23cd1c
++passlib==1.7.4 --hash=sha256:aa6bca462b8d8bda89c70b382f0c298a20b5560af6cbfa2dce410c0a2fb669f1
++pluggy==1.6.0 --hash=sha256:e920276dd6813095e9377c0bc5566d94c932c33b27a3e3945d8389c374dd4746
++pyasn1==0.6.4 --hash=sha256:deda9277cfd454080ec40b207fb6df82206a3a2688735233cdcd8d3d565f088b
++pyasn1-modules==0.4.2 --hash=sha256:29253a9207ce32b64c3ac6600edc75368f98473906e8fd1043bd6b5b1de2c14a
++pycparser==3.0 --hash=sha256:b727414169a36b7d524c1c3e31839a521725078d7b2ff038656844266160a992
++pydantic==2.13.5 --hash=sha256:346a034f080da3755d8e9cb5e00e8b07de1d39e4f6e2c87d8ab7cafa0b269a73
++pydantic-core==2.46.5 --hash=sha256:4fdc8b93a41521988916eeaa271173fcca7fa0803d62f87675aac8dcec1c8e29
++pygments==2.21.0 --hash=sha256:2363c69b61c4a97c838da3b130dcd6468f4848992b21a82f2a63ec34377137d9
++pyjwt==2.13.0 --hash=sha256:66adcc2aff09b3f1bbd95fc1e1577df8ac8723c978552fd43304c8a290ac5728
++pymongo==4.17.0 --hash=sha256:37a8385c29881b43eab31f584100fa0eaddedd5607adf010147ba1810118be90
++pypdf==6.16.2 --hash=sha256:c8b09a59399062fb45a1b8156c18a787a10a3dae03ac9674397a226712c94604
++pytest==9.1.1 --hash=sha256:37a86b45efb9a47a61a36449063e8e18d0cab3161329fc099eb21783169c4f0c
++python-dotenv==1.2.3 --hash=sha256:904552145e8bfed22162c09dab1c2b9b54fefa7b23ba780f4f26ca0316b0f0d9
++python-multipart==0.0.32 --hash=sha256:ff6d3f776f16878c894e52e107296ffc890e913c611b1a4ec6c44e2821fe2e23
++requests==2.34.2 --hash=sha256:2a0d60c172f83ac6ab31e4554906c0f3b3588d37b5cb939b1c061f4907e278e0
++slowapi==0.1.10 --hash=sha256:3acb61561dc9d687e3d3669362ff6a439de9ba44e2fed3a9c165da26b4b83e28
++sniffio==1.3.1 --hash=sha256:2f6da418d1f1e0fddd844478f41680e794e6051915791a034ff65e5f100525a2
++starlette==1.6.0 --hash=sha256:a86dd39d14bb45f85a3d18525215a9ef0cfd1f192ac793220e72598c90335f0c
++truststore==0.10.4 --hash=sha256:adaeaecf1cbb5f4de3b1959b42d41f6fab57b2b1666adb59e89cb0b53361d981
++typing-extensions==4.16.0 --hash=sha256:481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8
++typing-inspection==0.4.4 --hash=sha256:65b8397ba37ccbce054456aaccddfc91e6e3083c92824df348d96ca832f3f147
++urllib3==2.7.0 --hash=sha256:9fb4c81ebbb1ce9531cce37674bbc6f1360472bc18ca9a553ede278ef7276897
++uvicorn==0.52.4 --hash=sha256:f86e41a149d7d05a9969337e3946a9c171c06a5d42680896daaba624aeac8da1
++wrapt==2.4.0 --hash=sha256:39cd68df4dff79f5336f9c745c06259d204bcb42d504040c9c91eac9e2abb39c
+diff --git a/infra/beta/oci/release/source.json b/infra/beta/oci/release/source.json
+new file mode 100644
+index 0000000..f1fff7d
+--- /dev/null
++++ b/infra/beta/oci/release/source.json
+@@ -0,0 +1,45 @@
++{
++  "commit": "6ce40ae7ef6d93b53ec690eaf2c78cbff404483e",
++  "files": {
++    "backend/app/api/authentication.py": "d2857da9125f4552c3afec825db1d07862ef879aa7c9b90fd5ab8bce18dde79f",
++    "backend/app/api/chats.py": "c1292aa0c22b3760c2fb33fe7a9a65dfcd8ceba0c8202f941665a8b89ddf7a2e",
++    "backend/app/api/documents.py": "f40879174d1f40aba0b99be071379a17dee185c8c6a0e93318678c8d7f34736c",
++    "backend/app/api/knowledge_bases.py": "cf6eeb22a0d56ae61217f836b40f571c12a568e6ff4c4b37bf8035e7dc7b10d4",
++    "backend/app/api/providers.py": "899b9b8f3dd47007addb8d3505267c24ff9d41a6124f3588761234dd6545d8d8",
++    "backend/app/api/schemas.py": "26dd9ba25f6989eb735c11ceaa662f1a238bf22a48f61bbe0bf1f4a1a4b2cd91",
++    "backend/app/api/system.py": "895c22dfe896bf5ee81d3420f5c8485213ed8d5947fc047d9b99eb0a6f5e12e5",
++    "backend/app/core/context.py": "a21b03890760c5a4b085bfa7dbdd48b1e4ffa6fb6895c3c836809e31fd00846d",
++    "backend/app/core/dependencies.py": "34869282e0b1bcb1462b4e8ad62cac25dfbc66a143d2ec715142d542f21a7ed3",
++    "backend/app/core/http.py": "8867f0d75040a2b38bb86121d5922c84632a16ac7a4286b1465b173d802c2706",
++    "backend/app/core/lifecycle.py": "4b65ae536c7f64012028fbc3fdd3e86cb32958fbae14ca5e09f1a393358c222d",
++    "backend/app/core/middleware.py": "22a47b85402ccfa49b1f6f3b29b8c97c21d762a0675d1cb50b3eea5169feb9be",
++    "backend/app/core/rate_limits.py": "d2afac2a2b65ffaaaca8616888fbbd3a0072f21d186eac7af928b616ba635ed1",
++    "backend/app/core/security.py": "3acf311b72c694c1b0050f3954c7c9ae1e63f849fae4eed8195db4a0e77b7343",
++    "backend/app/domains/chat_answers.py": "eb14b954d2d4994e9f55f54a879699d54682a064f317abf329623acb6d8191f2",
++    "backend/app/domains/conversations.py": "c44f85238096297a7d4fb72df1546a73b7f9925f8013a64f56aef4d9e88b4f4b",
++    "backend/app/domains/document_registry.py": "4c6e72662c7264515e2f4b5ce936491d6a10ff358f53e4f2e3d49b39882ccbd3",
++    "backend/app/domains/freellm_beta.py": "c204ed4f089f789ca45abbc8e80ce7cbe6b5741463a15b1acc6f5d3f12e6e966",
++    "backend/app/domains/freellm_quota.py": "af5eb0edfc66004c0e203f8cea7640660fbe042ea9c1e3a68b50737c972fd5c5",
++    "backend/app/domains/identity.py": "af97218739f006331f5891ab09c7b1f61984ebecb2f718512a6303a15c53c202",
++    "backend/app/domains/ingestion.py": "15ced25b18f13a0ef6061dd9a0e8af40e86eba23b7bd55a0681c9b8b1a5c3520",
++    "backend/app/domains/knowledge_bases.py": "f8e92bdc2019016fd52aee2680d5a50bff9e02b1c74ced552ef87e384488fd59",
++    "backend/app/domains/retrieval.py": "e8efe61697e63f628339dd27e421d44f9777cb07ea962f0c87be80cdad27c797",
++    "backend/auth.py": "17595dd1b0d27e77ee839ed30837a41377bcf540e5f30b948a8493945cdba3ba",
++    "backend/config.py": "14d0c75fd9efe2962549466c5ede633763742ab61842afcf4f2c281e53f53893",
++    "backend/database.py": "f798d6fa2fb7b430a13f2ae333ad90b8c371ca49f33da6162e6f4e8b61212a9b",
++    "backend/embeddings.py": "295f7c4443cf7ff87eba8aaaa367c32ba5c91b3f9bc3d720d281099d2b77d0ea",
++    "backend/llm_providers.py": "e0a3392ea9b067438e75602452d12f09db27d0435005670a8f1f121a9dad1859",
++    "backend/main.py": "439fa404d82defd894949ae16ba0d13dfbc0f16a9f80261853181884026c89cc",
++    "backend/provider_privacy.py": "c3f15c7f343d1809c90f7829abd25c904e5b20fba886c7d7dae89c0df092e0c4",
++    "backend/requirements.txt": "d0c7a257e5b57df7af27fa23d3524683d86183df775e8fd3a041f5c7522d5ed0",
++    "backend/services.py": "7749e01222899751e1f3f9dad32a92f233a2163085a4eaebc6e44e09d1381e2b",
++    "infra/beta/oci/Dockerfile": "d82aa637ac4256d2b5eff3c5c52fdb6b0b597a413606dfc577882b62a49a0b40",
++    "infra/beta/oci/Dockerfile.dockerignore": "273c07b125662385dd0461bd5d7dfeb22c4b65bd7c03d60d14a3ebd0b2ab371e",
++    "infra/beta/oci/api.Caddyfile": "68ae50351beb39f842dbea1cf2e31fe6e952af34da783dcc5b595bc7b5210058",
++    "infra/beta/oci/compose.yaml": "a084accd972e0db8ff119b32e66d76071cc8089019ce804639e729a9e4454873",
++    "infra/beta/oci/release.env.example": "010c4932d7f44ee6d46a5a703d327f6e679c9299d16e24ee25c617f0db169f3d",
++    "infra/beta/oci/runtime.env.example": "45dba5a5d7d0df008e544c167bdc45133f37378a6c157c1289c309542026ad4c"
++  },
++  "runtime_archive": "runtime-6ce40ae.tar.gz",
++  "runtime_archive_sha256": "0f90b11e7c83d9de1b8a054c1fde174d64d2849ffc06824a5aeb06314bf19b5e"
++}
+diff --git a/infra/beta/oci/release/wheels.json b/infra/beta/oci/release/wheels.json
+new file mode 100644
+index 0000000..eb66ca7
+--- /dev/null
++++ b/infra/beta/oci/release/wheels.json
+@@ -0,0 +1,1489 @@
++{
++  "target": {
++    "implementation": "CPython",
++    "python": "3.12.16",
++    "os": "Linux",
++    "arch": "aarch64",
++    "glibc": "2.36"
++  },
++  "packages": {
++    "annotated-doc": {
++      "version": "0.0.5",
++      "filename": "annotated_doc-0.0.5-py3-none-any.whl",
++      "sha256": "117bac03a25ede5df5440e855b32d556049ca169ead221505badf432fed4b101",
++      "size": 5302,
++      "url": "https://files.pythonhosted.org/packages/3e/30/e900b21425a860e195f32e37657aa1f7c7f2b1bfb26f03ca209b90933c06/annotated_doc-0.0.5-py3-none-any.whl",
++      "requires_python": ">=3.9",
++      "requires_dist": [],
++      "provides_extra": [],
++      "license_expression": "MIT",
++      "license_classifiers": [],
++      "license_legacy": "",
++      "license_files": [
++        "LICENSE"
++      ],
++      "pypi_vulnerabilities": []
++    },
++    "annotated-types": {
++      "version": "0.8.0",
++      "filename": "annotated_types-0.8.0-py3-none-any.whl",
++      "sha256": "f072f4d804ea359e4eaf198b1af7a8b0943881a87f31bb764f8bf219bb9419e0",
++      "size": 13427,
++      "url": "https://files.pythonhosted.org/packages/99/91/8acff4f5e50511b911bbccb72b8628a49c68ce14148cd9f6431094859a90/annotated_types-0.8.0-py3-none-any.whl",
++      "requires_python": ">=3.10",
++      "requires_dist": [],
++      "provides_extra": [],
++      "license_expression": "MIT",
++      "license_classifiers": [
++        "License :: OSI Approved :: MIT License"
++      ],
++      "license_legacy": "",
++      "license_files": [
++        "LICENSE"
++      ],
++      "pypi_vulnerabilities": []
++    },
++    "anyio": {
++      "version": "4.14.2",
++      "filename": "anyio-4.14.2-py3-none-any.whl",
++      "sha256": "9f505dda5ac9f0c8309b5e8bd445a8c2bf7246f3ce950121e45ea15bc41d1494",
++      "size": 125813,
++      "url": "https://files.pythonhosted.org/packages/da/35/f2287558c17e29fafc8ef3daf819bb9834061cfa43bff8014f7df7f63bdc/anyio-4.14.2-py3-none-any.whl",
++      "requires_python": ">=3.10",
++      "requires_dist": [
++        "exceptiongroup>=1.0.2; python_version < \"3.11\"",
++        "idna>=2.8",
++        "trio>=0.32.0; extra == \"trio\"",
++        "typing_extensions>=4.5; python_version < \"3.13\""
++      ],
++      "provides_extra": [
++        "trio"
++      ],
++      "license_expression": "MIT",
++      "license_classifiers": [],
++      "license_legacy": "",
++      "license_files": [
++        "LICENSE"
++      ],
++      "pypi_vulnerabilities": []
++    },
++    "bcrypt": {
++      "version": "5.0.0",
++      "filename": "bcrypt-5.0.0-cp39-abi3-manylinux_2_34_aarch64.whl",
++      "sha256": "edfcdcedd0d0f05850c52ba3127b1fce70b9f89e0fe5ff16517df7e81fa3cbb8",
++      "size": 275662,
++      "url": "https://files.pythonhosted.org/packages/ac/31/79f11865f8078e192847d2cb526e3fa27c200933c982c5b2869720fa5fce/bcrypt-5.0.0-cp39-abi3-manylinux_2_34_aarch64.whl",
++      "requires_python": ">=3.8",
++      "requires_dist": [
++        "mypy; extra == \"typecheck\"",
++        "pytest!=3.3.0,>=3.2.1; extra == \"tests\""
++      ],
++      "provides_extra": [
++        "tests",
++        "typecheck"
++      ],
++      "license_expression": "",
++      "license_classifiers": [
++        "License :: OSI Approved :: Apache Software License"
++      ],
++      "license_legacy": "Apache-2.0",
++      "license_files": [
++        "LICENSE"
++      ],
++      "pypi_vulnerabilities": []
++    },
++    "certifi": {
++      "version": "2026.7.22",
++      "filename": "certifi-2026.7.22-py3-none-any.whl",
++      "sha256": "62f22742b58a1a33014a2b6b706588a8d7e2a88ae7bd1a6ebe8c992928483775",
++      "size": 136983,
++      "url": "https://files.pythonhosted.org/packages/0b/a7/71ac2cff56fec219ed242bb11b8efb69fcc4bec75db06fb7bfe35de520e6/certifi-2026.7.22-py3-none-any.whl",
++      "requires_python": ">=3.7",
++      "requires_dist": [],
++      "provides_extra": [],
++      "license_expression": "",
++      "license_classifiers": [
++        "License :: OSI Approved :: Mozilla Public License 2.0 (MPL 2.0)"
++      ],
++      "license_legacy": "MPL-2.0",
++      "license_files": [
++        "LICENSE"
++      ],
++      "pypi_vulnerabilities": [
++        "GHSA-6q48-6c7w-9gw2",
++        "PYSEC-2026-4320"
++      ]
++    },
++    "cffi": {
++      "version": "2.1.1",
++      "filename": "cffi-2.1.1-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.whl",
++      "sha256": "68e62fe11f30d5ca8289242866f0a5291402d8529ca2178ab8afc5c9694ae890",
++      "size": 222389,
++      "url": "https://files.pythonhosted.org/packages/44/de/f98430906df1545ffde0d543dd124a7a439bc2cd32b36b9c53f805df7333/cffi-2.1.1-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.whl",
++      "requires_python": ">=3.10",
++      "requires_dist": [
++        "pycparser; implementation_name != \"PyPy\""
++      ],
++      "provides_extra": [],
++      "license_expression": "MIT-0",
++      "license_classifiers": [],
++      "license_legacy": "",
++      "license_files": [
++        "LICENSE"
++      ],
++      "pypi_vulnerabilities": []
++    },
++    "charset-normalizer": {
++      "version": "3.5.1",
++      "filename": "charset_normalizer-3.5.1-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl",
++      "sha256": "4582c27e8c889d64811987b5967fbd3ae0c823fe1fd933b543d55ac20bb475fa",
++      "size": 238530,
++      "url": "https://files.pythonhosted.org/packages/9a/4c/be49ada26b1f0232d57aa89bbebf997a5cc2332a5616b6eca26ff680044d/charset_normalizer-3.5.1-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl",
++      "requires_python": ">=3.7",
++      "requires_dist": [],
++      "provides_extra": [
++        "unicode-backport"
++      ],
++      "license_expression": "",
++      "license_classifiers": [],
++      "license_legacy": "MIT",
++      "license_files": [
++        "LICENSE"
++      ],
++      "pypi_vulnerabilities": []
++    },
++    "click": {
++      "version": "8.5.0",
++      "filename": "click-8.5.0-py3-none-any.whl",
++      "sha256": "255bc9599cf7748b4b1a446ccc735421bd08a2ae529a8b88597d3de5664ee360",
++      "size": 125251,
++      "url": "https://files.pythonhosted.org/packages/58/50/6c0d534c5f134586a8e1ba4e330569e32f057e33372ae556463212fb4cd3/click-8.5.0-py3-none-any.whl",
++      "requires_python": ">=3.10",
++      "requires_dist": [],
++      "provides_extra": [],
++      "license_expression": "BSD-3-Clause",
++      "license_classifiers": [],
++      "license_legacy": "",
++      "license_files": [
++        "LICENSE.txt"
++      ],
++      "pypi_vulnerabilities": []
++    },
++    "cryptography": {
++      "version": "50.0.1",
++      "filename": "cryptography-50.0.1-cp311-abi3-manylinux_2_34_aarch64.whl",
++      "sha256": "e2ca8fd1b6b4b82a1c4cb02841d0837e3c12336c2e24b520ab8ab3b969733d8f",
++      "size": 4730028,
++      "url": "https://files.pythonhosted.org/packages/39/3b/e96c1ef71edef71057c7e3c3d982ce8fda554e0c52d0cc19c18845cde3eb/cryptography-50.0.1-cp311-abi3-manylinux_2_34_aarch64.whl",
++      "requires_python": ">=3.9, !=3.9.0, !=3.9.1",
++      "requires_dist": [
++        "bcrypt>=3.1.5 ; extra == 'ssh'",
++        "cffi>=2.0.0 ; platform_python_implementation != 'PyPy'",
++        "typing-extensions>=4.13.2 ; python_full_version < '3.11'"
++      ],
++      "provides_extra": [
++        "ssh"
++      ],
++      "license_expression": "Apache-2.0 OR BSD-3-Clause",
++      "license_classifiers": [],
++      "license_legacy": "",
++      "license_files": [
++        "LICENSE",
++        "LICENSE.APACHE",
++        "LICENSE.BSD"
++      ],
++      "pypi_vulnerabilities": []
++    },
++    "deprecated": {
++      "version": "1.3.1",
++      "filename": "deprecated-1.3.1-py2.py3-none-any.whl",
++      "sha256": "597bfef186b6f60181535a29fbe44865ce137a5079f295b479886c82729d5f3f",
++      "size": 11298,
++      "url": "https://files.pythonhosted.org/packages/84/d0/205d54408c08b13550c733c4b85429e7ead111c7f0014309637425520a9a/deprecated-1.3.1-py2.py3-none-any.whl",
++      "requires_python": ">=2.7, !=3.0.*, !=3.1.*, !=3.2.*, !=3.3.*",
++      "requires_dist": [
++        "PyTest-Cov; extra == \"dev\"",
++        "PyTest; extra == \"dev\"",
++        "bump2version<1; extra == \"dev\"",
++        "inspect2; python_version < \"3\"",
++        "setuptools; python_version >= \"3.12\" and extra == \"dev\"",
++        "tox; extra == \"dev\"",
++        "wrapt<3,>=1.10"
++      ],
++      "provides_extra": [
++        "dev"
++      ],
++      "license_expression": "",
++      "license_classifiers": [
++        "License :: OSI Approved :: MIT License"
++      ],
++      "license_legacy": "MIT",
++      "license_files": [
++        "LICENSE.rst"
++      ],
++      "pypi_vulnerabilities": []
++    },
++    "dnspython": {
++      "version": "2.8.0",
++      "filename": "dnspython-2.8.0-py3-none-any.whl",
++      "sha256": "01d9bbc4a2d76bf0db7c1f729812ded6d912bd318d3b1cf81d30c0f845dbf3af",
++      "size": 331094,
++      "url": "https://files.pythonhosted.org/packages/ba/5a/18ad964b0086c6e62e2e7500f7edc89e3faa45033c71c1893d34eed2b2de/dnspython-2.8.0-py3-none-any.whl",
++      "requires_python": ">=3.10",
++      "requires_dist": [
++        "aioquic>=1.2.0; extra == 'doq'",
++        "black>=25.1.0; extra == 'dev'",
++        "coverage>=7.0; extra == 'dev'",
++        "cryptography>=45; extra == 'dnssec'",
++        "flake8>=7; extra == 'dev'",
++        "h2>=4.2.0; extra == 'doh'",
++        "httpcore>=1.0.0; extra == 'doh'",
++        "httpx>=0.28.0; extra == 'doh'",
++        "hypercorn>=0.17.0; extra == 'dev'",
++        "idna>=3.10; extra == 'idna'",
++        "mypy>=1.17; extra == 'dev'",
++        "pylint>=3; extra == 'dev'",
++        "pytest-cov>=6.2.0; extra == 'dev'",
++        "pytest>=8.4; extra == 'dev'",
++        "quart-trio>=0.12.0; extra == 'dev'",
++        "sphinx-rtd-theme>=3.0.0; extra == 'dev'",
++        "sphinx>=8.2.0; extra == 'dev'",
++        "trio>=0.30; extra == 'trio'",
++        "twine>=6.1.0; extra == 'dev'",
++        "wheel>=0.45.0; extra == 'dev'",
++        "wmi>=1.5.1; (platform_system == 'Windows') and extra == 'wmi'"
++      ],
++      "provides_extra": [
++        "dev",
++        "dnssec",
++        "doh",
++        "doq",
++        "idna",
++        "trio",
++        "wmi"
++      ],
++      "license_expression": "",
++      "license_classifiers": [
++        "License :: OSI Approved :: ISC License (ISCL)"
++      ],
++      "license_legacy": "ISC",
++      "license_files": [
++        "LICENSE"
++      ],
++      "pypi_vulnerabilities": [
++        "GHSA-45c3-73f7-pv4m",
++        "GHSA-vvf4-9x63-8xvv"
++      ]
++    },
++    "email-validator": {
++      "version": "2.3.0",
++      "filename": "email_validator-2.3.0-py3-none-any.whl",
++      "sha256": "80f13f623413e6b197ae73bb10bf4eb0908faf509ad8362c5edeb0be7fd450b4",
++      "size": 35604,
++      "url": "https://files.pythonhosted.org/packages/de/15/545e2b6cf2e3be84bc1ed85613edd75b8aea69807a71c26f4ca6a9258e82/email_validator-2.3.0-py3-none-any.whl",
++      "requires_python": ">=3.8",
++      "requires_dist": [
++        "dnspython>=2.0.0",
++        "idna>=2.0.0"
++      ],
++      "provides_extra": [],
++      "license_expression": "",
++      "license_classifiers": [
++        "License :: OSI Approved :: The Unlicense (Unlicense)"
++      ],
++      "license_legacy": "Unlicense",
++      "license_files": [
++        "LICENSE"
++      ],
++      "pypi_vulnerabilities": []
++    },
++    "fastapi": {
++      "version": "0.141.1",
++      "filename": "fastapi-0.141.1-py3-none-any.whl",
++      "sha256": "bfb91aa2d334c61cb35ba9a116fc123b3d3df31640b801cf57a7a78ec3f603b3",
++      "size": 131954,
++      "url": "https://files.pythonhosted.org/packages/cb/03/10388a42375ee7e4ac9b94eb2c5c569c8b5795e377e701c9ac3ad63de890/fastapi-0.141.1-py3-none-any.whl",
++      "requires_python": ">=3.10",
++      "requires_dist": [
++        "annotated-doc>=0.0.2",
++        "email-validator>=2.0.0; extra == \"all\"",
++        "email-validator>=2.0.0; extra == \"standard\"",
++        "email-validator>=2.0.0; extra == \"standard-no-fastapi-cloud-cli\"",
++        "fastapi-cli[standard-no-fastapi-cloud-cli]>=0.0.32; extra == \"standard-no-fastapi-cloud-cli\"",
++        "fastapi-cli[standard]>=0.0.32; extra == \"all\"",
++        "fastapi-cli[standard]>=0.0.32; extra == \"standard\"",
++        "fastar>=0.9.0; extra == \"standard\"",
++        "httpx<1.0.0,>=0.23.0; extra == \"all\"",
++        "httpx<1.0.0,>=0.23.0; extra == \"standard\"",
++        "httpx<1.0.0,>=0.23.0; extra == \"standard-no-fastapi-cloud-cli\"",
++        "itsdangerous>=1.1.0; extra == \"all\"",
++        "jinja2>=3.1.5; extra == \"all\"",
++        "jinja2>=3.1.5; extra == \"standard\"",
++        "jinja2>=3.1.5; extra == \"standard-no-fastapi-cloud-cli\"",
++        "pydantic-extra-types>=2.0.0; extra == \"all\"",
++        "pydantic-extra-types>=2.0.0; extra == \"standard\"",
++        "pydantic-extra-types>=2.0.0; extra == \"standard-no-fastapi-cloud-cli\"",
++        "pydantic-settings>=2.0.0; extra == \"all\"",
++        "pydantic-settings>=2.0.0; extra == \"standard\"",
++        "pydantic-settings>=2.0.0; extra == \"standard-no-fastapi-cloud-cli\"",
++        "pydantic>=2.9.0",
++        "python-multipart>=0.0.18; extra == \"all\"",
++        "python-multipart>=0.0.18; extra == \"standard\"",
++        "python-multipart>=0.0.18; extra == \"standard-no-fastapi-cloud-cli\"",
++        "pyyaml>=5.3.1; extra == \"all\"",
++        "starlette>=0.46.0",
++        "typing-extensions>=4.8.0",
++        "typing-inspection>=0.4.2",
++        "uvicorn[standard]>=0.12.0; extra == \"all\"",
++        "uvicorn[standard]>=0.12.0; extra == \"standard\"",
++        "uvicorn[standard]>=0.12.0; extra == \"standard-no-fastapi-cloud-cli\""
++      ],
++      "provides_extra": [
++        "all",
++        "standard",
++        "standard-no-fastapi-cloud-cli"
++      ],
++      "license_expression": "MIT",
++      "license_classifiers": [],
++      "license_legacy": "",
++      "license_files": [
++        "LICENSE"
++      ],
++      "pypi_vulnerabilities": []
++    },
++    "google-auth": {
++      "version": "2.57.0",
++      "filename": "google_auth-2.57.0-py3-none-any.whl",
++      "sha256": "180dafe015cfb62193bea26b677500fab5b9fd51a1e825ebf3ad9b182047ae59",
++      "size": 259728,
++      "url": "https://files.pythonhosted.org/packages/00/f3/8508a702c094af5f6e89773f4dfdeee74913df0f41a02c21b5e7dc3d75cd/google_auth-2.57.0-py3-none-any.whl",
++      "requires_python": ">=3.10",
++      "requires_dist": [
++        "aiohttp<4.0.0,>=3.8.0; python_version < \"3.14\" and extra == \"aiohttp\"",
++        "aiohttp<4.0.0,>=3.8.0; python_version < \"3.14\" and extra == \"testing\"",
++        "aiohttp<4.0.0,>=3.9.0; python_version >= \"3.14\" and extra == \"aiohttp\"",
++        "aiohttp<4.0.0,>=3.9.0; python_version >= \"3.14\" and extra == \"testing\"",
++        "aioresponses; extra == \"testing\"",
++        "cryptography>=38.0.3; python_version < \"3.14\"",
++        "cryptography>=38.0.3; python_version < \"3.14\" and extra == \"cryptography\"",
++        "cryptography>=38.0.3; python_version < \"3.14\" and extra == \"enterprise-cert\"",
++        "cryptography>=38.0.3; python_version < \"3.14\" and extra == \"pyopenssl\"",
++        "cryptography>=41.0.5; python_version >= \"3.14\"",
++        "cryptography>=41.0.5; python_version >= \"3.14\" and extra == \"cryptography\"",
++        "cryptography>=41.0.5; python_version >= \"3.14\" and extra == \"enterprise-cert\"",
++        "cryptography>=41.0.5; python_version >= \"3.14\" and extra == \"pyopenssl\"",
++        "flask; extra == \"testing\"",
++        "freezegun; extra == \"testing\"",
++        "grpcio<2.0.0,>=1.59.0; python_version < \"3.14\" and extra == \"grpc\"",
++        "grpcio<2.0.0,>=1.59.0; python_version < \"3.14\" and extra == \"testing\"",
++        "grpcio<2.0.0,>=1.75.1; python_version >= \"3.14\" and extra == \"grpc\"",
++        "grpcio<2.0.0,>=1.75.1; python_version >= \"3.14\" and extra == \"testing\"",
++        "packaging>=20.0; extra == \"testing\"",
++        "packaging>=20.0; extra == \"urllib3\"",
++        "pyasn1-modules>=0.2.1",
++        "pyjwt>=2.0; extra == \"pyjwt\"",
++        "pyjwt>=2.0; extra == \"testing\"",
++        "pytest-asyncio; extra == \"testing\"",
++        "pytest-cov; extra == \"testing\"",
++        "pytest-localserver; extra == \"testing\"",
++        "pytest; extra == \"testing\"",
++        "pyu2f>=0.1.5; extra == \"reauth\"",
++        "pyu2f>=0.1.5; extra == \"testing\"",
++        "requests<3.0.0,>=2.30.0; extra == \"aiohttp\"",
++        "requests<3.0.0,>=2.30.0; extra == \"requests\"",
++        "requests<3.0.0,>=2.30.0; extra == \"testing\"",
++        "responses; extra == \"testing\"",
++        "rsa<5,>=4.0.0; extra == \"rsa\"",
++        "urllib3<3.0.0,>=1.26.15; extra == \"testing\"",
++        "urllib3<3.0.0,>=1.26.15; extra == \"urllib3\""
++      ],
++      "provides_extra": [
++        "aiohttp",
++        "cryptography",
++        "enterprise-cert",
++        "grpc",
++        "pyjwt",
++        "pyopenssl",
++        "reauth",
++        "requests",
++        "rsa",
++        "testing",
++        "urllib3"
++      ],
++      "license_expression": "",
++      "license_classifiers": [
++        "License :: OSI Approved :: Apache Software License"
++      ],
++      "license_legacy": "Apache 2.0",
++      "license_files": [
++        "LICENSE"
++      ],
++      "pypi_vulnerabilities": []
++    },
++    "h11": {
++      "version": "0.16.0",
++      "filename": "h11-0.16.0-py3-none-any.whl",
++      "sha256": "63cf8bbe7522de3bf65932fda1d9c2772064ffb3dae62d55932da54b31cb6c86",
++      "size": 37515,
++      "url": "https://files.pythonhosted.org/packages/04/4b/29cac41a4d98d144bf5f6d33995617b185d14b22401f75ca86f384e87ff1/h11-0.16.0-py3-none-any.whl",
++      "requires_python": ">=3.8",
++      "requires_dist": [],
++      "provides_extra": [],
++      "license_expression": "",
++      "license_classifiers": [
++        "License :: OSI Approved :: MIT License"
++      ],
++      "license_legacy": "MIT",
++      "license_files": [
++        "LICENSE.txt"
++      ],
++      "pypi_vulnerabilities": []
++    },
++    "httpcore": {
++      "version": "1.0.9",
++      "filename": "httpcore-1.0.9-py3-none-any.whl",
++      "sha256": "2d400746a40668fc9dec9810239072b40b4484b640a8c38fd654a024c7a1bf55",
++      "size": 78784,
++      "url": "https://files.pythonhosted.org/packages/7e/f5/f66802a942d491edb555dd61e3a9961140fd64c90bce1eafd741609d334d/httpcore-1.0.9-py3-none-any.whl",
++      "requires_python": ">=3.8",
++      "requires_dist": [
++        "anyio<5.0,>=4.0; extra == 'asyncio'",
++        "certifi",
++        "h11>=0.16",
++        "h2<5,>=3; extra == 'http2'",
++        "socksio==1.*; extra == 'socks'",
++        "trio<1.0,>=0.22.0; extra == 'trio'"
++      ],
++      "provides_extra": [
++        "asyncio",
++        "http2",
++        "socks",
++        "trio"
++      ],
++      "license_expression": "BSD-3-Clause",
++      "license_classifiers": [
++        "License :: OSI Approved :: BSD License"
++      ],
++      "license_legacy": "",
++      "license_files": [
++        "LICENSE.md"
++      ],
++      "pypi_vulnerabilities": []
++    },
++    "httpcore2": {
++      "version": "2.12.0",
++      "filename": "httpcore2-2.12.0-py3-none-any.whl",
++      "sha256": "7e04258ce01013d7d615e5b910a3b27fac937d7a95038227e79652b4ba3b4ceb",
++      "size": 83074,
++      "url": "https://files.pythonhosted.org/packages/d2/74/d370e55600d9bcfa0d9794b0166126d49291a3d2b20c268fc98c453a4948/httpcore2-2.12.0-py3-none-any.whl",
++      "requires_python": ">=3.10",
++      "requires_dist": [
++        "anyio<5.0,>=4.5.0; extra == 'asyncio'",
++        "h11>=0.16",
++        "h2<5,>=3; extra == 'http2'",
++        "socksio==1.*; extra == 'socks'",
++        "trio<1.0,>=0.33.0; extra == 'trio'",
++        "truststore>=0.10"
++      ],
++      "provides_extra": [
++        "asyncio",
++        "http2",
++        "socks",
++        "trio"
++      ],
++      "license_expression": "BSD-3-Clause",
++      "license_classifiers": [
++        "License :: OSI Approved :: BSD License"
++      ],
++      "license_legacy": "",
++      "license_files": [
++        "LICENSE.md"
++      ],
++      "pypi_vulnerabilities": []
++    },
++    "httpx": {
++      "version": "0.28.1",
++      "filename": "httpx-0.28.1-py3-none-any.whl",
++      "sha256": "d909fcccc110f8c7faf814ca82a9a4d816bc5a6dbfea25d6591d6985b8ba59ad",
++      "size": 73517,
++      "url": "https://files.pythonhosted.org/packages/2a/39/e50c7c3a983047577ee07d2a9e53faf5a69493943ec3f6a384bdc792deb2/httpx-0.28.1-py3-none-any.whl",
++      "requires_python": ">=3.8",
++      "requires_dist": [
++        "anyio",
++        "brotli; (platform_python_implementation == 'CPython') and extra == 'brotli'",
++        "brotlicffi; (platform_python_implementation != 'CPython') and extra == 'brotli'",
++        "certifi",
++        "click==8.*; extra == 'cli'",
++        "h2<5,>=3; extra == 'http2'",
++        "httpcore==1.*",
++        "idna",
++        "pygments==2.*; extra == 'cli'",
++        "rich<14,>=10; extra == 'cli'",
++        "socksio==1.*; extra == 'socks'",
++        "zstandard>=0.18.0; extra == 'zstd'"
++      ],
++      "provides_extra": [
++        "brotli",
++        "cli",
++        "http2",
++        "socks",
++        "zstd"
++      ],
++      "license_expression": "",
++      "license_classifiers": [
++        "License :: OSI Approved :: BSD License"
++      ],
++      "license_legacy": "BSD-3-Clause",
++      "license_files": [
++        "LICENSE.md"
++      ],
++      "pypi_vulnerabilities": []
++    },
++    "httpx2": {
++      "version": "2.12.0",
++      "filename": "httpx2-2.12.0-py3-none-any.whl",
++      "sha256": "cc8b6eecb8661c146b8f89a60e97456ee086e91a784ed31ac450c3a9e613dd36",
++      "size": 95427,
++      "url": "https://files.pythonhosted.org/packages/c8/95/411ba65569158e862368917aaf56597f3e5fa3b91b0502919638465a08f3/httpx2-2.12.0-py3-none-any.whl",
++      "requires_python": ">=3.10",
++      "requires_dist": [
++        "anyio>=4.10; sys_platform != 'emscripten'",
++        "backports-zstd>=1.0.0; (python_version <= '3.13') and extra == 'zstd'",
++        "brotli>=1.2.0; (platform_python_implementation == 'CPython') and extra == 'brotli'",
++        "brotlicffi>=1.2.0.0; (platform_python_implementation != 'CPython') and extra == 'brotli'",
++        "click>=8.4.2; extra == 'cli'",
++        "h2<5,>=3; extra == 'http2'",
++        "httpcore2==2.12.0; sys_platform != 'emscripten'",
++        "httpx2-jsfetch; sys_platform == 'emscripten' and python_version >= '3.12'",
++        "idna>=3.18",
++        "pygments==2.*; extra == 'cli'",
++        "rich<16,>=10; extra == 'cli'",
++        "socksio==1.*; extra == 'socks'",
++        "truststore>=0.10; sys_platform != 'emscripten'",
++        "typing-extensions>=4.5.0; python_version < '3.13'",
++        "wsproto>=1.2; extra == 'ws'"
++      ],
++      "provides_extra": [
++        "brotli",
++        "cli",
++        "http2",
++        "socks",
++        "ws",
++        "zstd"
++      ],
++      "license_expression": "BSD-3-Clause",
++      "license_classifiers": [
++        "License :: OSI Approved :: BSD License"
++      ],
++      "license_legacy": "",
++      "license_files": [
++        "LICENSE.md"
++      ],
++      "pypi_vulnerabilities": []
++    },
++    "idna": {
++      "version": "3.19",
++      "filename": "idna-3.19-py3-none-any.whl",
++      "sha256": "815e7be7a7806d54abb586dc943addc79e8b2ee16915059658cbeff4b1b43bf4",
++      "size": 68550,
++      "url": "https://files.pythonhosted.org/packages/57/b0/0e52c878c53f245edd3a11020f20979b3f490f245af532c7cae3027754b5/idna-3.19-py3-none-any.whl",
++      "requires_python": ">=3.9",
++      "requires_dist": [
++        "coverage >= 7.10.0 ; extra == \"all\"",
++        "hypothesis >= 6.141.1 ; extra == \"all\"",
++        "mypy >= 1.11.2 ; extra == \"all\"",
++        "pytest >= 8.3.2 ; extra == \"all\"",
++        "ruff >= 0.16.0 ; extra == \"all\"",
++        "ty >= 0.0.37 ; extra == \"all\""
++      ],
++      "provides_extra": [
++        "all"
++      ],
++      "license_expression": "BSD-3-Clause",
++      "license_classifiers": [],
++      "license_legacy": "",
++      "license_files": [
++        "LICENSE.md"
++      ],
++      "pypi_vulnerabilities": []
++    },
++    "iniconfig": {
++      "version": "2.3.0",
++      "filename": "iniconfig-2.3.0-py3-none-any.whl",
++      "sha256": "f631c04d2c48c52b84d0d0549c99ff3859c98df65b3101406327ecc7d53fbf12",
++      "size": 7484,
++      "url": "https://files.pythonhosted.org/packages/cb/b1/3846dd7f199d53cb17f49cba7e651e9ce294d8497c8c150530ed11865bb8/iniconfig-2.3.0-py3-none-any.whl",
++      "requires_python": ">=3.10",
++      "requires_dist": [],
++      "provides_extra": [],
++      "license_expression": "MIT",
++      "license_classifiers": [],
++      "license_legacy": "",
++      "license_files": [
++        "LICENSE"
++      ],
++      "pypi_vulnerabilities": []
++    },
++    "jiter": {
++      "version": "0.16.0",
++      "filename": "jiter-0.16.0-cp312-cp312-manylinux_2_17_aarch64.manylinux2014_aarch64.whl",
++      "sha256": "d5bf78d0e05e45cfdd66558893938d59afe3d1b1a824a202039b20e607d25a72",
++      "size": 335826,
++      "url": "https://files.pythonhosted.org/packages/88/6c/59bd309cab4460c54cf1079f3eb7fe7af6a4c895c5c957a53378693bad2b/jiter-0.16.0-cp312-cp312-manylinux_2_17_aarch64.manylinux2014_aarch64.whl",
++      "requires_python": ">=3.9",
++      "requires_dist": [],
++      "provides_extra": [],
++      "license_expression": "MIT",
++      "license_classifiers": [],
++      "license_legacy": "",
++      "license_files": [
++        "LICENSE"
++      ],
++      "pypi_vulnerabilities": []
++    },
++    "limits": {
++      "version": "5.8.0",
++      "filename": "limits-5.8.0-py3-none-any.whl",
++      "sha256": "ae1b008a43eb43073c3c579398bd4eb4c795de60952532dc24720ab45e1ac6b8",
++      "size": 60954,
++      "url": "https://files.pythonhosted.org/packages/b9/98/cb5ca20618d205a09d5bec7591fbc4130369c7e6308d9a676a28ff3ab22c/limits-5.8.0-py3-none-any.whl",
++      "requires_python": ">=3.10",
++      "requires_dist": [
++        "coredis<6,>=3.4.0; extra == 'async-redis'",
++        "deprecated>=1.2",
++        "memcachio>=0.3; extra == 'async-memcached'",
++        "motor<4,>=3; extra == 'async-mongodb'",
++        "packaging>=21",
++        "pymemcache<5.0.0,>3; extra == 'memcached'",
++        "pymongo<5,>4.1; extra == 'mongodb'",
++        "redis!=4.5.2,!=4.5.3,<8.0.0,>3; extra == 'redis'",
++        "redis!=4.5.2,!=4.5.3,>=4.2.0; extra == 'rediscluster'",
++        "typing-extensions",
++        "valkey>=6; extra == 'async-valkey'",
++        "valkey>=6; extra == 'valkey'"
++      ],
++      "provides_extra": [
++        "async-memcached",
++        "async-mongodb",
++        "async-redis",
++        "async-valkey",
++        "memcached",
++        "mongodb",
++        "redis",
++        "rediscluster",
++        "valkey"
++      ],
++      "license_expression": "MIT",
++      "license_classifiers": [
++        "License :: OSI Approved :: MIT License"
++      ],
++      "license_legacy": "",
++      "license_files": [
++        "LICENSE.txt"
++      ],
++      "pypi_vulnerabilities": []
++    },
++    "motor": {
++      "version": "3.7.1",
++      "filename": "motor-3.7.1-py3-none-any.whl",
++      "sha256": "8a63b9049e38eeeb56b4fdd57c3312a6d1f25d01db717fe7d82222393c410298",
++      "size": 74996,
++      "url": "https://files.pythonhosted.org/packages/01/9a/35e053d4f442addf751ed20e0e922476508ee580786546d699b0567c4c67/motor-3.7.1-py3-none-any.whl",
++      "requires_python": ">=3.9",
++      "requires_dist": [
++        "aiohttp; extra == 'docs'",
++        "aiohttp>=3.8.7; extra == 'test'",
++        "cffi>=1.17.0rc1; (python_version == '3.13') and extra == 'test'",
++        "furo==2024.8.6; extra == 'docs'",
++        "mockupdb; extra == 'test'",
++        "pymongo<5.0,>=4.9",
++        "pymongo[aws]<5,>=4.5; extra == 'aws'",
++        "pymongo[encryption]<5,>=4.5; extra == 'encryption'",
++        "pymongo[encryption]<5,>=4.5; extra == 'test'",
++        "pymongo[gssapi]<5,>=4.5; extra == 'gssapi'",
++        "pymongo[ocsp]<5,>=4.5; extra == 'ocsp'",
++        "pymongo[snappy]<5,>=4.5; extra == 'snappy'",
++        "pymongo[zstd]<5,>=4.5; extra == 'zstd'",
++        "pytest-asyncio; extra == 'test'",
++        "pytest>=7; extra == 'test'",
++        "readthedocs-sphinx-search~=0.3; extra == 'docs'",
++        "sphinx-rtd-theme<3,>=2; extra == 'docs'",
++        "sphinx<8,>=5.3; extra == 'docs'",
++        "tornado; extra == 'docs'",
++        "tornado>=5; extra == 'test'"
++      ],
++      "provides_extra": [
++        "aws",
++        "docs",
++        "encryption",
++        "gssapi",
++        "ocsp",
++        "snappy",
++        "test",
++        "zstd"
++      ],
++      "license_expression": "",
++      "license_classifiers": [
++        "License :: OSI Approved :: Apache Software License"
++      ],
++      "license_legacy": "(text in wheel METADATA)",
++      "license_files": [
++        "LICENSE"
++      ],
++      "pypi_vulnerabilities": []
++    },
++    "openai": {
++      "version": "3.6.0",
++      "filename": "openai-3.6.0-py3-none-any.whl",
++      "sha256": "508e2158bf971687f953b62e44b02f207792c815aac306816386d7ba34d37f5f",
++      "size": 1699841,
++      "url": "https://files.pythonhosted.org/packages/a1/94/805b87ecc951c49ec8f247f5e8eb324ab064bd2ad73b6a0e704dd49aa073/openai-3.6.0-py3-none-any.whl",
++      "requires_python": ">=3.10",
++      "requires_dist": [
++        "aiohttp>=3.14.3; extra == 'aiohttp'",
++        "anyio<5,>=4.10.0",
++        "botocore<2,>=1.40.0; extra == 'bedrock'",
++        "httpx2<3,>=2.7.0",
++        "jiter<1,>=0.16.0",
++        "numpy>=1; extra == 'datalib'",
++        "numpy>=2.0.2; extra == 'voice-helpers'",
++        "pandas>=1.2.3; extra == 'datalib'",
++        "pydantic!=2.0.*,!=2.1.*,!=2.2.*,!=2.3.*,<3,>=1.10.13",
++        "sniffio",
++        "sounddevice>=0.5.1; extra == 'voice-helpers'",
++        "typing-extensions<5,>=4.14",
++        "urllib3<3,>=2.7.0; extra == 'bedrock'",
++        "websockets<16,>=13; extra == 'realtime'"
++      ],
++      "provides_extra": [
++        "aiohttp",
++        "bedrock",
++        "datalib",
++        "realtime",
++        "voice-helpers"
++      ],
++      "license_expression": "Apache-2.0",
++      "license_classifiers": [
++        "License :: OSI Approved :: Apache Software License"
++      ],
++      "license_legacy": "",
++      "license_files": [
++        "LICENSE"
++      ],
++      "pypi_vulnerabilities": []
++    },
++    "packaging": {
++      "version": "26.3",
++      "filename": "packaging-26.3-py3-none-any.whl",
++      "sha256": "d7193f7c8e4e93f444fde0262bf90af30e16fa0ad0ad44cb553c87339b23cd1c",
++      "size": 129956,
++      "url": "https://files.pythonhosted.org/packages/63/34/ba1c580383c9eada3711951fef0795c80b829a078d72188184bcab9dd527/packaging-26.3-py3-none-any.whl",
++      "requires_python": ">=3.9",
++      "requires_dist": [],
++      "provides_extra": [],
++      "license_expression": "Apache-2.0 OR BSD-2-Clause",
++      "license_classifiers": [],
++      "license_legacy": "",
++      "license_files": [
++        "LICENSE",
++        "LICENSE.APACHE",
++        "LICENSE.BSD"
++      ],
++      "pypi_vulnerabilities": []
++    },
++    "passlib": {
++      "version": "1.7.4",
++      "filename": "passlib-1.7.4-py2.py3-none-any.whl",
++      "sha256": "aa6bca462b8d8bda89c70b382f0c298a20b5560af6cbfa2dce410c0a2fb669f1",
++      "size": 525554,
++      "url": "https://files.pythonhosted.org/packages/3b/a4/ab6b7589382ca3df236e03faa71deac88cae040af60c071a78d254a62172/passlib-1.7.4-py2.py3-none-any.whl",
++      "requires_python": "",
++      "requires_dist": [
++        "argon2-cffi (>=18.2.0) ; extra == 'argon2'",
++        "bcrypt (>=3.1.0) ; extra == 'bcrypt'",
++        "cloud-sptheme (>=1.10.1) ; extra == 'build_docs'",
++        "cryptography ; extra == 'totp'",
++        "sphinx (>=1.6) ; extra == 'build_docs'",
++        "sphinxcontrib-fulltoc (>=1.2.0) ; extra == 'build_docs'"
++      ],
++      "provides_extra": [
++        "argon2",
++        "bcrypt",
++        "build_docs",
++        "totp"
++      ],
++      "license_expression": "",
++      "license_classifiers": [],
++      "license_legacy": "BSD",
++      "license_files": [],
++      "pypi_vulnerabilities": []
++    },
++    "pluggy": {
++      "version": "1.6.0",
++      "filename": "pluggy-1.6.0-py3-none-any.whl",
++      "sha256": "e920276dd6813095e9377c0bc5566d94c932c33b27a3e3945d8389c374dd4746",
++      "size": 20538,
++      "url": "https://files.pythonhosted.org/packages/54/20/4d324d65cc6d9205fabedc306948156824eb9f0ee1633355a8f7ec5c66bf/pluggy-1.6.0-py3-none-any.whl",
++      "requires_python": ">=3.9",
++      "requires_dist": [
++        "coverage; extra == \"testing\"",
++        "pre-commit; extra == \"dev\"",
++        "pytest-benchmark; extra == \"testing\"",
++        "pytest; extra == \"testing\"",
++        "tox; extra == \"dev\""
++      ],
++      "provides_extra": [
++        "dev",
++        "testing"
++      ],
++      "license_expression": "",
++      "license_classifiers": [
++        "License :: OSI Approved :: MIT License"
++      ],
++      "license_legacy": "MIT",
++      "license_files": [
++        "LICENSE"
++      ],
++      "pypi_vulnerabilities": []
++    },
++    "pyasn1": {
++      "version": "0.6.4",
++      "filename": "pyasn1-0.6.4-py3-none-any.whl",
++      "sha256": "deda9277cfd454080ec40b207fb6df82206a3a2688735233cdcd8d3d565f088b",
++      "size": 84410,
++      "url": "https://files.pythonhosted.org/packages/9a/3b/6163796d69c3977d1e4287bea4a6979161cbbdd170ebb430511e8e1999ce/pyasn1-0.6.4-py3-none-any.whl",
++      "requires_python": ">=3.8",
++      "requires_dist": [],
++      "provides_extra": [],
++      "license_expression": "",
++      "license_classifiers": [],
++      "license_legacy": "BSD-2-Clause",
++      "license_files": [
++        "LICENSE.rst"
++      ],
++      "pypi_vulnerabilities": [
++        "GHSA-2qm8-x737-gmw5",
++        "GHSA-9m75-vc3g-4x39",
++        "GHSA-fm9c-5rcf-2q5p",
++        "GHSA-mm57-4v3p-rchx"
++      ]
++    },
++    "pyasn1-modules": {
++      "version": "0.4.2",
++      "filename": "pyasn1_modules-0.4.2-py3-none-any.whl",
++      "sha256": "29253a9207ce32b64c3ac6600edc75368f98473906e8fd1043bd6b5b1de2c14a",
++      "size": 181259,
++      "url": "https://files.pythonhosted.org/packages/47/8d/d529b5d697919ba8c11ad626e835d4039be708a35b0d22de83a269a6682c/pyasn1_modules-0.4.2-py3-none-any.whl",
++      "requires_python": ">=3.8",
++      "requires_dist": [
++        "pyasn1<0.7.0,>=0.6.1"
++      ],
++      "provides_extra": [],
++      "license_expression": "",
++      "license_classifiers": [
++        "License :: OSI Approved :: BSD License"
++      ],
++      "license_legacy": "BSD",
++      "license_files": [
++        "LICENSE.txt"
++      ],
++      "pypi_vulnerabilities": []
++    },
++    "pycparser": {
++      "version": "3.0",
++      "filename": "pycparser-3.0-py3-none-any.whl",
++      "sha256": "b727414169a36b7d524c1c3e31839a521725078d7b2ff038656844266160a992",
++      "size": 48172,
++      "url": "https://files.pythonhosted.org/packages/0c/c3/44f3fbbfa403ea2a7c779186dc20772604442dde72947e7d01069cbe98e3/pycparser-3.0-py3-none-any.whl",
++      "requires_python": ">=3.10",
++      "requires_dist": [],
++      "provides_extra": [],
++      "license_expression": "BSD-3-Clause",
++      "license_classifiers": [],
++      "license_legacy": "",
++      "license_files": [
++        "LICENSE"
++      ],
++      "pypi_vulnerabilities": []
++    },
++    "pydantic": {
++      "version": "2.13.5",
++      "filename": "pydantic-2.13.5-py3-none-any.whl",
++      "sha256": "346a034f080da3755d8e9cb5e00e8b07de1d39e4f6e2c87d8ab7cafa0b269a73",
++      "size": 472589,
++      "url": "https://files.pythonhosted.org/packages/eb/47/c95ffc2009878c7aac0c5e08528022dcb885933252a88b5f170058014464/pydantic-2.13.5-py3-none-any.whl",
++      "requires_python": ">=3.9",
++      "requires_dist": [
++        "annotated-types>=0.6.0",
++        "email-validator>=2.0.0; extra == 'email'",
++        "pydantic-core==2.46.5",
++        "typing-extensions>=4.14.1",
++        "typing-inspection>=0.4.2",
++        "tzdata; (python_version >= '3.9' and platform_system == 'Windows') and extra == 'timezone'"
++      ],
++      "provides_extra": [
++        "email",
++        "timezone"
++      ],
++      "license_expression": "MIT",
++      "license_classifiers": [],
++      "license_legacy": "",
++      "license_files": [
++        "LICENSE"
++      ],
++      "pypi_vulnerabilities": []
++    },
++    "pydantic-core": {
++      "version": "2.46.5",
++      "filename": "pydantic_core-2.46.5-cp312-cp312-manylinux_2_17_aarch64.manylinux2014_aarch64.whl",
++      "sha256": "4fdc8b93a41521988916eeaa271173fcca7fa0803d62f87675aac8dcec1c8e29",
++      "size": 1951772,
++      "url": "https://files.pythonhosted.org/packages/09/f0/2a8ce3849e299d44e2d2c196b6082643a3235565a735cb51db7a6261f614/pydantic_core-2.46.5-cp312-cp312-manylinux_2_17_aarch64.manylinux2014_aarch64.whl",
++      "requires_python": ">=3.9",
++      "requires_dist": [
++        "typing-extensions>=4.14.1"
++      ],
++      "provides_extra": [],
++      "license_expression": "MIT",
++      "license_classifiers": [],
++      "license_legacy": "",
++      "license_files": [
++        "LICENSE"
++      ],
++      "pypi_vulnerabilities": []
++    },
++    "pygments": {
++      "version": "2.21.0",
++      "filename": "pygments-2.21.0-py3-none-any.whl",
++      "sha256": "2363c69b61c4a97c838da3b130dcd6468f4848992b21a82f2a63ec34377137d9",
++      "size": 1250147,
++      "url": "https://files.pythonhosted.org/packages/71/46/17f022dd3e953bf20a04a028a21ec746d942f8d2af30fa0f124fa0e6a684/pygments-2.21.0-py3-none-any.whl",
++      "requires_python": ">=3.9",
++      "requires_dist": [
++        "colorama>=0.4.6; extra == 'windows-terminal'"
++      ],
++      "provides_extra": [
++        "plugins",
++        "windows-terminal"
++      ],
++      "license_expression": "BSD-2-Clause",
++      "license_classifiers": [],
++      "license_legacy": "",
++      "license_files": [
++        "AUTHORS",
++        "LICENSE"
++      ],
++      "pypi_vulnerabilities": []
++    },
++    "pyjwt": {
++      "version": "2.13.0",
++      "filename": "pyjwt-2.13.0-py3-none-any.whl",
++      "sha256": "66adcc2aff09b3f1bbd95fc1e1577df8ac8723c978552fd43304c8a290ac5728",
++      "size": 31274,
++      "url": "https://files.pythonhosted.org/packages/a3/5e/ecf12fdb62546d64385c158514e9b2b671f7832108ef2ecd2020ce0af2d1/pyjwt-2.13.0-py3-none-any.whl",
++      "requires_python": ">=3.9",
++      "requires_dist": [
++        "cryptography>=3.4.0; extra == \"crypto\"",
++        "typing_extensions>=4.0; python_version < \"3.11\""
++      ],
++      "provides_extra": [
++        "crypto"
++      ],
++      "license_expression": "MIT",
++      "license_classifiers": [],
++      "license_legacy": "",
++      "license_files": [
++        "AUTHORS.rst",
++        "LICENSE"
++      ],
++      "pypi_vulnerabilities": [
++        "GHSA-2gx3-rcp4-g85q",
++        "GHSA-42vr-xj54-vc7v",
++        "GHSA-8wjv-2p76-3863",
++        "GHSA-9j54-fg26-wv3r",
++        "GHSA-9v7f-9g4p-ffgj",
++        "GHSA-ffc3-869f-jxw9",
++        "GHSA-gvp8-978c-rx2q",
++        "GHSA-hxm8-2xgr-2p9m",
++        "GHSA-jwrc-g2q2-pq5p",
++        "GHSA-p4g4-x82p-q773",
++        "GHSA-pxh4-856f-4h89",
++        "GHSA-r6x4-923q-g947",
++        "GHSA-w2cx-738m-mc7w",
++        "GHSA-w6j9-cwv2-h6wq",
++        "GHSA-x33g-cr3x-6449",
++        "PYSEC-2026-4140",
++        "PYSEC-2026-4141",
++        "PYSEC-2026-4142",
++        "PYSEC-2026-4143",
++        "PYSEC-2026-4144",
++        "PYSEC-2026-4145",
++        "PYSEC-2026-4146",
++        "PYSEC-2026-4147",
++        "PYSEC-2026-4148",
++        "PYSEC-2026-4149",
++        "PYSEC-2026-4150",
++        "PYSEC-2026-4151",
++        "PYSEC-2026-4152",
++        "PYSEC-2026-4183"
++      ]
++    },
++    "pymongo": {
++      "version": "4.17.0",
++      "filename": "pymongo-4.17.0-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl",
++      "sha256": "37a8385c29881b43eab31f584100fa0eaddedd5607adf010147ba1810118be90",
++      "size": 1798044,
++      "url": "https://files.pythonhosted.org/packages/95/ee/149b0d4b1a11c38bff6f14c23d5814c9b0843fd6dc38ad40596bdb1a62d2/pymongo-4.17.0-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl",
++      "requires_python": ">=3.9",
++      "requires_dist": [
++        "backports-zstd>=1.0.0; (python_version < '3.14') and extra == 'zstd'",
++        "certifi>=2023.7.22; (os_name == 'nt' or sys_platform == 'darwin') and extra == 'encryption'",
++        "certifi>=2023.7.22; (os_name == 'nt' or sys_platform == 'darwin') and extra == 'ocsp'",
++        "cryptography>=42.0.0; extra == 'ocsp'",
++        "dnspython<3.0.0,>=2.6.1",
++        "furo==2025.12.19; extra == 'docs'",
++        "importlib-metadata>=7.0; (python_version < '3.13') and extra == 'test'",
++        "pykerberos>=1.2.4; (os_name != 'nt') and extra == 'gssapi'",
++        "pymongo-auth-aws<2.0.0,>=1.1.0; extra == 'aws'",
++        "pymongo-auth-aws<2.0.0,>=1.1.0; extra == 'encryption'",
++        "pymongocrypt<2.0.0,>=1.13.0; extra == 'encryption'",
++        "pyopenssl>=23.2.0; extra == 'ocsp'",
++        "pytest-asyncio>=0.24.0; extra == 'test'",
++        "pytest>=8.2; extra == 'test'",
++        "python-snappy>=0.6.0; extra == 'snappy'",
++        "readthedocs-sphinx-search~=0.3; extra == 'docs'",
++        "requests<3.0,>=2.23.0; extra == 'ocsp'",
++        "service-identity>=23.1.0; extra == 'ocsp'",
++        "sphinx-autobuild>=2020.9.1; extra == 'docs'",
++        "sphinx-rtd-theme<4,>=2; extra == 'docs'",
++        "sphinx<9,>=5.3; extra == 'docs'",
++        "sphinxcontrib-shellcheck<2,>=1; extra == 'docs'",
++        "winkerberos>=0.5.0; (os_name == 'nt') and extra == 'gssapi'"
++      ],
++      "provides_extra": [
++        "aws",
++        "docs",
++        "encryption",
++        "gssapi",
++        "ocsp",
++        "snappy",
++        "test",
++        "zstd"
++      ],
++      "license_expression": "Apache-2.0",
++      "license_classifiers": [],
++      "license_legacy": "",
++      "license_files": [
++        "LICENSE"
++      ],
++      "pypi_vulnerabilities": [
++        "GHSA-8fvv-fgr5-f8ch",
++        "GHSA-98qm-wvgf-w4cf",
++        "GHSA-qx36-8mw2-4r3x",
++        "GHSA-v4x9-3549-crwv",
++        "GHSA-vp6j-j7w5-5xjj",
++        "PYSEC-2026-4294",
++        "PYSEC-2026-4295",
++        "PYSEC-2026-4296",
++        "PYSEC-2026-4297"
++      ]
++    },
++    "pypdf": {
++      "version": "6.16.2",
++      "filename": "pypdf-6.16.2-py3-none-any.whl",
++      "sha256": "c8b09a59399062fb45a1b8156c18a787a10a3dae03ac9674397a226712c94604",
++      "size": 385060,
++      "url": "https://files.pythonhosted.org/packages/13/f1/a2da3b55acd4ab737bf728c97edaaed5ec1d3c1236acb639dcdfa97e42c7/pypdf-6.16.2-py3-none-any.whl",
++      "requires_python": ">=3.9",
++      "requires_dist": [
++        "Pillow>=8.0.0 ; extra == \"full\"",
++        "Pillow>=8.0.0 ; extra == \"image\"",
++        "PyCryptodome ; extra == \"cryptodome\"",
++        "arabic-reshaper ; extra == \"full\"",
++        "arabic-reshaper ; extra == \"rtl-text\"",
++        "cryptography>3.0 ; extra == \"crypto\"",
++        "cryptography>3.0 ; extra == \"full\"",
++        "flit ; extra == \"dev\"",
++        "fonttools ; extra == \"fonts\"",
++        "fonttools ; extra == \"full\"",
++        "myst_parser ; extra == \"docs\"",
++        "pip-tools ; extra == \"dev\"",
++        "pre-commit ; extra == \"dev\"",
++        "pytest-cov ; extra == \"dev\"",
++        "pytest-socket ; extra == \"dev\"",
++        "pytest-timeout ; extra == \"dev\"",
++        "pytest-xdist ; extra == \"dev\"",
++        "python-bidi ; extra == \"full\"",
++        "python-bidi ; extra == \"rtl-text\"",
++        "sphinx ; extra == \"docs\"",
++        "sphinx_rtd_theme ; extra == \"docs\"",
++        "typing_extensions >= 4.0; python_version < '3.11'",
++        "wheel ; extra == \"dev\""
++      ],
++      "provides_extra": [
++        "crypto",
++        "cryptodome",
++        "dev",
++        "docs",
++        "fonts",
++        "full",
++        "image",
++        "rtl-text"
++      ],
++      "license_expression": "BSD-3-Clause",
++      "license_classifiers": [],
++      "license_legacy": "",
++      "license_files": [
++        "LICENSE"
++      ],
++      "pypi_vulnerabilities": [
++        "GHSA-39mj-jf6j-2qj3",
++        "GHSA-42gh-23hr-vphw",
++        "GHSA-4vqv-7265-gm2w",
++        "GHSA-5849-834g-hvw5",
++        "GHSA-5hx5-vpf9-5wcv",
++        "GHSA-5jq2-8x83-x246",
++        "GHSA-62m5-6wh8-28x7",
++        "GHSA-6c7f-9265-g8fw",
++        "GHSA-6vvc-x485-93v7",
++        "GHSA-7mh2-4gg2-979f",
++        "GHSA-9mx8-4j7g-633p",
++        "GHSA-cgf9-327m-v77c",
++        "GHSA-cggf-277g-3q54",
++        "GHSA-f54x-cmq8-qg57",
++        "GHSA-fp3h-c4fm-7vvf",
++        "GHSA-g9cg-prrw-2r8q",
++        "GHSA-gmh7-3g9r-mjh5",
++        "GHSA-jr96-gvgh-j3r4",
++        "GHSA-jw7q-gvrg-4vj3",
++        "GHSA-mfr5-77xh-9j7h",
++        "GHSA-php9-fj8v-98fj",
++        "GHSA-qfv9-64jg-mh7p",
++        "GHSA-qv6h-rv94-w285",
++        "GHSA-v247-6f48-mgcj",
++        "GHSA-w23x-9jrw-r45c",
++        "GHSA-x3rh-gjgm-fmqc",
++        "PYSEC-2026-4153",
++        "PYSEC-2026-4154",
++        "PYSEC-2026-4155",
++        "PYSEC-2026-4156",
++        "PYSEC-2026-4157",
++        "PYSEC-2026-4158",
++        "PYSEC-2026-4159",
++        "PYSEC-2026-4160"
++      ]
++    },
++    "pytest": {
++      "version": "9.1.1",
++      "filename": "pytest-9.1.1-py3-none-any.whl",
++      "sha256": "37a86b45efb9a47a61a36449063e8e18d0cab3161329fc099eb21783169c4f0c",
++      "size": 386536,
++      "url": "https://files.pythonhosted.org/packages/24/25/1de2678b631f5a49215c6c96fff41ba892b0a34df68d6d80292b1b48aa7f/pytest-9.1.1-py3-none-any.whl",
++      "requires_python": ">=3.10",
++      "requires_dist": [
++        "argcomplete; extra == \"dev\"",
++        "attrs>=19.2; extra == \"dev\"",
++        "colorama>=0.4; sys_platform == \"win32\"",
++        "exceptiongroup>=1; python_version < \"3.11\"",
++        "hypothesis>=3.56; extra == \"dev\"",
++        "iniconfig>=1.0.1",
++        "mock; extra == \"dev\"",
++        "packaging>=22",
++        "pluggy<2,>=1.5",
++        "pygments>=2.7.2",
++        "requests; extra == \"dev\"",
++        "setuptools; extra == \"dev\"",
++        "tomli>=1; python_version < \"3.11\"",
++        "xmlschema; extra == \"dev\""
++      ],
++      "provides_extra": [
++        "dev"
++      ],
++      "license_expression": "MIT",
++      "license_classifiers": [],
++      "license_legacy": "",
++      "license_files": [
++        "LICENSE"
++      ],
++      "pypi_vulnerabilities": []
++    },
++    "python-dotenv": {
++      "version": "1.2.3",
++      "filename": "python_dotenv-1.2.3-py3-none-any.whl",
++      "sha256": "904552145e8bfed22162c09dab1c2b9b54fefa7b23ba780f4f26ca0316b0f0d9",
++      "size": 22780,
++      "url": "https://files.pythonhosted.org/packages/0d/17/c5c6b53ddc18f297992099b3d9ec16c855c0ccc83263a21fe4d1c625ec6c/python_dotenv-1.2.3-py3-none-any.whl",
++      "requires_python": ">=3.10",
++      "requires_dist": [
++        "click>=5.0; extra == \"cli\""
++      ],
++      "provides_extra": [
++        "cli"
++      ],
++      "license_expression": "",
++      "license_classifiers": [],
++      "license_legacy": "BSD-3-Clause",
++      "license_files": [
++        "LICENSE"
++      ],
++      "pypi_vulnerabilities": []
++    },
++    "python-multipart": {
++      "version": "0.0.32",
++      "filename": "python_multipart-0.0.32-py3-none-any.whl",
++      "sha256": "ff6d3f776f16878c894e52e107296ffc890e913c611b1a4ec6c44e2821fe2e23",
++      "size": 30042,
++      "url": "https://files.pythonhosted.org/packages/e1/04/e8135ebd1ad02c56ec633277529b2602ff99ff634be76cdba5744cf554fd/python_multipart-0.0.32-py3-none-any.whl",
++      "requires_python": ">=3.10",
++      "requires_dist": [],
++      "provides_extra": [],
++      "license_expression": "Apache-2.0",
++      "license_classifiers": [
++        "License :: OSI Approved :: Apache Software License"
++      ],
++      "license_legacy": "",
++      "license_files": [
++        "LICENSE.txt"
++      ],
++      "pypi_vulnerabilities": []
++    },
++    "requests": {
++      "version": "2.34.2",
++      "filename": "requests-2.34.2-py3-none-any.whl",
++      "sha256": "2a0d60c172f83ac6ab31e4554906c0f3b3588d37b5cb939b1c061f4907e278e0",
++      "size": 73075,
++      "url": "https://files.pythonhosted.org/packages/a0/f4/c67b0b3f1b9245e8d266f0f112c500d50e5b4e83cb6f3b71b6528104182a/requests-2.34.2-py3-none-any.whl",
++      "requires_python": ">=3.10",
++      "requires_dist": [
++        "PySocks!=1.5.7,>=1.5.6; extra == \"socks\"",
++        "certifi>=2023.5.7",
++        "chardet<8,>=3.0.2; extra == \"use-chardet-on-py3\"",
++        "charset_normalizer<4,>=2",
++        "idna<4,>=2.5",
++        "urllib3<3,>=1.26"
++      ],
++      "provides_extra": [
++        "security",
++        "socks",
++        "use-chardet-on-py3"
++      ],
++      "license_expression": "",
++      "license_classifiers": [
++        "License :: OSI Approved :: Apache Software License"
++      ],
++      "license_legacy": "Apache-2.0",
++      "license_files": [
++        "LICENSE",
++        "NOTICE"
++      ],
++      "pypi_vulnerabilities": []
++    },
++    "slowapi": {
++      "version": "0.1.10",
++      "filename": "slowapi-0.1.10-py3-none-any.whl",
++      "sha256": "3acb61561dc9d687e3d3669362ff6a439de9ba44e2fed3a9c165da26b4b83e28",
++      "size": 14921,
++      "url": "https://files.pythonhosted.org/packages/c4/8b/1d359f38706b4097d9a943bf8bd22599f537de4cbaff1e622d3e3936e164/slowapi-0.1.10-py3-none-any.whl",
++      "requires_python": ">=3.7,<4.0",
++      "requires_dist": [
++        "limits (>=2.3)",
++        "redis (>=3.4.1,<4.0.0) ; extra == \"redis\""
++      ],
++      "provides_extra": [
++        "redis"
++      ],
++      "license_expression": "",
++      "license_classifiers": [
++        "License :: OSI Approved :: MIT License"
++      ],
++      "license_legacy": "MIT",
++      "license_files": [],
++      "pypi_vulnerabilities": []
++    },
++    "sniffio": {
++      "version": "1.3.1",
++      "filename": "sniffio-1.3.1-py3-none-any.whl",
++      "sha256": "2f6da418d1f1e0fddd844478f41680e794e6051915791a034ff65e5f100525a2",
++      "size": 10235,
++      "url": "https://files.pythonhosted.org/packages/e9/44/75a9c9421471a6c4805dbf2356f7c181a29c1879239abab1ea2cc8f38b40/sniffio-1.3.1-py3-none-any.whl",
++      "requires_python": ">=3.7",
++      "requires_dist": [],
++      "provides_extra": [],
++      "license_expression": "",
++      "license_classifiers": [
++        "License :: OSI Approved :: MIT License",
++        "License :: OSI Approved :: Apache Software License"
++      ],
++      "license_legacy": "MIT OR Apache-2.0",
++      "license_files": [],
++      "pypi_vulnerabilities": []
++    },
++    "starlette": {
++      "version": "1.6.0",
++      "filename": "starlette-1.6.0-py3-none-any.whl",
++      "sha256": "a86dd39d14bb45f85a3d18525215a9ef0cfd1f192ac793220e72598c90335f0c",
++      "size": 75969,
++      "url": "https://files.pythonhosted.org/packages/c8/cb/6a6a47d5b464bd08695d254f3da6e7986cc70c9fa5d778eda57538edfe56/starlette-1.6.0-py3-none-any.whl",
++      "requires_python": ">=3.10",
++      "requires_dist": [
++        "anyio<5,>=3.6.2",
++        "httpx2>=2.0.0; extra == 'full'",
++        "httpx<0.29.0,>=0.27.0; extra == 'full'",
++        "itsdangerous; extra == 'full'",
++        "jinja2; extra == 'full'",
++        "python-multipart>=0.0.18; extra == 'full'",
++        "pyyaml; extra == 'full'",
++        "typing-extensions>=4.10.0; python_version < '3.13'"
++      ],
++      "provides_extra": [
++        "full"
++      ],
++      "license_expression": "BSD-3-Clause",
++      "license_classifiers": [],
++      "license_legacy": "",
++      "license_files": [
++        "LICENSE.md"
++      ],
++      "pypi_vulnerabilities": []
++    },
++    "truststore": {
++      "version": "0.10.4",
++      "filename": "truststore-0.10.4-py3-none-any.whl",
++      "sha256": "adaeaecf1cbb5f4de3b1959b42d41f6fab57b2b1666adb59e89cb0b53361d981",
++      "size": 18660,
++      "url": "https://files.pythonhosted.org/packages/19/97/56608b2249fe206a67cd573bc93cd9896e1efb9e98bce9c163bcdc704b88/truststore-0.10.4-py3-none-any.whl",
++      "requires_python": ">= 3.10",
++      "requires_dist": [],
++      "provides_extra": [],
++      "license_expression": "MIT",
++      "license_classifiers": [],
++      "license_legacy": "",
++      "license_files": [
++        "LICENSE"
++      ],
++      "pypi_vulnerabilities": []
++    },
++    "typing-extensions": {
++      "version": "4.16.0",
++      "filename": "typing_extensions-4.16.0-py3-none-any.whl",
++      "sha256": "481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8",
++      "size": 45571,
++      "url": "https://files.pythonhosted.org/packages/49/d3/b8441a820a491ddfc024b0b0cf0393375b75ea13866d9c66727e54c2fc80/typing_extensions-4.16.0-py3-none-any.whl",
++      "requires_python": ">=3.9",
++      "requires_dist": [],
++      "provides_extra": [],
++      "license_expression": "PSF-2.0",
++      "license_classifiers": [],
++      "license_legacy": "",
++      "license_files": [
++        "LICENSE"
++      ],
++      "pypi_vulnerabilities": []
++    },
++    "typing-inspection": {
++      "version": "0.4.4",
++      "filename": "typing_inspection-0.4.4-py3-none-any.whl",
++      "sha256": "65b8397ba37ccbce054456aaccddfc91e6e3083c92824df348d96ca832f3f147",
++      "size": 14750,
++      "url": "https://files.pythonhosted.org/packages/67/81/4add07e5172b7ac40d8ed5ff580409a7801a4fe26d529bdd915401dabfbe/typing_inspection-0.4.4-py3-none-any.whl",
++      "requires_python": ">=3.10",
++      "requires_dist": [
++        "typing-extensions>=4.15.0"
++      ],
++      "provides_extra": [],
++      "license_expression": "MIT",
++      "license_classifiers": [],
++      "license_legacy": "",
++      "license_files": [
++        "LICENSE"
++      ],
++      "pypi_vulnerabilities": []
++    },
++    "urllib3": {
++      "version": "2.7.0",
++      "filename": "urllib3-2.7.0-py3-none-any.whl",
++      "sha256": "9fb4c81ebbb1ce9531cce37674bbc6f1360472bc18ca9a553ede278ef7276897",
++      "size": 131087,
++      "url": "https://files.pythonhosted.org/packages/7f/3e/5db95bcf282c52709639744ca2a8b149baccf648e39c8cc87553df9eae0c/urllib3-2.7.0-py3-none-any.whl",
++      "requires_python": ">=3.10",
++      "requires_dist": [
++        "backports-zstd>=1.0.0; (python_version < '3.14') and extra == 'zstd'",
++        "brotli>=1.2.0; (platform_python_implementation == 'CPython') and extra == 'brotli'",
++        "brotlicffi>=1.2.0.0; (platform_python_implementation != 'CPython') and extra == 'brotli'",
++        "h2<5,>=4; extra == 'h2'",
++        "pysocks!=1.5.7,<2.0,>=1.5.6; extra == 'socks'"
++      ],
++      "provides_extra": [
++        "brotli",
++        "h2",
++        "socks",
++        "zstd"
++      ],
++      "license_expression": "MIT",
++      "license_classifiers": [],
++      "license_legacy": "",
++      "license_files": [
++        "LICENSE.txt"
++      ],
++      "pypi_vulnerabilities": [
++        "GHSA-8988-9cw3-xx77",
++        "GHSA-gh4c-6fx4-qh6g",
++        "GHSA-vxq7-64xx-v4gw",
++        "PYSEC-2026-4175",
++        "PYSEC-2026-4176",
++        "PYSEC-2026-4177"
++      ]
++    },
++    "uvicorn": {
++      "version": "0.52.4",
++      "filename": "uvicorn-0.52.4-py3-none-any.whl",
++      "sha256": "f86e41a149d7d05a9969337e3946a9c171c06a5d42680896daaba624aeac8da1",
++      "size": 79871,
++      "url": "https://files.pythonhosted.org/packages/f1/79/4a20b54ab0491485ccd8c077db2d39187c7f12b3e15485d38a7be37c81b4/uvicorn-0.52.4-py3-none-any.whl",
++      "requires_python": ">=3.10",
++      "requires_dist": [
++        "click>=7.0",
++        "h11>=0.8",
++        "httptools>=0.8.0; extra == 'standard'",
++        "python-dotenv>=0.13; extra == 'standard'",
++        "pyyaml>=5.1; extra == 'standard'",
++        "typing-extensions>=4.0; python_version < '3.11'",
++        "uvloop>=0.15.1; (sys_platform != 'win32' and (sys_platform != 'cygwin' and platform_python_implementation != 'PyPy')) and extra == 'standard'",
++        "watchfiles>=0.20; extra == 'standard'",
++        "websockets>=13.0; extra == 'standard'"
++      ],
++      "provides_extra": [
++        "standard"
++      ],
++      "license_expression": "BSD-3-Clause",
++      "license_classifiers": [],
++      "license_legacy": "",
++      "license_files": [
++        "LICENSE.md"
++      ],
++      "pypi_vulnerabilities": []
++    },
++    "wrapt": {
++      "version": "2.4.0",
++      "filename": "wrapt-2.4.0-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl",
++      "sha256": "39cd68df4dff79f5336f9c745c06259d204bcb42d504040c9c91eac9e2abb39c",
++      "size": 229004,
++      "url": "https://files.pythonhosted.org/packages/08/75/c8dfba5e0caf17cd0718a0cbbe76cb85e637a2d65183fb728232419f6fca/wrapt-2.4.0-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl",
++      "requires_python": ">=3.9",
++      "requires_dist": [
++        "pytest; extra == \"dev\"",
++        "setuptools; extra == \"dev\""
++      ],
++      "provides_extra": [
++        "dev"
++      ],
++      "license_expression": "BSD-2-Clause",
++      "license_classifiers": [],
++      "license_legacy": "",
++      "license_files": [
++        "LICENSE"
++      ],
++      "pypi_vulnerabilities": []
++    }
++  }
++}

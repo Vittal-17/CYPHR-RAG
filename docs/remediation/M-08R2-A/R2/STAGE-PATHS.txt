@@ -1,0 +1,8 @@
+backend/tests/evals/m08r2a_r2.py
+backend/tests/evals/m08r2a_r2_cases.py
+docs/remediation/M-08R2-A/R2/ABLATION-CASES.jsonl
+docs/remediation/M-08R2-A/R2/ABLATION.json
+docs/remediation/M-08R2-A/R2/DESIGN.md
+docs/remediation/M-08R2-A/R2/FROZEN-REPLAY.json
+docs/remediation/M-08R2-A/R2/REPORT.md
+docs/remediation/M-08R2-A/R2/STAGE-PATHS.txt

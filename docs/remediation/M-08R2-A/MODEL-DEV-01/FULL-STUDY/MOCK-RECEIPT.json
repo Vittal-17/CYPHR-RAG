@@ -1,0 +1,34 @@
+{
+  "affected_regressions_passed": 247,
+  "coverage": {
+    "completed": 18,
+    "planned": 18
+  },
+  "external_inference_attempts": 0,
+  "full_mock_receipt_sha256": "86d2dd29967083e27af947cecd338935dd8f7285e2365987609daca135d9ee8d",
+  "intercepted_attempts": 141,
+  "isolation_violations": 0,
+  "local_reserved_tokens": 604672,
+  "mode": "mock-only",
+  "offline_paired_case_arms": 72,
+  "offline_rank_differences": 0,
+  "original_unconfigured_lock_test_passed_separately": 1,
+  "plan_sha256": "a812e2b1b0b3c700ae9fc5346b7cb8d8be8291186469f640985331f6e670575c",
+  "providers": {
+    "freellm": {
+      "attempts": 64,
+      "reserved_tokens": 524288
+    },
+    "groq": {
+      "attempts": 25,
+      "reserved_tokens": 59904
+    },
+    "jina": {
+      "attempts": 52,
+      "reserved_tokens": 20480
+    }
+  },
+  "schema": "cyphr-model-dev-full-study-mock-summary-v1",
+  "status": "completed",
+  "tested_protected_hashes": 26
+}
