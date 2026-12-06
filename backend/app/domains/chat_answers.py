@@ -155,7 +155,10 @@ class ChatAnswer:
         return {"protocol_rejection": "invalid_output", "provider_refusal": "provider_refusal"}.get(self.abstention_reason)
 
     def metadata(self):
-        return {"state": self.state, "citations": [asdict(citation) for citation in self.citations]}
+        metadata = {"state": self.state, "citations": [asdict(citation) for citation in self.citations]}
+        if self.rejection:
+            metadata["error"] = {"code": self.rejection, "retryable": self.rejection == "invalid_output"}
+        return metadata
 
 
 def _unique_keys(pairs):

@@ -9,7 +9,7 @@ from bson import ObjectId
 
 from app.domains.chat_answers import (
     ABSTENTION, ANSWER_INSTRUCTIONS_V2, CLARIFICATION, CONDENSE_INSTRUCTIONS, PARTIAL_NOTICE,
-    Evidence, validate_completion,
+    ChatAnswer, Evidence, validate_completion,
 )
 from tests.evals.adapters import SCOPE, FixtureEmbedding, Trace, corpus_store, fixtures, service
 from tests.evals.protocol import ProtocolFixture, completion, response_json
@@ -57,6 +57,17 @@ def test_invalid_output_drops_all_text_and_references(raw, evidence):
     assert (result.state, result.response, result.citations, result.rejection) == (
         "abstain", ABSTENTION, (), "invalid_output",
     )
+
+
+def test_rejected_completion_is_distinguishable_from_an_evidence_abstention(evidence):
+    rejected = validate_completion(completion("not json"), evidence)
+    assert rejected.rejection == "invalid_output"
+    assert rejected.metadata()["error"] == {"code": "invalid_output", "retryable": True}
+    assert ABSTENTION not in json.dumps(rejected.metadata()["error"])
+    assert "error" not in ChatAnswer.abstain().metadata()
+    assert "error" not in ChatAnswer.abstain("retrieval_insufficiency").metadata()
+    refusal = ChatAnswer.abstain("provider_refusal").metadata()["error"]
+    assert refusal == {"code": "provider_refusal", "retryable": False}
 
 
 @pytest.mark.parametrize("separator", [" and ", " or ", " but ", ": ", " — ", " – ", " - ", "; ", ". "])
