@@ -217,6 +217,10 @@ async def check_workflow(app, operator, invites, bundle, chunks, query):
         assert (await first.post("/chat", json=request)).status_code == 409
 
         store = app.state.runtime.mongo
+        assert await store.document_registry.distinct("doc_id", {
+            "user_id": user_id, "kb_id": kb_id, "filename": source["filename"],
+            "status": "READY", "legacy": {"$ne": True}, "published_attempt": source["ingestion_attempt"],
+        }) == [citation["doc_id"]]
         assert not (await store.knowledge_bases_collection.find_one({"kb_id": kb_id})).get("active_write_leases")
         settled = await operator.freellm_quota.find_one({"_id": STATE_ID})
         day, = settled["days"].values()

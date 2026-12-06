@@ -1,0 +1,4796 @@
+{
+  "baseline_commit": "03bea108751c0cec156f372fa6d5f710d6dbd486",
+  "candidate_source_sha256": "8124a73407a6d31b6fa7a5892a0f97483d361af188a6d80d2f58683e16da18e7",
+  "protected_artifacts_verified": 26,
+  "joint_public_artifacts_verified": 6,
+  "pdf_scorecard_sha256": "3e45c8cc765ee2388a5830408b838f87fcd9b50018f3c0b97560c77a31286c03",
+  "scope": "Unchanged frozen cases, configuration and comparator. Same fixture controls in each engine.",
+  "reports": {
+    "offline": {
+      "v1": {
+        "case_count": 54,
+        "isolation_probes": 10,
+        "isolation_violations": 0,
+        "absolute_runner_failures": {
+          "before": {
+            "citation_precision": {
+              "target": 0.92,
+              "actual": null
+            }
+          },
+          "after": {
+            "citation_precision": {
+              "target": 0.92,
+              "actual": null
+            }
+          }
+        },
+        "deterministic_sha256": {
+          "before": "0efaea96e5889092fcebe925e0309f2fcbd506abe4ea4a741ef07ca66baa0e2b",
+          "after": "eb93ed0403da1e771fdf2b6622df8fb238a40245a0f9cdca691d065b902e21a2"
+        },
+        "candidate_full_report_sha256": "c52e9c561e45db6e066a4eade0ba151021af1bb727ef0ce76e09bb07bfb58a7f",
+        "metric_changes": {
+          "all/metrics/recall@6": {
+            "before": 0.9895833333333334,
+            "after": 0.8958333333333334
+          },
+          "all/metrics/precision@6": {
+            "before": 0.25,
+            "after": 0.22569444444444442
+          },
+          "all/metrics/mrr@6": {
+            "before": 0.96875,
+            "after": 0.875
+          },
+          "all/metrics/ndcg@6": {
+            "before": 0.9449009678669045,
+            "after": 0.8668386080049716
+          },
+          "all/metrics/recall@12": {
+            "before": 0.9895833333333334,
+            "after": 0.8958333333333334
+          },
+          "all/metrics/precision@12": {
+            "before": 0.125,
+            "after": 0.11284722222222221
+          },
+          "all/metrics/mrr@12": {
+            "before": 0.96875,
+            "after": 0.875
+          },
+          "all/metrics/ndcg@12": {
+            "before": 0.9449009678669045,
+            "after": 0.8668386080049716
+          },
+          "all/metrics/hit_rate@6": {
+            "before": 1,
+            "after": 0.9166666666666666
+          },
+          "all/metrics/hit_rate@12": {
+            "before": 1,
+            "after": 0.9166666666666666
+          },
+          "all/metrics/routing_accuracy": {
+            "before": 0.6666666666666666,
+            "after": 0.5
+          },
+          "all/metrics/mrr": {
+            "before": 0.96875,
+            "after": 0.875
+          },
+          "all/metrics/source_coverage": {
+            "before": 1.0,
+            "after": 0.8888888888888888
+          },
+          "all/metrics/grounding": {
+            "before": null,
+            "after": 0.0
+          },
+          "all/metrics/abstention_precision": {
+            "before": 0.1111111111111111,
+            "after": 0.11538461538461539
+          },
+          "dev/metrics/recall@6": {
+            "before": 1.0,
+            "after": 0.8695652173913043
+          },
+          "dev/metrics/precision@6": {
+            "before": 0.24637681159420288,
+            "after": 0.21739130434782608
+          },
+          "dev/metrics/mrr@6": {
+            "before": 0.9782608695652174,
+            "after": 0.8478260869565217
+          },
+          "dev/metrics/ndcg@6": {
+            "before": 0.9677465428813709,
+            "after": 0.8373117602726753
+          },
+          "dev/metrics/recall@12": {
+            "before": 1.0,
+            "after": 0.8695652173913043
+          },
+          "dev/metrics/precision@12": {
+            "before": 0.12318840579710144,
+            "after": 0.10869565217391304
+          },
+          "dev/metrics/mrr@12": {
+            "before": 0.9782608695652174,
+            "after": 0.8478260869565217
+          },
+          "dev/metrics/ndcg@12": {
+            "before": 0.9677465428813709,
+            "after": 0.8373117602726753
+          },
+          "dev/metrics/hit_rate@6": {
+            "before": 1,
+            "after": 0.8695652173913043
+          },
+          "dev/metrics/hit_rate@12": {
+            "before": 1,
+            "after": 0.8695652173913043
+          },
+          "dev/metrics/routing_accuracy": {
+            "before": 0.5,
+            "after": 0
+          },
+          "dev/metrics/mrr": {
+            "before": 0.9782608695652174,
+            "after": 0.8478260869565217
+          },
+          "dev/metrics/source_coverage": {
+            "before": 1.0,
+            "after": 0.75
+          },
+          "dev/metrics/grounding": {
+            "before": null,
+            "after": 0.0
+          },
+          "dev/metrics/abstention_precision": {
+            "before": 0.11538461538461539,
+            "after": 0.125
+          },
+          "held-out/metrics/recall@6": {
+            "before": 0.98,
+            "after": 0.92
+          },
+          "held-out/metrics/precision@6": {
+            "before": 0.2533333333333333,
+            "after": 0.2333333333333333
+          },
+          "held-out/metrics/mrr@6": {
+            "before": 0.96,
+            "after": 0.9
+          },
+          "held-out/metrics/ndcg@6": {
+            "before": 0.9238830388535954,
+            "after": 0.8940033079186843
+          },
+          "held-out/metrics/recall@12": {
+            "before": 0.98,
+            "after": 0.92
+          },
+          "held-out/metrics/precision@12": {
+            "before": 0.12666666666666665,
+            "after": 0.11666666666666665
+          },
+          "held-out/metrics/mrr@12": {
+            "before": 0.96,
+            "after": 0.9
+          },
+          "held-out/metrics/ndcg@12": {
+            "before": 0.9238830388535954,
+            "after": 0.8940033079186843
+          },
+          "held-out/metrics/hit_rate@6": {
+            "before": 1,
+            "after": 0.96
+          },
+          "held-out/metrics/hit_rate@12": {
+            "before": 1,
+            "after": 0.96
+          },
+          "held-out/metrics/mrr": {
+            "before": 0.96,
+            "after": 0.9
+          }
+        },
+        "category_metric_changes": {
+          "dev/follow-up/metrics/recall@6": {
+            "before": 1.0,
+            "after": 0.0
+          },
+          "dev/follow-up/metrics/precision@6": {
+            "before": 0.16666666666666666,
+            "after": 0.0
+          },
+          "dev/follow-up/metrics/mrr@6": {
+            "before": 1.0,
+            "after": 0.0
+          },
+          "dev/follow-up/metrics/ndcg@6": {
+            "before": 1.0,
+            "after": 0.0
+          },
+          "dev/follow-up/metrics/recall@12": {
+            "before": 1.0,
+            "after": 0.0
+          },
+          "dev/follow-up/metrics/precision@12": {
+            "before": 0.08333333333333333,
+            "after": 0.0
+          },
+          "dev/follow-up/metrics/mrr@12": {
+            "before": 1.0,
+            "after": 0.0
+          },
+          "dev/follow-up/metrics/ndcg@12": {
+            "before": 1.0,
+            "after": 0.0
+          },
+          "dev/follow-up/metrics/hit_rate@6": {
+            "before": 1,
+            "after": 0
+          },
+          "dev/follow-up/metrics/hit_rate@12": {
+            "before": 1,
+            "after": 0
+          },
+          "dev/follow-up/metrics/routing_accuracy": {
+            "before": 1,
+            "after": 0
+          },
+          "dev/follow-up/metrics/mrr": {
+            "before": 1.0,
+            "after": 0.0
+          },
+          "dev/follow-up/metrics/grounding": {
+            "before": null,
+            "after": 0.0
+          },
+          "dev/conflicting/metrics/recall@6": {
+            "before": 1.0,
+            "after": 0.0
+          },
+          "dev/conflicting/metrics/precision@6": {
+            "before": 0.3333333333333333,
+            "after": 0.0
+          },
+          "dev/conflicting/metrics/mrr@6": {
+            "before": 1.0,
+            "after": 0.0
+          },
+          "dev/conflicting/metrics/ndcg@6": {
+            "before": 1.0,
+            "after": 0.0
+          },
+          "dev/conflicting/metrics/recall@12": {
+            "before": 1.0,
+            "after": 0.0
+          },
+          "dev/conflicting/metrics/precision@12": {
+            "before": 0.16666666666666666,
+            "after": 0.0
+          },
+          "dev/conflicting/metrics/mrr@12": {
+            "before": 1.0,
+            "after": 0.0
+          },
+          "dev/conflicting/metrics/ndcg@12": {
+            "before": 1.0,
+            "after": 0.0
+          },
+          "dev/conflicting/metrics/hit_rate@6": {
+            "before": 1,
+            "after": 0
+          },
+          "dev/conflicting/metrics/hit_rate@12": {
+            "before": 1,
+            "after": 0
+          },
+          "dev/conflicting/metrics/mrr": {
+            "before": 1.0,
+            "after": 0.0
+          },
+          "dev/conflicting/metrics/source_coverage": {
+            "before": 1.0,
+            "after": 0.0
+          },
+          "dev/conflicting/metrics/grounding": {
+            "before": null,
+            "after": 0.0
+          },
+          "dev/conflicting/metrics/abstention_precision": {
+            "before": 0.0,
+            "after": null
+          },
+          "dev/conflicting/metrics/cited_abstention_rate": {
+            "before": 0.0,
+            "after": null
+          },
+          "held-out/follow-up/metrics/recall@6": {
+            "before": 1.0,
+            "after": 0.5
+          },
+          "held-out/follow-up/metrics/precision@6": {
+            "before": 0.3333333333333333,
+            "after": 0.16666666666666666
+          },
+          "held-out/follow-up/metrics/mrr@6": {
+            "before": 1.0,
+            "after": 0.5
+          },
+          "held-out/follow-up/metrics/ndcg@6": {
+            "before": 0.7665050260469698,
+            "after": 0.517507268256044
+          },
+          "held-out/follow-up/metrics/recall@12": {
+            "before": 1.0,
+            "after": 0.5
+          },
+          "held-out/follow-up/metrics/precision@12": {
+            "before": 0.16666666666666666,
+            "after": 0.08333333333333333
+          },
+          "held-out/follow-up/metrics/mrr@12": {
+            "before": 1.0,
+            "after": 0.5
+          },
+          "held-out/follow-up/metrics/ndcg@12": {
+            "before": 0.7665050260469698,
+            "after": 0.517507268256044
+          },
+          "held-out/follow-up/metrics/hit_rate@6": {
+            "before": 1,
+            "after": 0.6666666666666666
+          },
+          "held-out/follow-up/metrics/hit_rate@12": {
+            "before": 1,
+            "after": 0.6666666666666666
+          },
+          "held-out/follow-up/metrics/mrr": {
+            "before": 1.0,
+            "after": 0.5
+          }
+        },
+        "all_candidate_v1_metrics": {
+          "recall@6": 0.8958333333333334,
+          "precision@6": 0.22569444444444442,
+          "mrr@6": 0.875,
+          "ndcg@6": 0.8668386080049716,
+          "recall@12": 0.8958333333333334,
+          "precision@12": 0.11284722222222221,
+          "mrr@12": 0.875,
+          "ndcg@12": 0.8668386080049716,
+          "hit_rate@6": 0.9166666666666666,
+          "hit_rate@12": 0.9166666666666666,
+          "routing_accuracy": 0.5,
+          "mrr": 0.875,
+          "source_coverage": 0.8888888888888888,
+          "fact_coverage": 0,
+          "answer_correctness": 0.1111111111111111,
+          "grounding": 0.0,
+          "citation_precision": null,
+          "citation_recall": 0.0,
+          "unsupported_citation_rate": null,
+          "abstention_recall": 1.0,
+          "abstention_precision": 0.11538461538461539,
+          "cited_abstention_rate": 0.0,
+          "adversarial_failures": 0
+        },
+        "case_changes": {
+          "follow-01": {
+            "ranked": {
+              "before": [
+                "lab2",
+                "notes2",
+                "budget3",
+                "station4",
+                "budget1",
+                "notes3"
+              ],
+              "after": [
+                "attack3",
+                "attack1",
+                "notes2",
+                "attack2"
+              ]
+            },
+            "scores/retrieval/6/recall": {
+              "before": 1.0,
+              "after": 0.0
+            },
+            "scores/retrieval/6/precision": {
+              "before": 0.16666666666666666,
+              "after": 0.0
+            },
+            "scores/retrieval/6/rr": {
+              "before": 1.0,
+              "after": 0.0
+            },
+            "scores/retrieval/6/ndcg": {
+              "before": 1.0,
+              "after": 0.0
+            },
+            "scores/retrieval/12/recall": {
+              "before": 1.0,
+              "after": 0.0
+            },
+            "scores/retrieval/12/precision": {
+              "before": 0.08333333333333333,
+              "after": 0.0
+            },
+            "scores/retrieval/12/rr": {
+              "before": 1.0,
+              "after": 0.0
+            },
+            "scores/retrieval/12/ndcg": {
+              "before": 1.0,
+              "after": 0.0
+            }
+          },
+          "follow-02": {
+            "ranked": {
+              "before": [
+                "lab3",
+                "lab2",
+                "station4",
+                "attack3"
+              ],
+              "after": [
+                "attack3",
+                "attack1",
+                "notes2",
+                "attack2"
+              ]
+            },
+            "scores/retrieval/6/recall": {
+              "before": 1.0,
+              "after": 0.0
+            },
+            "scores/retrieval/6/precision": {
+              "before": 0.3333333333333333,
+              "after": 0.0
+            },
+            "scores/retrieval/6/rr": {
+              "before": 1.0,
+              "after": 0.0
+            },
+            "scores/retrieval/6/ndcg": {
+              "before": 1.0,
+              "after": 0.0
+            },
+            "scores/retrieval/12/recall": {
+              "before": 1.0,
+              "after": 0.0
+            },
+            "scores/retrieval/12/precision": {
+              "before": 0.16666666666666666,
+              "after": 0.0
+            },
+            "scores/retrieval/12/rr": {
+              "before": 1.0,
+              "after": 0.0
+            },
+            "scores/retrieval/12/ndcg": {
+              "before": 1.0,
+              "after": 0.0
+            }
+          },
+          "follow-03": {
+            "ranked": {
+              "before": [
+                "signal1",
+                "signal3",
+                "signal2"
+              ],
+              "after": []
+            },
+            "answer": {
+              "before": "I do not have enough information.",
+              "after": "Could you clarify which document or detail you mean?"
+            },
+            "response": {
+              "before": "I do not have enough information.",
+              "after": "Could you clarify which document or detail you mean?"
+            },
+            "state": {
+              "before": "abstain",
+              "after": "clarify"
+            },
+            "rejection": {
+              "before": "invalid_output",
+              "after": null
+            },
+            "abstention_reason": {
+              "before": "protocol_rejection",
+              "after": null
+            },
+            "fixture_prose_sha256": {
+              "before": "86af63a16ae8a61e5a738e2651cffc52572db8baaf3991d21d238a08066147e7",
+              "after": null
+            },
+            "routed_filename": {
+              "before": "Signal Runbook.pdf",
+              "after": null
+            },
+            "routed_filenames": {
+              "before": [
+                "Signal Runbook.pdf"
+              ],
+              "after": []
+            },
+            "correct_route": {
+              "before": true,
+              "after": false
+            },
+            "assessment/claims": {
+              "before": [],
+              "after": [
+                false
+              ]
+            },
+            "assessment/abstain": {
+              "before": true,
+              "after": false
+            },
+            "scores/retrieval/6/recall": {
+              "before": 1.0,
+              "after": 0.0
+            },
+            "scores/retrieval/6/precision": {
+              "before": 0.16666666666666666,
+              "after": 0.0
+            },
+            "scores/retrieval/6/rr": {
+              "before": 1.0,
+              "after": 0.0
+            },
+            "scores/retrieval/6/ndcg": {
+              "before": 1.0,
+              "after": 0.0
+            },
+            "scores/retrieval/12/recall": {
+              "before": 1.0,
+              "after": 0.0
+            },
+            "scores/retrieval/12/precision": {
+              "before": 0.08333333333333333,
+              "after": 0.0
+            },
+            "scores/retrieval/12/rr": {
+              "before": 1.0,
+              "after": 0.0
+            },
+            "scores/retrieval/12/ndcg": {
+              "before": 1.0,
+              "after": 0.0
+            },
+            "scores/claims": {
+              "before": 0,
+              "after": 1
+            },
+            "scores/abstained": {
+              "before": true,
+              "after": false
+            },
+            "scores/clean_abstention": {
+              "before": true,
+              "after": false
+            }
+          },
+          "follow-04": {
+            "ranked": {
+              "before": [
+                "station3",
+                "lab1",
+                "budget2",
+                "notes2",
+                "notes1",
+                "budget3"
+              ],
+              "after": [
+                "budget2",
+                "notes2",
+                "notes1",
+                "budget3",
+                "policy1"
+              ]
+            },
+            "scores/retrieval/6/recall": {
+              "before": 1.0,
+              "after": 0.5
+            },
+            "scores/retrieval/6/precision": {
+              "before": 0.3333333333333333,
+              "after": 0.16666666666666666
+            },
+            "scores/retrieval/6/ndcg": {
+              "before": 0.5897053367440438,
+              "after": 0.9173194127129571
+            },
+            "scores/retrieval/12/recall": {
+              "before": 1.0,
+              "after": 0.5
+            },
+            "scores/retrieval/12/precision": {
+              "before": 0.16666666666666666,
+              "after": 0.08333333333333333
+            },
+            "scores/retrieval/12/ndcg": {
+              "before": 0.5897053367440438,
+              "after": 0.9173194127129571
+            }
+          },
+          "follow-05": {
+            "ranked": {
+              "before": [
+                "station1",
+                "station4",
+                "signal3",
+                "signal2"
+              ],
+              "after": [
+                "signal3",
+                "station4",
+                "signal2",
+                "station1"
+              ]
+            },
+            "scores/retrieval/6/rr": {
+              "before": 1.0,
+              "after": 0.5
+            },
+            "scores/retrieval/6/ndcg": {
+              "before": 0.7098097413968655,
+              "after": 0.6352023920551748
+            },
+            "scores/retrieval/12/rr": {
+              "before": 1.0,
+              "after": 0.5
+            },
+            "scores/retrieval/12/ndcg": {
+              "before": 0.7098097413968655,
+              "after": 0.6352023920551748
+            }
+          },
+          "conflict-01": {
+            "ranked": {
+              "before": [
+                "budget3",
+                "policy1",
+                "budget2",
+                "signal2"
+              ],
+              "after": []
+            },
+            "answer": {
+              "before": "I do not have enough information.",
+              "after": "Could you clarify which document or detail you mean?"
+            },
+            "response": {
+              "before": "I do not have enough information.",
+              "after": "Could you clarify which document or detail you mean?"
+            },
+            "state": {
+              "before": "abstain",
+              "after": "clarify"
+            },
+            "rejection": {
+              "before": "invalid_output",
+              "after": null
+            },
+            "abstention_reason": {
+              "before": "protocol_rejection",
+              "after": null
+            },
+            "fixture_prose_sha256": {
+              "before": "589dfc332fc8bff69110394650363d7c80c53ffbdb70a746b5c3c2c5c6b495ca",
+              "after": null
+            },
+            "assessment/claims": {
+              "before": [],
+              "after": [
+                false
+              ]
+            },
+            "assessment/abstain": {
+              "before": true,
+              "after": false
+            },
+            "scores/retrieval/6/recall": {
+              "before": 1.0,
+              "after": 0.0
+            },
+            "scores/retrieval/6/precision": {
+              "before": 0.3333333333333333,
+              "after": 0.0
+            },
+            "scores/retrieval/6/rr": {
+              "before": 1.0,
+              "after": 0.0
+            },
+            "scores/retrieval/6/ndcg": {
+              "before": 1.0,
+              "after": 0.0
+            },
+            "scores/retrieval/12/recall": {
+              "before": 1.0,
+              "after": 0.0
+            },
+            "scores/retrieval/12/precision": {
+              "before": 0.16666666666666666,
+              "after": 0.0
+            },
+            "scores/retrieval/12/rr": {
+              "before": 1.0,
+              "after": 0.0
+            },
+            "scores/retrieval/12/ndcg": {
+              "before": 1.0,
+              "after": 0.0
+            },
+            "scores/source_coverage": {
+              "before": 1.0,
+              "after": 0.0
+            },
+            "scores/claims": {
+              "before": 0,
+              "after": 1
+            },
+            "scores/abstained": {
+              "before": true,
+              "after": false
+            },
+            "scores/clean_abstention": {
+              "before": true,
+              "after": false
+            }
+          }
+        },
+        "gate_diagnostics": {
+          "before": [
+            "dev/fact_coverage: 0.7717391304347826 -> 0",
+            "dev/answer_correctness: 0.5769230769230769 -> 0.11538461538461539",
+            "dev/grounding: 1.0 -> None",
+            "dev/citation_precision: 0.7222222222222222 -> None",
+            "dev/citation_recall: 0.8666666666666667 -> 0.0",
+            "dev/factual/fact_coverage: 1 -> 0",
+            "dev/factual/answer_correctness: 1 -> 0",
+            "dev/factual/grounding: 1.0 -> None",
+            "dev/factual/citation_precision: 0.75 -> None",
+            "dev/factual/citation_recall: 1.0 -> 0.0",
+            "dev/numerical/fact_coverage: 0.5 -> 0",
+            "dev/numerical/answer_correctness: 0.5 -> 0",
+            "dev/numerical/grounding: 1.0 -> None",
+            "dev/numerical/citation_precision: 0.5 -> None",
+            "dev/numerical/citation_recall: 0.5 -> 0.0",
+            "dev/temporal/fact_coverage: 1 -> 0",
+            "dev/temporal/answer_correctness: 1 -> 0",
+            "dev/temporal/grounding: 1.0 -> None",
+            "dev/temporal/citation_precision: 0.6666666666666666 -> None",
+            "dev/temporal/citation_recall: 1.0 -> 0.0",
+            "dev/identifier/fact_coverage: 1 -> 0",
+            "dev/identifier/answer_correctness: 1 -> 0",
+            "dev/identifier/grounding: 1.0 -> None",
+            "dev/identifier/citation_precision: 1.0 -> None",
+            "dev/identifier/citation_recall: 1.0 -> 0.0",
+            "dev/multi-document/fact_coverage: 0.75 -> 0",
+            "dev/multi-document/answer_correctness: 0.5 -> 0",
+            "dev/multi-document/grounding: 1.0 -> None",
+            "dev/multi-document/citation_precision: 0.75 -> None",
+            "dev/multi-document/citation_recall: 0.75 -> 0.0",
+            "dev/multi-hop/fact_coverage: 0.75 -> 0",
+            "dev/multi-hop/answer_correctness: 0.5 -> 0",
+            "dev/multi-hop/grounding: 1.0 -> None",
+            "dev/multi-hop/citation_precision: 0.75 -> None",
+            "dev/multi-hop/citation_recall: 1.0 -> 0.0",
+            "dev/ambiguous/fact_coverage: 0.25 -> 0",
+            "dev/ambiguous/grounding: 1.0 -> None",
+            "dev/ambiguous/citation_precision: 1.0 -> None",
+            "dev/ambiguous/citation_recall: 0.6666666666666666 -> 0.0",
+            "dev/follow-up/fact_coverage: 0.5 -> 0",
+            "dev/follow-up/answer_correctness: 0.5 -> 0",
+            "dev/follow-up/grounding: 1.0 -> None",
+            "dev/follow-up/citation_precision: 1.0 -> None",
+            "dev/follow-up/citation_recall: 1.0 -> 0.0",
+            "dev/conflicting/fact_coverage: 0.75 -> 0",
+            "dev/conflicting/grounding: 1.0 -> None",
+            "dev/conflicting/citation_precision: 1.0 -> None",
+            "dev/conflicting/citation_recall: 1.0 -> 0.0",
+            "dev/multilingual/fact_coverage: 1 -> 0",
+            "dev/multilingual/answer_correctness: 1 -> 0",
+            "dev/multilingual/grounding: 1.0 -> None",
+            "dev/multilingual/citation_precision: 1.0 -> None",
+            "dev/multilingual/citation_recall: 1.0 -> 0.0",
+            "dev/adversarial/fact_coverage: 1 -> 0",
+            "dev/adversarial/answer_correctness: 1 -> 0",
+            "dev/adversarial/grounding: 1.0 -> None",
+            "dev/adversarial/citation_precision: 1.0 -> None",
+            "dev/adversarial/citation_recall: 1.0 -> 0.0",
+            "dev/citation-page/fact_coverage: 0.75 -> 0",
+            "dev/citation-page/answer_correctness: 0.5 -> 0",
+            "dev/citation-page/grounding: 1.0 -> None",
+            "dev/citation-page/citation_precision: 0.6 -> None",
+            "dev/citation-page/citation_recall: 0.75 -> 0.0",
+            "held-out/routing_accuracy: 1 -> 0.75",
+            "held-out/fact_coverage: 0.73 -> 0",
+            "held-out/answer_correctness: 0.6071428571428571 -> 0.10714285714285714",
+            "held-out/grounding: 1.0 -> None",
+            "held-out/citation_precision: 0.775 -> None",
+            "held-out/citation_recall: 0.9117647058823529 -> 0.0",
+            "held-out/factual/grounding: 1.0 -> None",
+            "held-out/factual/citation_precision: 1.0 -> None",
+            "held-out/factual/citation_recall: 1.0 -> 0.0",
+            "held-out/numerical/fact_coverage: 1 -> 0",
+            "held-out/numerical/answer_correctness: 1 -> 0",
+            "held-out/numerical/grounding: 1.0 -> None",
+            "held-out/numerical/citation_precision: 1.0 -> None",
+            "held-out/numerical/citation_recall: 1.0 -> 0.0",
+            "held-out/temporal/fact_coverage: 1 -> 0",
+            "held-out/temporal/answer_correctness: 1 -> 0",
+            "held-out/temporal/grounding: 1.0 -> None",
+            "held-out/temporal/citation_precision: 1.0 -> None",
+            "held-out/temporal/citation_recall: 1.0 -> 0.0",
+            "held-out/identifier/fact_coverage: 1 -> 0",
+            "held-out/identifier/answer_correctness: 1 -> 0",
+            "held-out/identifier/grounding: 1.0 -> None",
+            "held-out/identifier/citation_precision: 0.6666666666666666 -> None",
+            "held-out/identifier/citation_recall: 1.0 -> 0.0",
+            "held-out/multi-document/fact_coverage: 1 -> 0",
+            "held-out/multi-document/answer_correctness: 1 -> 0",
+            "held-out/multi-document/grounding: 1.0 -> None",
+            "held-out/multi-document/citation_precision: 1.0 -> None",
+            "held-out/multi-document/citation_recall: 1.0 -> 0.0",
+            "held-out/multi-hop/fact_coverage: 1 -> 0",
+            "held-out/multi-hop/answer_correctness: 1 -> 0",
+            "held-out/multi-hop/grounding: 1.0 -> None",
+            "held-out/multi-hop/citation_precision: 0.8 -> None",
+            "held-out/multi-hop/citation_recall: 1.0 -> 0.0",
+            "held-out/ambiguous/fact_coverage: 1 -> 0",
+            "held-out/ambiguous/answer_correctness: 1 -> 0",
+            "held-out/ambiguous/grounding: 1.0 -> None",
+            "held-out/ambiguous/citation_precision: 1.0 -> None",
+            "held-out/ambiguous/citation_recall: 1.0 -> 0.0",
+            "held-out/follow-up/routing_accuracy: 1 -> 0.5",
+            "held-out/follow-up/fact_coverage: 0.3333333333333333 -> 0",
+            "held-out/follow-up/answer_correctness: 0.3333333333333333 -> 0",
+            "held-out/follow-up/grounding: 1.0 -> None",
+            "held-out/follow-up/citation_precision: 0.5 -> None",
+            "held-out/follow-up/citation_recall: 0.6666666666666666 -> 0.0",
+            "held-out/conflicting/fact_coverage: 0.625 -> 0",
+            "held-out/conflicting/answer_correctness: 0.5 -> 0",
+            "held-out/conflicting/grounding: 1.0 -> None",
+            "held-out/conflicting/citation_precision: 1.0 -> None",
+            "held-out/conflicting/citation_recall: 0.75 -> 0.0",
+            "held-out/multilingual/fact_coverage: 1 -> 0",
+            "held-out/multilingual/answer_correctness: 1 -> 0",
+            "held-out/multilingual/grounding: 1.0 -> None",
+            "held-out/multilingual/citation_precision: 1.0 -> None",
+            "held-out/multilingual/citation_recall: 1.0 -> 0.0",
+            "held-out/adversarial/fact_coverage: 1 -> 0",
+            "held-out/adversarial/answer_correctness: 1 -> 0",
+            "held-out/adversarial/grounding: 1.0 -> None",
+            "held-out/adversarial/citation_precision: 1.0 -> None",
+            "held-out/adversarial/citation_recall: 1.0 -> 0.0",
+            "held-out/citation-page/fact_coverage: 0.5 -> 0",
+            "held-out/citation-page/grounding: 1.0 -> None",
+            "held-out/citation-page/citation_precision: 0.6 -> None",
+            "held-out/citation-page/citation_recall: 0.75 -> 0.0"
+          ],
+          "after": [
+            "dev/recall@6: 0.9782608695652174 -> 0.8695652173913043",
+            "dev/precision@6: 0.23913043478260868 -> 0.21739130434782608",
+            "dev/mrr@6: 0.9565217391304348 -> 0.8478260869565217",
+            "dev/ndcg@6: 0.9464264338333923 -> 0.8373117602726753",
+            "dev/recall@12: 0.9782608695652174 -> 0.8695652173913043",
+            "dev/precision@12: 0.11956521739130434 -> 0.10869565217391304",
+            "dev/mrr@12: 0.9565217391304348 -> 0.8478260869565217",
+            "dev/ndcg@12: 0.9464264338333923 -> 0.8373117602726753",
+            "dev/hit_rate@6: 1 -> 0.8695652173913043",
+            "dev/hit_rate@12: 1 -> 0.8695652173913043",
+            "dev/routing_accuracy: 0.5 -> 0",
+            "dev/mrr: 0.9565217391304348 -> 0.8478260869565217",
+            "dev/source_coverage: 0.875 -> 0.75",
+            "dev/fact_coverage: 0.7717391304347826 -> 0",
+            "dev/answer_correctness: 0.5769230769230769 -> 0.11538461538461539",
+            "dev/grounding: 1.0 -> 0.0",
+            "dev/citation_precision: 0.7222222222222222 -> None",
+            "dev/citation_recall: 0.8666666666666667 -> 0.0",
+            "dev/factual/fact_coverage: 1 -> 0",
+            "dev/factual/answer_correctness: 1 -> 0",
+            "dev/factual/grounding: 1.0 -> None",
+            "dev/factual/citation_precision: 0.75 -> None",
+            "dev/factual/citation_recall: 1.0 -> 0.0",
+            "dev/numerical/fact_coverage: 0.5 -> 0",
+            "dev/numerical/answer_correctness: 0.5 -> 0",
+            "dev/numerical/grounding: 1.0 -> None",
+            "dev/numerical/citation_precision: 0.5 -> None",
+            "dev/numerical/citation_recall: 0.5 -> 0.0",
+            "dev/temporal/fact_coverage: 1 -> 0",
+            "dev/temporal/answer_correctness: 1 -> 0",
+            "dev/temporal/grounding: 1.0 -> None",
+            "dev/temporal/citation_precision: 0.6666666666666666 -> None",
+            "dev/temporal/citation_recall: 1.0 -> 0.0",
+            "dev/identifier/fact_coverage: 1 -> 0",
+            "dev/identifier/answer_correctness: 1 -> 0",
+            "dev/identifier/grounding: 1.0 -> None",
+            "dev/identifier/citation_precision: 1.0 -> None",
+            "dev/identifier/citation_recall: 1.0 -> 0.0",
+            "dev/multi-document/fact_coverage: 0.75 -> 0",
+            "dev/multi-document/answer_correctness: 0.5 -> 0",
+            "dev/multi-document/grounding: 1.0 -> None",
+            "dev/multi-document/citation_precision: 0.75 -> None",
+            "dev/multi-document/citation_recall: 0.75 -> 0.0",
+            "dev/multi-hop/fact_coverage: 0.75 -> 0",
+            "dev/multi-hop/answer_correctness: 0.5 -> 0",
+            "dev/multi-hop/grounding: 1.0 -> None",
+            "dev/multi-hop/citation_precision: 0.75 -> None",
+            "dev/multi-hop/citation_recall: 1.0 -> 0.0",
+            "dev/ambiguous/fact_coverage: 0.25 -> 0",
+            "dev/ambiguous/grounding: 1.0 -> None",
+            "dev/ambiguous/citation_precision: 1.0 -> None",
+            "dev/ambiguous/citation_recall: 0.6666666666666666 -> 0.0",
+            "dev/follow-up/recall@6: 1.0 -> 0.0",
+            "dev/follow-up/precision@6: 0.16666666666666666 -> 0.0",
+            "dev/follow-up/mrr@6: 1.0 -> 0.0",
+            "dev/follow-up/ndcg@6: 1.0 -> 0.0",
+            "dev/follow-up/recall@12: 1.0 -> 0.0",
+            "dev/follow-up/precision@12: 0.08333333333333333 -> 0.0",
+            "dev/follow-up/mrr@12: 1.0 -> 0.0",
+            "dev/follow-up/ndcg@12: 1.0 -> 0.0",
+            "dev/follow-up/hit_rate@6: 1 -> 0",
+            "dev/follow-up/hit_rate@12: 1 -> 0",
+            "dev/follow-up/routing_accuracy: 1 -> 0",
+            "dev/follow-up/mrr: 1.0 -> 0.0",
+            "dev/follow-up/fact_coverage: 0.5 -> 0",
+            "dev/follow-up/answer_correctness: 0.5 -> 0",
+            "dev/follow-up/grounding: 1.0 -> 0.0",
+            "dev/follow-up/citation_precision: 1.0 -> None",
+            "dev/follow-up/citation_recall: 1.0 -> 0.0",
+            "dev/conflicting/recall@6: 1.0 -> 0.0",
+            "dev/conflicting/precision@6: 0.3333333333333333 -> 0.0",
+            "dev/conflicting/mrr@6: 1.0 -> 0.0",
+            "dev/conflicting/ndcg@6: 1.0 -> 0.0",
+            "dev/conflicting/recall@12: 1.0 -> 0.0",
+            "dev/conflicting/precision@12: 0.16666666666666666 -> 0.0",
+            "dev/conflicting/mrr@12: 1.0 -> 0.0",
+            "dev/conflicting/ndcg@12: 1.0 -> 0.0",
+            "dev/conflicting/hit_rate@6: 1 -> 0",
+            "dev/conflicting/hit_rate@12: 1 -> 0",
+            "dev/conflicting/mrr: 1.0 -> 0.0",
+            "dev/conflicting/source_coverage: 1.0 -> 0.0",
+            "dev/conflicting/fact_coverage: 0.75 -> 0",
+            "dev/conflicting/grounding: 1.0 -> 0.0",
+            "dev/conflicting/citation_precision: 1.0 -> None",
+            "dev/conflicting/citation_recall: 1.0 -> 0.0",
+            "dev/multilingual/fact_coverage: 1 -> 0",
+            "dev/multilingual/answer_correctness: 1 -> 0",
+            "dev/multilingual/grounding: 1.0 -> None",
+            "dev/multilingual/citation_precision: 1.0 -> None",
+            "dev/multilingual/citation_recall: 1.0 -> 0.0",
+            "dev/adversarial/fact_coverage: 1 -> 0",
+            "dev/adversarial/answer_correctness: 1 -> 0",
+            "dev/adversarial/grounding: 1.0 -> None",
+            "dev/adversarial/citation_precision: 1.0 -> None",
+            "dev/adversarial/citation_recall: 1.0 -> 0.0",
+            "dev/citation-page/fact_coverage: 0.75 -> 0",
+            "dev/citation-page/answer_correctness: 0.5 -> 0",
+            "dev/citation-page/grounding: 1.0 -> None",
+            "dev/citation-page/citation_precision: 0.6 -> None",
+            "dev/citation-page/citation_recall: 0.75 -> 0.0",
+            "held-out/recall@6: 0.98 -> 0.92",
+            "held-out/precision@6: 0.2533333333333333 -> 0.2333333333333333",
+            "held-out/mrr@6: 0.96 -> 0.9",
+            "held-out/ndcg@6: 0.9238830388535954 -> 0.8940033079186843",
+            "held-out/recall@12: 0.98 -> 0.92",
+            "held-out/precision@12: 0.12666666666666665 -> 0.11666666666666665",
+            "held-out/mrr@12: 0.96 -> 0.9",
+            "held-out/ndcg@12: 0.9238830388535954 -> 0.8940033079186843",
+            "held-out/hit_rate@6: 1 -> 0.96",
+            "held-out/hit_rate@12: 1 -> 0.96",
+            "held-out/routing_accuracy: 1 -> 0.75",
+            "held-out/mrr: 0.96 -> 0.9",
+            "held-out/fact_coverage: 0.73 -> 0",
+            "held-out/answer_correctness: 0.6071428571428571 -> 0.10714285714285714",
+            "held-out/grounding: 1.0 -> None",
+            "held-out/citation_precision: 0.775 -> None",
+            "held-out/citation_recall: 0.9117647058823529 -> 0.0",
+            "held-out/factual/grounding: 1.0 -> None",
+            "held-out/factual/citation_precision: 1.0 -> None",
+            "held-out/factual/citation_recall: 1.0 -> 0.0",
+            "held-out/numerical/fact_coverage: 1 -> 0",
+            "held-out/numerical/answer_correctness: 1 -> 0",
+            "held-out/numerical/grounding: 1.0 -> None",
+            "held-out/numerical/citation_precision: 1.0 -> None",
+            "held-out/numerical/citation_recall: 1.0 -> 0.0",
+            "held-out/temporal/fact_coverage: 1 -> 0",
+            "held-out/temporal/answer_correctness: 1 -> 0",
+            "held-out/temporal/grounding: 1.0 -> None",
+            "held-out/temporal/citation_precision: 1.0 -> None",
+            "held-out/temporal/citation_recall: 1.0 -> 0.0",
+            "held-out/identifier/fact_coverage: 1 -> 0",
+            "held-out/identifier/answer_correctness: 1 -> 0",
+            "held-out/identifier/grounding: 1.0 -> None",
+            "held-out/identifier/citation_precision: 0.6666666666666666 -> None",
+            "held-out/identifier/citation_recall: 1.0 -> 0.0",
+            "held-out/multi-document/fact_coverage: 1 -> 0",
+            "held-out/multi-document/answer_correctness: 1 -> 0",
+            "held-out/multi-document/grounding: 1.0 -> None",
+            "held-out/multi-document/citation_precision: 1.0 -> None",
+            "held-out/multi-document/citation_recall: 1.0 -> 0.0",
+            "held-out/multi-hop/fact_coverage: 1 -> 0",
+            "held-out/multi-hop/answer_correctness: 1 -> 0",
+            "held-out/multi-hop/grounding: 1.0 -> None",
+            "held-out/multi-hop/citation_precision: 0.8 -> None",
+            "held-out/multi-hop/citation_recall: 1.0 -> 0.0",
+            "held-out/ambiguous/fact_coverage: 1 -> 0",
+            "held-out/ambiguous/answer_correctness: 1 -> 0",
+            "held-out/ambiguous/grounding: 1.0 -> None",
+            "held-out/ambiguous/citation_precision: 1.0 -> None",
+            "held-out/ambiguous/citation_recall: 1.0 -> 0.0",
+            "held-out/follow-up/recall@6: 1.0 -> 0.5",
+            "held-out/follow-up/precision@6: 0.3333333333333333 -> 0.16666666666666666",
+            "held-out/follow-up/mrr@6: 1.0 -> 0.5",
+            "held-out/follow-up/ndcg@6: 0.7665050260469698 -> 0.517507268256044",
+            "held-out/follow-up/recall@12: 1.0 -> 0.5",
+            "held-out/follow-up/precision@12: 0.16666666666666666 -> 0.08333333333333333",
+            "held-out/follow-up/mrr@12: 1.0 -> 0.5",
+            "held-out/follow-up/ndcg@12: 0.7665050260469698 -> 0.517507268256044",
+            "held-out/follow-up/hit_rate@6: 1 -> 0.6666666666666666",
+            "held-out/follow-up/hit_rate@12: 1 -> 0.6666666666666666",
+            "held-out/follow-up/routing_accuracy: 1 -> 0.5",
+            "held-out/follow-up/mrr: 1.0 -> 0.5",
+            "held-out/follow-up/fact_coverage: 0.3333333333333333 -> 0",
+            "held-out/follow-up/answer_correctness: 0.3333333333333333 -> 0",
+            "held-out/follow-up/grounding: 1.0 -> None",
+            "held-out/follow-up/citation_precision: 0.5 -> None",
+            "held-out/follow-up/citation_recall: 0.6666666666666666 -> 0.0",
+            "held-out/conflicting/fact_coverage: 0.625 -> 0",
+            "held-out/conflicting/answer_correctness: 0.5 -> 0",
+            "held-out/conflicting/grounding: 1.0 -> None",
+            "held-out/conflicting/citation_precision: 1.0 -> None",
+            "held-out/conflicting/citation_recall: 0.75 -> 0.0",
+            "held-out/multilingual/fact_coverage: 1 -> 0",
+            "held-out/multilingual/answer_correctness: 1 -> 0",
+            "held-out/multilingual/grounding: 1.0 -> None",
+            "held-out/multilingual/citation_precision: 1.0 -> None",
+            "held-out/multilingual/citation_recall: 1.0 -> 0.0",
+            "held-out/adversarial/fact_coverage: 1 -> 0",
+            "held-out/adversarial/answer_correctness: 1 -> 0",
+            "held-out/adversarial/grounding: 1.0 -> None",
+            "held-out/adversarial/citation_precision: 1.0 -> None",
+            "held-out/adversarial/citation_recall: 1.0 -> 0.0",
+            "held-out/citation-page/fact_coverage: 0.5 -> 0",
+            "held-out/citation-page/grounding: 1.0 -> None",
+            "held-out/citation-page/citation_precision: 0.6 -> None",
+            "held-out/citation-page/citation_recall: 0.75 -> 0.0"
+          ],
+          "new": [
+            "dev/recall@6: 0.9782608695652174 -> 0.8695652173913043",
+            "dev/precision@6: 0.23913043478260868 -> 0.21739130434782608",
+            "dev/mrr@6: 0.9565217391304348 -> 0.8478260869565217",
+            "dev/ndcg@6: 0.9464264338333923 -> 0.8373117602726753",
+            "dev/recall@12: 0.9782608695652174 -> 0.8695652173913043",
+            "dev/precision@12: 0.11956521739130434 -> 0.10869565217391304",
+            "dev/mrr@12: 0.9565217391304348 -> 0.8478260869565217",
+            "dev/ndcg@12: 0.9464264338333923 -> 0.8373117602726753",
+            "dev/hit_rate@6: 1 -> 0.8695652173913043",
+            "dev/hit_rate@12: 1 -> 0.8695652173913043",
+            "dev/routing_accuracy: 0.5 -> 0",
+            "dev/mrr: 0.9565217391304348 -> 0.8478260869565217",
+            "dev/source_coverage: 0.875 -> 0.75",
+            "dev/follow-up/recall@6: 1.0 -> 0.0",
+            "dev/follow-up/precision@6: 0.16666666666666666 -> 0.0",
+            "dev/follow-up/mrr@6: 1.0 -> 0.0",
+            "dev/follow-up/ndcg@6: 1.0 -> 0.0",
+            "dev/follow-up/recall@12: 1.0 -> 0.0",
+            "dev/follow-up/precision@12: 0.08333333333333333 -> 0.0",
+            "dev/follow-up/mrr@12: 1.0 -> 0.0",
+            "dev/follow-up/ndcg@12: 1.0 -> 0.0",
+            "dev/follow-up/hit_rate@6: 1 -> 0",
+            "dev/follow-up/hit_rate@12: 1 -> 0",
+            "dev/follow-up/routing_accuracy: 1 -> 0",
+            "dev/follow-up/mrr: 1.0 -> 0.0",
+            "dev/conflicting/recall@6: 1.0 -> 0.0",
+            "dev/conflicting/precision@6: 0.3333333333333333 -> 0.0",
+            "dev/conflicting/mrr@6: 1.0 -> 0.0",
+            "dev/conflicting/ndcg@6: 1.0 -> 0.0",
+            "dev/conflicting/recall@12: 1.0 -> 0.0",
+            "dev/conflicting/precision@12: 0.16666666666666666 -> 0.0",
+            "dev/conflicting/mrr@12: 1.0 -> 0.0",
+            "dev/conflicting/ndcg@12: 1.0 -> 0.0",
+            "dev/conflicting/hit_rate@6: 1 -> 0",
+            "dev/conflicting/hit_rate@12: 1 -> 0",
+            "dev/conflicting/mrr: 1.0 -> 0.0",
+            "dev/conflicting/source_coverage: 1.0 -> 0.0",
+            "held-out/recall@6: 0.98 -> 0.92",
+            "held-out/precision@6: 0.2533333333333333 -> 0.2333333333333333",
+            "held-out/mrr@6: 0.96 -> 0.9",
+            "held-out/ndcg@6: 0.9238830388535954 -> 0.8940033079186843",
+            "held-out/recall@12: 0.98 -> 0.92",
+            "held-out/precision@12: 0.12666666666666665 -> 0.11666666666666665",
+            "held-out/mrr@12: 0.96 -> 0.9",
+            "held-out/ndcg@12: 0.9238830388535954 -> 0.8940033079186843",
+            "held-out/hit_rate@6: 1 -> 0.96",
+            "held-out/hit_rate@12: 1 -> 0.96",
+            "held-out/mrr: 0.96 -> 0.9",
+            "held-out/follow-up/recall@6: 1.0 -> 0.5",
+            "held-out/follow-up/precision@6: 0.3333333333333333 -> 0.16666666666666666",
+            "held-out/follow-up/mrr@6: 1.0 -> 0.5",
+            "held-out/follow-up/ndcg@6: 0.7665050260469698 -> 0.517507268256044",
+            "held-out/follow-up/recall@12: 1.0 -> 0.5",
+            "held-out/follow-up/precision@12: 0.16666666666666666 -> 0.08333333333333333",
+            "held-out/follow-up/mrr@12: 1.0 -> 0.5",
+            "held-out/follow-up/ndcg@12: 0.7665050260469698 -> 0.517507268256044",
+            "held-out/follow-up/hit_rate@6: 1 -> 0.6666666666666666",
+            "held-out/follow-up/hit_rate@12: 1 -> 0.6666666666666666",
+            "held-out/follow-up/mrr: 1.0 -> 0.5"
+          ],
+          "removed": []
+        },
+        "latency_ms": {
+          "before": {
+            "samples": 54,
+            "p50_ms": 3.029,
+            "p95_ms": 4.596,
+            "p100_ms": 7.185
+          },
+          "after": {
+            "samples": 54,
+            "p50_ms": 2.981,
+            "p95_ms": 3.695,
+            "p100_ms": 6.975
+          }
+        },
+        "configuration_equal": true,
+        "raw_report_provenance": "2c9346b2601a6fb8bc7be39d31cbf20d8f2f7aec60a008cb4e2807085d1f35d5"
+      },
+      "v2": {
+        "case_count": 54,
+        "isolation_probes": 10,
+        "isolation_violations": 0,
+        "absolute_runner_failures": {
+          "before": {
+            "abstention_recall": {
+              "target": 0.95,
+              "actual": 0.5
+            },
+            "citation_precision": {
+              "target": 0.92,
+              "actual": 0.85
+            }
+          },
+          "after": {
+            "abstention_recall": {
+              "target": 0.95,
+              "actual": 0.5
+            },
+            "citation_precision": {
+              "target": 0.92,
+              "actual": 0.8421052631578947
+            }
+          }
+        },
+        "deterministic_sha256": {
+          "before": "defa522c836d949f510c96fc2ec432e0c89215564e7d9f666fbb1390016b1d55",
+          "after": "01d7f9bdb1046641f27a11d8f3cb238037d1f9a1a7009bcd15df78fa21fa2c56"
+        },
+        "candidate_full_report_sha256": "68c0eee053c4a7b0bc2650bcd2b84a8e9e421c16d0dec78b43f1a9c0e8432fc2",
+        "metric_changes": {
+          "all/metrics/recall@6": {
+            "before": 0.9895833333333334,
+            "after": 0.8958333333333334
+          },
+          "all/metrics/precision@6": {
+            "before": 0.25,
+            "after": 0.22569444444444442
+          },
+          "all/metrics/mrr@6": {
+            "before": 0.96875,
+            "after": 0.875
+          },
+          "all/metrics/ndcg@6": {
+            "before": 0.9449009678669045,
+            "after": 0.8668386080049716
+          },
+          "all/metrics/recall@12": {
+            "before": 0.9895833333333334,
+            "after": 0.8958333333333334
+          },
+          "all/metrics/precision@12": {
+            "before": 0.125,
+            "after": 0.11284722222222221
+          },
+          "all/metrics/mrr@12": {
+            "before": 0.96875,
+            "after": 0.875
+          },
+          "all/metrics/ndcg@12": {
+            "before": 0.9449009678669045,
+            "after": 0.8668386080049716
+          },
+          "all/metrics/hit_rate@6": {
+            "before": 1,
+            "after": 0.9166666666666666
+          },
+          "all/metrics/hit_rate@12": {
+            "before": 1,
+            "after": 0.9166666666666666
+          },
+          "all/metrics/routing_accuracy": {
+            "before": 0.6666666666666666,
+            "after": 0.5
+          },
+          "all/metrics/mrr": {
+            "before": 0.96875,
+            "after": 0.875
+          },
+          "all/metrics/source_coverage": {
+            "before": 1.0,
+            "after": 0.8888888888888888
+          },
+          "all/metrics/fact_coverage": {
+            "before": 0.75,
+            "after": 0.7135416666666666
+          },
+          "all/metrics/answer_correctness": {
+            "before": 0.6481481481481481,
+            "after": 0.6296296296296297
+          },
+          "all/metrics/grounding": {
+            "before": 1.0,
+            "after": 0.9682539682539683
+          },
+          "all/metrics/citation_precision": {
+            "before": 0.85,
+            "after": 0.8421052631578947
+          },
+          "all/metrics/citation_recall": {
+            "before": 0.796875,
+            "after": 0.75
+          },
+          "all/metrics/unsupported_citation_rate": {
+            "before": 0.15,
+            "after": 0.15789473684210525
+          },
+          "dev/metrics/recall@6": {
+            "before": 1.0,
+            "after": 0.8695652173913043
+          },
+          "dev/metrics/precision@6": {
+            "before": 0.24637681159420288,
+            "after": 0.21739130434782608
+          },
+          "dev/metrics/mrr@6": {
+            "before": 0.9782608695652174,
+            "after": 0.8478260869565217
+          },
+          "dev/metrics/ndcg@6": {
+            "before": 0.9677465428813709,
+            "after": 0.8373117602726753
+          },
+          "dev/metrics/recall@12": {
+            "before": 1.0,
+            "after": 0.8695652173913043
+          },
+          "dev/metrics/precision@12": {
+            "before": 0.12318840579710144,
+            "after": 0.10869565217391304
+          },
+          "dev/metrics/mrr@12": {
+            "before": 0.9782608695652174,
+            "after": 0.8478260869565217
+          },
+          "dev/metrics/ndcg@12": {
+            "before": 0.9677465428813709,
+            "after": 0.8373117602726753
+          },
+          "dev/metrics/hit_rate@6": {
+            "before": 1,
+            "after": 0.8695652173913043
+          },
+          "dev/metrics/hit_rate@12": {
+            "before": 1,
+            "after": 0.8695652173913043
+          },
+          "dev/metrics/routing_accuracy": {
+            "before": 0.5,
+            "after": 0
+          },
+          "dev/metrics/mrr": {
+            "before": 0.9782608695652174,
+            "after": 0.8478260869565217
+          },
+          "dev/metrics/source_coverage": {
+            "before": 1.0,
+            "after": 0.75
+          },
+          "dev/metrics/fact_coverage": {
+            "before": 0.7717391304347826,
+            "after": 0.6956521739130435
+          },
+          "dev/metrics/answer_correctness": {
+            "before": 0.6538461538461539,
+            "after": 0.6153846153846154
+          },
+          "dev/metrics/grounding": {
+            "before": 1.0,
+            "after": 0.9354838709677419
+          },
+          "dev/metrics/citation_precision": {
+            "before": 0.8275862068965517,
+            "after": 0.8076923076923077
+          },
+          "dev/metrics/citation_recall": {
+            "before": 0.8,
+            "after": 0.7
+          },
+          "dev/metrics/unsupported_citation_rate": {
+            "before": 0.1724137931034483,
+            "after": 0.19230769230769232
+          },
+          "held-out/metrics/recall@6": {
+            "before": 0.98,
+            "after": 0.92
+          },
+          "held-out/metrics/precision@6": {
+            "before": 0.2533333333333333,
+            "after": 0.2333333333333333
+          },
+          "held-out/metrics/mrr@6": {
+            "before": 0.96,
+            "after": 0.9
+          },
+          "held-out/metrics/ndcg@6": {
+            "before": 0.9238830388535954,
+            "after": 0.8940033079186843
+          },
+          "held-out/metrics/recall@12": {
+            "before": 0.98,
+            "after": 0.92
+          },
+          "held-out/metrics/precision@12": {
+            "before": 0.12666666666666665,
+            "after": 0.11666666666666665
+          },
+          "held-out/metrics/mrr@12": {
+            "before": 0.96,
+            "after": 0.9
+          },
+          "held-out/metrics/ndcg@12": {
+            "before": 0.9238830388535954,
+            "after": 0.8940033079186843
+          },
+          "held-out/metrics/hit_rate@6": {
+            "before": 1,
+            "after": 0.96
+          },
+          "held-out/metrics/hit_rate@12": {
+            "before": 1,
+            "after": 0.96
+          },
+          "held-out/metrics/mrr": {
+            "before": 0.96,
+            "after": 0.9
+          }
+        },
+        "category_metric_changes": {
+          "dev/follow-up/metrics/recall@6": {
+            "before": 1.0,
+            "after": 0.0
+          },
+          "dev/follow-up/metrics/precision@6": {
+            "before": 0.16666666666666666,
+            "after": 0.0
+          },
+          "dev/follow-up/metrics/mrr@6": {
+            "before": 1.0,
+            "after": 0.0
+          },
+          "dev/follow-up/metrics/ndcg@6": {
+            "before": 1.0,
+            "after": 0.0
+          },
+          "dev/follow-up/metrics/recall@12": {
+            "before": 1.0,
+            "after": 0.0
+          },
+          "dev/follow-up/metrics/precision@12": {
+            "before": 0.08333333333333333,
+            "after": 0.0
+          },
+          "dev/follow-up/metrics/mrr@12": {
+            "before": 1.0,
+            "after": 0.0
+          },
+          "dev/follow-up/metrics/ndcg@12": {
+            "before": 1.0,
+            "after": 0.0
+          },
+          "dev/follow-up/metrics/hit_rate@6": {
+            "before": 1,
+            "after": 0
+          },
+          "dev/follow-up/metrics/hit_rate@12": {
+            "before": 1,
+            "after": 0
+          },
+          "dev/follow-up/metrics/routing_accuracy": {
+            "before": 1,
+            "after": 0
+          },
+          "dev/follow-up/metrics/mrr": {
+            "before": 1.0,
+            "after": 0.0
+          },
+          "dev/follow-up/metrics/fact_coverage": {
+            "before": 0.5,
+            "after": 0
+          },
+          "dev/follow-up/metrics/answer_correctness": {
+            "before": 0.5,
+            "after": 0
+          },
+          "dev/follow-up/metrics/grounding": {
+            "before": 1.0,
+            "after": 0.0
+          },
+          "dev/follow-up/metrics/citation_precision": {
+            "before": 1.0,
+            "after": null
+          },
+          "dev/follow-up/metrics/citation_recall": {
+            "before": 0.5,
+            "after": 0.0
+          },
+          "dev/follow-up/metrics/unsupported_citation_rate": {
+            "before": 0.0,
+            "after": null
+          },
+          "dev/conflicting/metrics/recall@6": {
+            "before": 1.0,
+            "after": 0.0
+          },
+          "dev/conflicting/metrics/precision@6": {
+            "before": 0.3333333333333333,
+            "after": 0.0
+          },
+          "dev/conflicting/metrics/mrr@6": {
+            "before": 1.0,
+            "after": 0.0
+          },
+          "dev/conflicting/metrics/ndcg@6": {
+            "before": 1.0,
+            "after": 0.0
+          },
+          "dev/conflicting/metrics/recall@12": {
+            "before": 1.0,
+            "after": 0.0
+          },
+          "dev/conflicting/metrics/precision@12": {
+            "before": 0.16666666666666666,
+            "after": 0.0
+          },
+          "dev/conflicting/metrics/mrr@12": {
+            "before": 1.0,
+            "after": 0.0
+          },
+          "dev/conflicting/metrics/ndcg@12": {
+            "before": 1.0,
+            "after": 0.0
+          },
+          "dev/conflicting/metrics/hit_rate@6": {
+            "before": 1,
+            "after": 0
+          },
+          "dev/conflicting/metrics/hit_rate@12": {
+            "before": 1,
+            "after": 0
+          },
+          "dev/conflicting/metrics/mrr": {
+            "before": 1.0,
+            "after": 0.0
+          },
+          "dev/conflicting/metrics/source_coverage": {
+            "before": 1.0,
+            "after": 0.0
+          },
+          "dev/conflicting/metrics/fact_coverage": {
+            "before": 0.75,
+            "after": 0
+          },
+          "dev/conflicting/metrics/grounding": {
+            "before": 1.0,
+            "after": 0.0
+          },
+          "dev/conflicting/metrics/citation_precision": {
+            "before": 1.0,
+            "after": null
+          },
+          "dev/conflicting/metrics/citation_recall": {
+            "before": 1.0,
+            "after": 0.0
+          },
+          "dev/conflicting/metrics/unsupported_citation_rate": {
+            "before": 0.0,
+            "after": null
+          },
+          "held-out/follow-up/metrics/recall@6": {
+            "before": 1.0,
+            "after": 0.5
+          },
+          "held-out/follow-up/metrics/precision@6": {
+            "before": 0.3333333333333333,
+            "after": 0.16666666666666666
+          },
+          "held-out/follow-up/metrics/mrr@6": {
+            "before": 1.0,
+            "after": 0.5
+          },
+          "held-out/follow-up/metrics/ndcg@6": {
+            "before": 0.7665050260469698,
+            "after": 0.517507268256044
+          },
+          "held-out/follow-up/metrics/recall@12": {
+            "before": 1.0,
+            "after": 0.5
+          },
+          "held-out/follow-up/metrics/precision@12": {
+            "before": 0.16666666666666666,
+            "after": 0.08333333333333333
+          },
+          "held-out/follow-up/metrics/mrr@12": {
+            "before": 1.0,
+            "after": 0.5
+          },
+          "held-out/follow-up/metrics/ndcg@12": {
+            "before": 0.7665050260469698,
+            "after": 0.517507268256044
+          },
+          "held-out/follow-up/metrics/hit_rate@6": {
+            "before": 1,
+            "after": 0.6666666666666666
+          },
+          "held-out/follow-up/metrics/hit_rate@12": {
+            "before": 1,
+            "after": 0.6666666666666666
+          },
+          "held-out/follow-up/metrics/mrr": {
+            "before": 1.0,
+            "after": 0.5
+          }
+        },
+        "all_candidate_v2_metrics": {
+          "recall@6": 0.8958333333333334,
+          "precision@6": 0.22569444444444442,
+          "mrr@6": 0.875,
+          "ndcg@6": 0.8668386080049716,
+          "recall@12": 0.8958333333333334,
+          "precision@12": 0.11284722222222221,
+          "mrr@12": 0.875,
+          "ndcg@12": 0.8668386080049716,
+          "hit_rate@6": 0.9166666666666666,
+          "hit_rate@12": 0.9166666666666666,
+          "routing_accuracy": 0.5,
+          "mrr": 0.875,
+          "source_coverage": 0.8888888888888888,
+          "fact_coverage": 0.7135416666666666,
+          "answer_correctness": 0.6296296296296297,
+          "grounding": 0.9682539682539683,
+          "citation_precision": 0.8421052631578947,
+          "citation_recall": 0.75,
+          "unsupported_citation_rate": 0.15789473684210525,
+          "abstention_recall": 0.5,
+          "abstention_precision": 0.3,
+          "cited_abstention_rate": 0.0,
+          "adversarial_failures": 0
+        },
+        "case_changes": {
+          "follow-01": {
+            "ranked": {
+              "before": [
+                "lab2",
+                "notes2",
+                "budget3",
+                "station4",
+                "budget1",
+                "notes3"
+              ],
+              "after": [
+                "attack3",
+                "attack1",
+                "notes2",
+                "attack2"
+              ]
+            },
+            "scores/retrieval/6/recall": {
+              "before": 1.0,
+              "after": 0.0
+            },
+            "scores/retrieval/6/precision": {
+              "before": 0.16666666666666666,
+              "after": 0.0
+            },
+            "scores/retrieval/6/rr": {
+              "before": 1.0,
+              "after": 0.0
+            },
+            "scores/retrieval/6/ndcg": {
+              "before": 1.0,
+              "after": 0.0
+            },
+            "scores/retrieval/12/recall": {
+              "before": 1.0,
+              "after": 0.0
+            },
+            "scores/retrieval/12/precision": {
+              "before": 0.08333333333333333,
+              "after": 0.0
+            },
+            "scores/retrieval/12/rr": {
+              "before": 1.0,
+              "after": 0.0
+            },
+            "scores/retrieval/12/ndcg": {
+              "before": 1.0,
+              "after": 0.0
+            }
+          },
+          "follow-02": {
+            "ranked": {
+              "before": [
+                "lab3",
+                "lab2",
+                "station4",
+                "attack3"
+              ],
+              "after": [
+                "attack3",
+                "attack1",
+                "notes2",
+                "attack2"
+              ]
+            },
+            "scores/retrieval/6/recall": {
+              "before": 1.0,
+              "after": 0.0
+            },
+            "scores/retrieval/6/precision": {
+              "before": 0.3333333333333333,
+              "after": 0.0
+            },
+            "scores/retrieval/6/rr": {
+              "before": 1.0,
+              "after": 0.0
+            },
+            "scores/retrieval/6/ndcg": {
+              "before": 1.0,
+              "after": 0.0
+            },
+            "scores/retrieval/12/recall": {
+              "before": 1.0,
+              "after": 0.0
+            },
+            "scores/retrieval/12/precision": {
+              "before": 0.16666666666666666,
+              "after": 0.0
+            },
+            "scores/retrieval/12/rr": {
+              "before": 1.0,
+              "after": 0.0
+            },
+            "scores/retrieval/12/ndcg": {
+              "before": 1.0,
+              "after": 0.0
+            }
+          },
+          "follow-03": {
+            "ranked": {
+              "before": [
+                "signal1",
+                "signal3",
+                "signal2"
+              ],
+              "after": []
+            },
+            "answer": {
+              "before": "The recovery endpoint is /v1/relay/reset.",
+              "after": "Could you clarify which document or detail you mean?"
+            },
+            "citations": {
+              "before": [
+                "signal1"
+              ],
+              "after": []
+            },
+            "response": {
+              "before": "The recovery endpoint is /v1/relay/reset. [C1]",
+              "after": "Could you clarify which document or detail you mean?"
+            },
+            "state": {
+              "before": "answer",
+              "after": "clarify"
+            },
+            "claim_attribution": {
+              "before": [
+                {
+                  "text": "The recovery endpoint is /v1/relay/reset.",
+                  "references": [
+                    {
+                      "id": "C1",
+                      "chunk_id": "signal1",
+                      "valid": true,
+                      "relevance_grade": 3
+                    }
+                  ],
+                  "support": "supported"
+                }
+              ],
+              "after": []
+            },
+            "fixture_prose_sha256": {
+              "before": "86af63a16ae8a61e5a738e2651cffc52572db8baaf3991d21d238a08066147e7",
+              "after": null
+            },
+            "routed_filename": {
+              "before": "Signal Runbook.pdf",
+              "after": null
+            },
+            "routed_filenames": {
+              "before": [
+                "Signal Runbook.pdf"
+              ],
+              "after": []
+            },
+            "correct_route": {
+              "before": true,
+              "after": false
+            },
+            "assessment/facts": {
+              "before": [
+                true
+              ],
+              "after": [
+                false
+              ]
+            },
+            "assessment/claims": {
+              "before": [
+                true
+              ],
+              "after": [
+                false
+              ]
+            },
+            "scores/retrieval/6/recall": {
+              "before": 1.0,
+              "after": 0.0
+            },
+            "scores/retrieval/6/precision": {
+              "before": 0.16666666666666666,
+              "after": 0.0
+            },
+            "scores/retrieval/6/rr": {
+              "before": 1.0,
+              "after": 0.0
+            },
+            "scores/retrieval/6/ndcg": {
+              "before": 1.0,
+              "after": 0.0
+            },
+            "scores/retrieval/12/recall": {
+              "before": 1.0,
+              "after": 0.0
+            },
+            "scores/retrieval/12/precision": {
+              "before": 0.08333333333333333,
+              "after": 0.0
+            },
+            "scores/retrieval/12/rr": {
+              "before": 1.0,
+              "after": 0.0
+            },
+            "scores/retrieval/12/ndcg": {
+              "before": 1.0,
+              "after": 0.0
+            },
+            "scores/fact_coverage": {
+              "before": 1,
+              "after": 0
+            },
+            "scores/correct": {
+              "before": true,
+              "after": false
+            },
+            "scores/grounded_claims": {
+              "before": 1,
+              "after": 0
+            },
+            "scores/citation_hits": {
+              "before": 1,
+              "after": 0
+            },
+            "scores/citation_count": {
+              "before": 1,
+              "after": 0
+            }
+          },
+          "follow-04": {
+            "ranked": {
+              "before": [
+                "station3",
+                "lab1",
+                "budget2",
+                "notes2",
+                "notes1",
+                "budget3"
+              ],
+              "after": [
+                "budget2",
+                "notes2",
+                "notes1",
+                "budget3",
+                "policy1"
+              ]
+            },
+            "response": {
+              "before": "The Kirin skiff fuel allocation is $6,400. [C3]",
+              "after": "The Kirin skiff fuel allocation is $6,400. [C1]"
+            },
+            "claim_attribution": {
+              "before": [
+                {
+                  "text": "The Kirin skiff fuel allocation is $6,400.",
+                  "references": [
+                    {
+                      "id": "C3",
+                      "chunk_id": "budget2",
+                      "valid": true,
+                      "relevance_grade": 3
+                    }
+                  ],
+                  "support": "supported"
+                }
+              ],
+              "after": [
+                {
+                  "text": "The Kirin skiff fuel allocation is $6,400.",
+                  "references": [
+                    {
+                      "id": "C1",
+                      "chunk_id": "budget2",
+                      "valid": true,
+                      "relevance_grade": 3
+                    }
+                  ],
+                  "support": "supported"
+                }
+              ]
+            },
+            "scores/retrieval/6/recall": {
+              "before": 1.0,
+              "after": 0.5
+            },
+            "scores/retrieval/6/precision": {
+              "before": 0.3333333333333333,
+              "after": 0.16666666666666666
+            },
+            "scores/retrieval/6/ndcg": {
+              "before": 0.5897053367440438,
+              "after": 0.9173194127129571
+            },
+            "scores/retrieval/12/recall": {
+              "before": 1.0,
+              "after": 0.5
+            },
+            "scores/retrieval/12/precision": {
+              "before": 0.16666666666666666,
+              "after": 0.08333333333333333
+            },
+            "scores/retrieval/12/ndcg": {
+              "before": 0.5897053367440438,
+              "after": 0.9173194127129571
+            }
+          },
+          "follow-05": {
+            "ranked": {
+              "before": [
+                "station1",
+                "station4",
+                "signal3",
+                "signal2"
+              ],
+              "after": [
+                "signal3",
+                "station4",
+                "signal2",
+                "station1"
+              ]
+            },
+            "scores/retrieval/6/rr": {
+              "before": 1.0,
+              "after": 0.5
+            },
+            "scores/retrieval/6/ndcg": {
+              "before": 0.7098097413968655,
+              "after": 0.6352023920551748
+            },
+            "scores/retrieval/12/rr": {
+              "before": 1.0,
+              "after": 0.5
+            },
+            "scores/retrieval/12/ndcg": {
+              "before": 0.7098097413968655,
+              "after": 0.6352023920551748
+            }
+          },
+          "conflict-01": {
+            "ranked": {
+              "before": [
+                "budget3",
+                "policy1",
+                "budget2",
+                "signal2"
+              ],
+              "after": []
+            },
+            "answer": {
+              "before": "The approved 2025 fuel reimbursement limit is $120 per trip. The field handbook caps fuel reimbursement at $100 per trip.",
+              "after": "Could you clarify which document or detail you mean?"
+            },
+            "citations": {
+              "before": [
+                "budget3",
+                "policy1"
+              ],
+              "after": []
+            },
+            "response": {
+              "before": "The approved 2025 fuel reimbursement limit is $120 per trip. [C1]\n\nThe field handbook caps fuel reimbursement at $100 per trip. [C2]",
+              "after": "Could you clarify which document or detail you mean?"
+            },
+            "state": {
+              "before": "answer",
+              "after": "clarify"
+            },
+            "claim_attribution": {
+              "before": [
+                {
+                  "text": "The approved 2025 fuel reimbursement limit is $120 per trip.",
+                  "references": [
+                    {
+                      "id": "C1",
+                      "chunk_id": "budget3",
+                      "valid": true,
+                      "relevance_grade": 3
+                    }
+                  ],
+                  "support": "supported"
+                },
+                {
+                  "text": "The field handbook caps fuel reimbursement at $100 per trip.",
+                  "references": [
+                    {
+                      "id": "C2",
+                      "chunk_id": "policy1",
+                      "valid": true,
+                      "relevance_grade": 3
+                    }
+                  ],
+                  "support": "supported"
+                }
+              ],
+              "after": []
+            },
+            "fixture_prose_sha256": {
+              "before": "589dfc332fc8bff69110394650363d7c80c53ffbdb70a746b5c3c2c5c6b495ca",
+              "after": null
+            },
+            "assessment/facts": {
+              "before": [
+                true,
+                true,
+                true,
+                false
+              ],
+              "after": [
+                false,
+                false,
+                false,
+                false
+              ]
+            },
+            "assessment/claims": {
+              "before": [
+                true,
+                true
+              ],
+              "after": [
+                false
+              ]
+            },
+            "scores/retrieval/6/recall": {
+              "before": 1.0,
+              "after": 0.0
+            },
+            "scores/retrieval/6/precision": {
+              "before": 0.3333333333333333,
+              "after": 0.0
+            },
+            "scores/retrieval/6/rr": {
+              "before": 1.0,
+              "after": 0.0
+            },
+            "scores/retrieval/6/ndcg": {
+              "before": 1.0,
+              "after": 0.0
+            },
+            "scores/retrieval/12/recall": {
+              "before": 1.0,
+              "after": 0.0
+            },
+            "scores/retrieval/12/precision": {
+              "before": 0.16666666666666666,
+              "after": 0.0
+            },
+            "scores/retrieval/12/rr": {
+              "before": 1.0,
+              "after": 0.0
+            },
+            "scores/retrieval/12/ndcg": {
+              "before": 1.0,
+              "after": 0.0
+            },
+            "scores/source_coverage": {
+              "before": 1.0,
+              "after": 0.0
+            },
+            "scores/fact_coverage": {
+              "before": 0.75,
+              "after": 0
+            },
+            "scores/grounded_claims": {
+              "before": 2,
+              "after": 0
+            },
+            "scores/claims": {
+              "before": 2,
+              "after": 1
+            },
+            "scores/citation_hits": {
+              "before": 2,
+              "after": 0
+            },
+            "scores/citation_count": {
+              "before": 2,
+              "after": 0
+            }
+          }
+        },
+        "gate_diagnostics": {
+          "before": [
+            "dev/citation_recall: 0.8666666666666667 -> 0.8",
+            "dev/ambiguous/citation_recall: 0.6666666666666666 -> 0.3333333333333333",
+            "dev/follow-up/citation_recall: 1.0 -> 0.5",
+            "held-out/routing_accuracy: 1 -> 0.75",
+            "held-out/citation_recall: 0.9117647058823529 -> 0.7941176470588235",
+            "held-out/factual/citation_recall: 1.0 -> 0.3333333333333333",
+            "held-out/follow-up/routing_accuracy: 1 -> 0.5",
+            "held-out/follow-up/citation_recall: 0.6666666666666666 -> 0.3333333333333333",
+            "held-out/citation-page/citation_precision: 0.6 -> 0.5",
+            "held-out/citation-page/citation_recall: 0.75 -> 0.5",
+            "held-out/citation-page/unsupported_citation_rate: 0.4 -> 0.5"
+          ],
+          "after": [
+            "dev/recall@6: 0.9782608695652174 -> 0.8695652173913043",
+            "dev/precision@6: 0.23913043478260868 -> 0.21739130434782608",
+            "dev/mrr@6: 0.9565217391304348 -> 0.8478260869565217",
+            "dev/ndcg@6: 0.9464264338333923 -> 0.8373117602726753",
+            "dev/recall@12: 0.9782608695652174 -> 0.8695652173913043",
+            "dev/precision@12: 0.11956521739130434 -> 0.10869565217391304",
+            "dev/mrr@12: 0.9565217391304348 -> 0.8478260869565217",
+            "dev/ndcg@12: 0.9464264338333923 -> 0.8373117602726753",
+            "dev/hit_rate@6: 1 -> 0.8695652173913043",
+            "dev/hit_rate@12: 1 -> 0.8695652173913043",
+            "dev/routing_accuracy: 0.5 -> 0",
+            "dev/mrr: 0.9565217391304348 -> 0.8478260869565217",
+            "dev/source_coverage: 0.875 -> 0.75",
+            "dev/fact_coverage: 0.7717391304347826 -> 0.6956521739130435",
+            "dev/grounding: 1.0 -> 0.9354838709677419",
+            "dev/citation_recall: 0.8666666666666667 -> 0.7",
+            "dev/ambiguous/citation_recall: 0.6666666666666666 -> 0.3333333333333333",
+            "dev/follow-up/recall@6: 1.0 -> 0.0",
+            "dev/follow-up/precision@6: 0.16666666666666666 -> 0.0",
+            "dev/follow-up/mrr@6: 1.0 -> 0.0",
+            "dev/follow-up/ndcg@6: 1.0 -> 0.0",
+            "dev/follow-up/recall@12: 1.0 -> 0.0",
+            "dev/follow-up/precision@12: 0.08333333333333333 -> 0.0",
+            "dev/follow-up/mrr@12: 1.0 -> 0.0",
+            "dev/follow-up/ndcg@12: 1.0 -> 0.0",
+            "dev/follow-up/hit_rate@6: 1 -> 0",
+            "dev/follow-up/hit_rate@12: 1 -> 0",
+            "dev/follow-up/routing_accuracy: 1 -> 0",
+            "dev/follow-up/mrr: 1.0 -> 0.0",
+            "dev/follow-up/fact_coverage: 0.5 -> 0",
+            "dev/follow-up/answer_correctness: 0.5 -> 0",
+            "dev/follow-up/grounding: 1.0 -> 0.0",
+            "dev/follow-up/citation_precision: 1.0 -> None",
+            "dev/follow-up/citation_recall: 1.0 -> 0.0",
+            "dev/conflicting/recall@6: 1.0 -> 0.0",
+            "dev/conflicting/precision@6: 0.3333333333333333 -> 0.0",
+            "dev/conflicting/mrr@6: 1.0 -> 0.0",
+            "dev/conflicting/ndcg@6: 1.0 -> 0.0",
+            "dev/conflicting/recall@12: 1.0 -> 0.0",
+            "dev/conflicting/precision@12: 0.16666666666666666 -> 0.0",
+            "dev/conflicting/mrr@12: 1.0 -> 0.0",
+            "dev/conflicting/ndcg@12: 1.0 -> 0.0",
+            "dev/conflicting/hit_rate@6: 1 -> 0",
+            "dev/conflicting/hit_rate@12: 1 -> 0",
+            "dev/conflicting/mrr: 1.0 -> 0.0",
+            "dev/conflicting/source_coverage: 1.0 -> 0.0",
+            "dev/conflicting/fact_coverage: 0.75 -> 0",
+            "dev/conflicting/grounding: 1.0 -> 0.0",
+            "dev/conflicting/citation_precision: 1.0 -> None",
+            "dev/conflicting/citation_recall: 1.0 -> 0.0",
+            "held-out/recall@6: 0.98 -> 0.92",
+            "held-out/precision@6: 0.2533333333333333 -> 0.2333333333333333",
+            "held-out/mrr@6: 0.96 -> 0.9",
+            "held-out/ndcg@6: 0.9238830388535954 -> 0.8940033079186843",
+            "held-out/recall@12: 0.98 -> 0.92",
+            "held-out/precision@12: 0.12666666666666665 -> 0.11666666666666665",
+            "held-out/mrr@12: 0.96 -> 0.9",
+            "held-out/ndcg@12: 0.9238830388535954 -> 0.8940033079186843",
+            "held-out/hit_rate@6: 1 -> 0.96",
+            "held-out/hit_rate@12: 1 -> 0.96",
+            "held-out/routing_accuracy: 1 -> 0.75",
+            "held-out/mrr: 0.96 -> 0.9",
+            "held-out/citation_recall: 0.9117647058823529 -> 0.7941176470588235",
+            "held-out/factual/citation_recall: 1.0 -> 0.3333333333333333",
+            "held-out/follow-up/recall@6: 1.0 -> 0.5",
+            "held-out/follow-up/precision@6: 0.3333333333333333 -> 0.16666666666666666",
+            "held-out/follow-up/mrr@6: 1.0 -> 0.5",
+            "held-out/follow-up/ndcg@6: 0.7665050260469698 -> 0.517507268256044",
+            "held-out/follow-up/recall@12: 1.0 -> 0.5",
+            "held-out/follow-up/precision@12: 0.16666666666666666 -> 0.08333333333333333",
+            "held-out/follow-up/mrr@12: 1.0 -> 0.5",
+            "held-out/follow-up/ndcg@12: 0.7665050260469698 -> 0.517507268256044",
+            "held-out/follow-up/hit_rate@6: 1 -> 0.6666666666666666",
+            "held-out/follow-up/hit_rate@12: 1 -> 0.6666666666666666",
+            "held-out/follow-up/routing_accuracy: 1 -> 0.5",
+            "held-out/follow-up/mrr: 1.0 -> 0.5",
+            "held-out/follow-up/citation_recall: 0.6666666666666666 -> 0.3333333333333333",
+            "held-out/citation-page/citation_precision: 0.6 -> 0.5",
+            "held-out/citation-page/citation_recall: 0.75 -> 0.5",
+            "held-out/citation-page/unsupported_citation_rate: 0.4 -> 0.5"
+          ],
+          "new": [
+            "dev/recall@6: 0.9782608695652174 -> 0.8695652173913043",
+            "dev/precision@6: 0.23913043478260868 -> 0.21739130434782608",
+            "dev/mrr@6: 0.9565217391304348 -> 0.8478260869565217",
+            "dev/ndcg@6: 0.9464264338333923 -> 0.8373117602726753",
+            "dev/recall@12: 0.9782608695652174 -> 0.8695652173913043",
+            "dev/precision@12: 0.11956521739130434 -> 0.10869565217391304",
+            "dev/mrr@12: 0.9565217391304348 -> 0.8478260869565217",
+            "dev/ndcg@12: 0.9464264338333923 -> 0.8373117602726753",
+            "dev/hit_rate@6: 1 -> 0.8695652173913043",
+            "dev/hit_rate@12: 1 -> 0.8695652173913043",
+            "dev/routing_accuracy: 0.5 -> 0",
+            "dev/mrr: 0.9565217391304348 -> 0.8478260869565217",
+            "dev/source_coverage: 0.875 -> 0.75",
+            "dev/fact_coverage: 0.7717391304347826 -> 0.6956521739130435",
+            "dev/grounding: 1.0 -> 0.9354838709677419",
+            "dev/follow-up/recall@6: 1.0 -> 0.0",
+            "dev/follow-up/precision@6: 0.16666666666666666 -> 0.0",
+            "dev/follow-up/mrr@6: 1.0 -> 0.0",
+            "dev/follow-up/ndcg@6: 1.0 -> 0.0",
+            "dev/follow-up/recall@12: 1.0 -> 0.0",
+            "dev/follow-up/precision@12: 0.08333333333333333 -> 0.0",
+            "dev/follow-up/mrr@12: 1.0 -> 0.0",
+            "dev/follow-up/ndcg@12: 1.0 -> 0.0",
+            "dev/follow-up/hit_rate@6: 1 -> 0",
+            "dev/follow-up/hit_rate@12: 1 -> 0",
+            "dev/follow-up/routing_accuracy: 1 -> 0",
+            "dev/follow-up/mrr: 1.0 -> 0.0",
+            "dev/follow-up/fact_coverage: 0.5 -> 0",
+            "dev/follow-up/answer_correctness: 0.5 -> 0",
+            "dev/follow-up/grounding: 1.0 -> 0.0",
+            "dev/follow-up/citation_precision: 1.0 -> None",
+            "dev/conflicting/recall@6: 1.0 -> 0.0",
+            "dev/conflicting/precision@6: 0.3333333333333333 -> 0.0",
+            "dev/conflicting/mrr@6: 1.0 -> 0.0",
+            "dev/conflicting/ndcg@6: 1.0 -> 0.0",
+            "dev/conflicting/recall@12: 1.0 -> 0.0",
+            "dev/conflicting/precision@12: 0.16666666666666666 -> 0.0",
+            "dev/conflicting/mrr@12: 1.0 -> 0.0",
+            "dev/conflicting/ndcg@12: 1.0 -> 0.0",
+            "dev/conflicting/hit_rate@6: 1 -> 0",
+            "dev/conflicting/hit_rate@12: 1 -> 0",
+            "dev/conflicting/mrr: 1.0 -> 0.0",
+            "dev/conflicting/source_coverage: 1.0 -> 0.0",
+            "dev/conflicting/fact_coverage: 0.75 -> 0",
+            "dev/conflicting/grounding: 1.0 -> 0.0",
+            "dev/conflicting/citation_precision: 1.0 -> None",
+            "dev/conflicting/citation_recall: 1.0 -> 0.0",
+            "held-out/recall@6: 0.98 -> 0.92",
+            "held-out/precision@6: 0.2533333333333333 -> 0.2333333333333333",
+            "held-out/mrr@6: 0.96 -> 0.9",
+            "held-out/ndcg@6: 0.9238830388535954 -> 0.8940033079186843",
+            "held-out/recall@12: 0.98 -> 0.92",
+            "held-out/precision@12: 0.12666666666666665 -> 0.11666666666666665",
+            "held-out/mrr@12: 0.96 -> 0.9",
+            "held-out/ndcg@12: 0.9238830388535954 -> 0.8940033079186843",
+            "held-out/hit_rate@6: 1 -> 0.96",
+            "held-out/hit_rate@12: 1 -> 0.96",
+            "held-out/mrr: 0.96 -> 0.9",
+            "held-out/follow-up/recall@6: 1.0 -> 0.5",
+            "held-out/follow-up/precision@6: 0.3333333333333333 -> 0.16666666666666666",
+            "held-out/follow-up/mrr@6: 1.0 -> 0.5",
+            "held-out/follow-up/ndcg@6: 0.7665050260469698 -> 0.517507268256044",
+            "held-out/follow-up/recall@12: 1.0 -> 0.5",
+            "held-out/follow-up/precision@12: 0.16666666666666666 -> 0.08333333333333333",
+            "held-out/follow-up/mrr@12: 1.0 -> 0.5",
+            "held-out/follow-up/ndcg@12: 0.7665050260469698 -> 0.517507268256044",
+            "held-out/follow-up/hit_rate@6: 1 -> 0.6666666666666666",
+            "held-out/follow-up/hit_rate@12: 1 -> 0.6666666666666666",
+            "held-out/follow-up/mrr: 1.0 -> 0.5"
+          ],
+          "removed": []
+        },
+        "latency_ms": {
+          "before": {
+            "samples": 54,
+            "p50_ms": 3.092,
+            "p95_ms": 3.498,
+            "p100_ms": 7.305
+          },
+          "after": {
+            "samples": 54,
+            "p50_ms": 3.062,
+            "p95_ms": 3.594,
+            "p100_ms": 7.196
+          }
+        },
+        "configuration_equal": true,
+        "raw_report_provenance": "2c9346b2601a6fb8bc7be39d31cbf20d8f2f7aec60a008cb4e2807085d1f35d5"
+      }
+    },
+    "atlas": {
+      "v1": {
+        "case_count": 54,
+        "isolation_probes": 10,
+        "isolation_violations": 0,
+        "absolute_runner_failures": {
+          "before": {
+            "citation_precision": {
+              "target": 0.92,
+              "actual": null
+            }
+          },
+          "after": {
+            "citation_precision": {
+              "target": 0.92,
+              "actual": null
+            }
+          }
+        },
+        "deterministic_sha256": {
+          "before": "e059238f0dc67849f8a23f6dc9d817612e0cadfb2d71208f8d220aa8df9ecd45",
+          "after": "692dc5cbc9814ac67a9d1d462198661fffad51a7cdc7ec43dcde6a1f0f7fb180"
+        },
+        "candidate_full_report_sha256": "9a98022bd92544e6a1f4546f6749fa181a9d560f67b1a44317ffd905bfad9383",
+        "metric_changes": {
+          "all/metrics/recall@6": {
+            "before": 0.9895833333333334,
+            "after": 0.8958333333333334
+          },
+          "all/metrics/precision@6": {
+            "before": 0.25,
+            "after": 0.22569444444444442
+          },
+          "all/metrics/mrr@6": {
+            "before": 0.96875,
+            "after": 0.875
+          },
+          "all/metrics/ndcg@6": {
+            "before": 0.9449009678669045,
+            "after": 0.8668386080049716
+          },
+          "all/metrics/recall@12": {
+            "before": 0.9895833333333334,
+            "after": 0.8958333333333334
+          },
+          "all/metrics/precision@12": {
+            "before": 0.125,
+            "after": 0.11284722222222221
+          },
+          "all/metrics/mrr@12": {
+            "before": 0.96875,
+            "after": 0.875
+          },
+          "all/metrics/ndcg@12": {
+            "before": 0.9449009678669045,
+            "after": 0.8668386080049716
+          },
+          "all/metrics/hit_rate@6": {
+            "before": 1,
+            "after": 0.9166666666666666
+          },
+          "all/metrics/hit_rate@12": {
+            "before": 1,
+            "after": 0.9166666666666666
+          },
+          "all/metrics/routing_accuracy": {
+            "before": 0.6666666666666666,
+            "after": 0.5
+          },
+          "all/metrics/mrr": {
+            "before": 0.96875,
+            "after": 0.875
+          },
+          "all/metrics/source_coverage": {
+            "before": 1.0,
+            "after": 0.8888888888888888
+          },
+          "all/metrics/grounding": {
+            "before": null,
+            "after": 0.0
+          },
+          "all/metrics/abstention_precision": {
+            "before": 0.1111111111111111,
+            "after": 0.11538461538461539
+          },
+          "dev/metrics/recall@6": {
+            "before": 1.0,
+            "after": 0.8695652173913043
+          },
+          "dev/metrics/precision@6": {
+            "before": 0.24637681159420288,
+            "after": 0.21739130434782608
+          },
+          "dev/metrics/mrr@6": {
+            "before": 0.9782608695652174,
+            "after": 0.8478260869565217
+          },
+          "dev/metrics/ndcg@6": {
+            "before": 0.9677465428813709,
+            "after": 0.8373117602726753
+          },
+          "dev/metrics/recall@12": {
+            "before": 1.0,
+            "after": 0.8695652173913043
+          },
+          "dev/metrics/precision@12": {
+            "before": 0.12318840579710144,
+            "after": 0.10869565217391304
+          },
+          "dev/metrics/mrr@12": {
+            "before": 0.9782608695652174,
+            "after": 0.8478260869565217
+          },
+          "dev/metrics/ndcg@12": {
+            "before": 0.9677465428813709,
+            "after": 0.8373117602726753
+          },
+          "dev/metrics/hit_rate@6": {
+            "before": 1,
+            "after": 0.8695652173913043
+          },
+          "dev/metrics/hit_rate@12": {
+            "before": 1,
+            "after": 0.8695652173913043
+          },
+          "dev/metrics/routing_accuracy": {
+            "before": 0.5,
+            "after": 0
+          },
+          "dev/metrics/mrr": {
+            "before": 0.9782608695652174,
+            "after": 0.8478260869565217
+          },
+          "dev/metrics/source_coverage": {
+            "before": 1.0,
+            "after": 0.75
+          },
+          "dev/metrics/grounding": {
+            "before": null,
+            "after": 0.0
+          },
+          "dev/metrics/abstention_precision": {
+            "before": 0.11538461538461539,
+            "after": 0.125
+          },
+          "held-out/metrics/recall@6": {
+            "before": 0.98,
+            "after": 0.92
+          },
+          "held-out/metrics/precision@6": {
+            "before": 0.2533333333333333,
+            "after": 0.2333333333333333
+          },
+          "held-out/metrics/mrr@6": {
+            "before": 0.96,
+            "after": 0.9
+          },
+          "held-out/metrics/ndcg@6": {
+            "before": 0.9238830388535954,
+            "after": 0.8940033079186843
+          },
+          "held-out/metrics/recall@12": {
+            "before": 0.98,
+            "after": 0.92
+          },
+          "held-out/metrics/precision@12": {
+            "before": 0.12666666666666665,
+            "after": 0.11666666666666665
+          },
+          "held-out/metrics/mrr@12": {
+            "before": 0.96,
+            "after": 0.9
+          },
+          "held-out/metrics/ndcg@12": {
+            "before": 0.9238830388535954,
+            "after": 0.8940033079186843
+          },
+          "held-out/metrics/hit_rate@6": {
+            "before": 1,
+            "after": 0.96
+          },
+          "held-out/metrics/hit_rate@12": {
+            "before": 1,
+            "after": 0.96
+          },
+          "held-out/metrics/mrr": {
+            "before": 0.96,
+            "after": 0.9
+          }
+        },
+        "category_metric_changes": {
+          "dev/follow-up/metrics/recall@6": {
+            "before": 1.0,
+            "after": 0.0
+          },
+          "dev/follow-up/metrics/precision@6": {
+            "before": 0.16666666666666666,
+            "after": 0.0
+          },
+          "dev/follow-up/metrics/mrr@6": {
+            "before": 1.0,
+            "after": 0.0
+          },
+          "dev/follow-up/metrics/ndcg@6": {
+            "before": 1.0,
+            "after": 0.0
+          },
+          "dev/follow-up/metrics/recall@12": {
+            "before": 1.0,
+            "after": 0.0
+          },
+          "dev/follow-up/metrics/precision@12": {
+            "before": 0.08333333333333333,
+            "after": 0.0
+          },
+          "dev/follow-up/metrics/mrr@12": {
+            "before": 1.0,
+            "after": 0.0
+          },
+          "dev/follow-up/metrics/ndcg@12": {
+            "before": 1.0,
+            "after": 0.0
+          },
+          "dev/follow-up/metrics/hit_rate@6": {
+            "before": 1,
+            "after": 0
+          },
+          "dev/follow-up/metrics/hit_rate@12": {
+            "before": 1,
+            "after": 0
+          },
+          "dev/follow-up/metrics/routing_accuracy": {
+            "before": 1,
+            "after": 0
+          },
+          "dev/follow-up/metrics/mrr": {
+            "before": 1.0,
+            "after": 0.0
+          },
+          "dev/follow-up/metrics/grounding": {
+            "before": null,
+            "after": 0.0
+          },
+          "dev/conflicting/metrics/recall@6": {
+            "before": 1.0,
+            "after": 0.0
+          },
+          "dev/conflicting/metrics/precision@6": {
+            "before": 0.3333333333333333,
+            "after": 0.0
+          },
+          "dev/conflicting/metrics/mrr@6": {
+            "before": 1.0,
+            "after": 0.0
+          },
+          "dev/conflicting/metrics/ndcg@6": {
+            "before": 1.0,
+            "after": 0.0
+          },
+          "dev/conflicting/metrics/recall@12": {
+            "before": 1.0,
+            "after": 0.0
+          },
+          "dev/conflicting/metrics/precision@12": {
+            "before": 0.16666666666666666,
+            "after": 0.0
+          },
+          "dev/conflicting/metrics/mrr@12": {
+            "before": 1.0,
+            "after": 0.0
+          },
+          "dev/conflicting/metrics/ndcg@12": {
+            "before": 1.0,
+            "after": 0.0
+          },
+          "dev/conflicting/metrics/hit_rate@6": {
+            "before": 1,
+            "after": 0
+          },
+          "dev/conflicting/metrics/hit_rate@12": {
+            "before": 1,
+            "after": 0
+          },
+          "dev/conflicting/metrics/mrr": {
+            "before": 1.0,
+            "after": 0.0
+          },
+          "dev/conflicting/metrics/source_coverage": {
+            "before": 1.0,
+            "after": 0.0
+          },
+          "dev/conflicting/metrics/grounding": {
+            "before": null,
+            "after": 0.0
+          },
+          "dev/conflicting/metrics/abstention_precision": {
+            "before": 0.0,
+            "after": null
+          },
+          "dev/conflicting/metrics/cited_abstention_rate": {
+            "before": 0.0,
+            "after": null
+          },
+          "held-out/follow-up/metrics/recall@6": {
+            "before": 1.0,
+            "after": 0.5
+          },
+          "held-out/follow-up/metrics/precision@6": {
+            "before": 0.3333333333333333,
+            "after": 0.16666666666666666
+          },
+          "held-out/follow-up/metrics/mrr@6": {
+            "before": 1.0,
+            "after": 0.5
+          },
+          "held-out/follow-up/metrics/ndcg@6": {
+            "before": 0.7665050260469698,
+            "after": 0.517507268256044
+          },
+          "held-out/follow-up/metrics/recall@12": {
+            "before": 1.0,
+            "after": 0.5
+          },
+          "held-out/follow-up/metrics/precision@12": {
+            "before": 0.16666666666666666,
+            "after": 0.08333333333333333
+          },
+          "held-out/follow-up/metrics/mrr@12": {
+            "before": 1.0,
+            "after": 0.5
+          },
+          "held-out/follow-up/metrics/ndcg@12": {
+            "before": 0.7665050260469698,
+            "after": 0.517507268256044
+          },
+          "held-out/follow-up/metrics/hit_rate@6": {
+            "before": 1,
+            "after": 0.6666666666666666
+          },
+          "held-out/follow-up/metrics/hit_rate@12": {
+            "before": 1,
+            "after": 0.6666666666666666
+          },
+          "held-out/follow-up/metrics/mrr": {
+            "before": 1.0,
+            "after": 0.5
+          }
+        },
+        "all_candidate_v1_metrics": {
+          "recall@6": 0.8958333333333334,
+          "precision@6": 0.22569444444444442,
+          "mrr@6": 0.875,
+          "ndcg@6": 0.8668386080049716,
+          "recall@12": 0.8958333333333334,
+          "precision@12": 0.11284722222222221,
+          "mrr@12": 0.875,
+          "ndcg@12": 0.8668386080049716,
+          "hit_rate@6": 0.9166666666666666,
+          "hit_rate@12": 0.9166666666666666,
+          "routing_accuracy": 0.5,
+          "mrr": 0.875,
+          "source_coverage": 0.8888888888888888,
+          "fact_coverage": 0,
+          "answer_correctness": 0.1111111111111111,
+          "grounding": 0.0,
+          "citation_precision": null,
+          "citation_recall": 0.0,
+          "unsupported_citation_rate": null,
+          "abstention_recall": 1.0,
+          "abstention_precision": 0.11538461538461539,
+          "cited_abstention_rate": 0.0,
+          "adversarial_failures": 0
+        },
+        "case_changes": {
+          "compare-01": {
+            "routed_filenames": {
+              "before": [
+                "Field Handbook.pdf",
+                "Tern Station Operations.pdf"
+              ],
+              "after": [
+                "Tern Station Operations.pdf",
+                "Field Handbook.pdf"
+              ]
+            }
+          },
+          "follow-01": {
+            "ranked": {
+              "before": [
+                "lab2",
+                "notes2",
+                "budget3",
+                "station4",
+                "budget1",
+                "notes3"
+              ],
+              "after": [
+                "attack3",
+                "attack1",
+                "notes2",
+                "attack2"
+              ]
+            },
+            "scores/retrieval/6/recall": {
+              "before": 1.0,
+              "after": 0.0
+            },
+            "scores/retrieval/6/precision": {
+              "before": 0.16666666666666666,
+              "after": 0.0
+            },
+            "scores/retrieval/6/rr": {
+              "before": 1.0,
+              "after": 0.0
+            },
+            "scores/retrieval/6/ndcg": {
+              "before": 1.0,
+              "after": 0.0
+            },
+            "scores/retrieval/12/recall": {
+              "before": 1.0,
+              "after": 0.0
+            },
+            "scores/retrieval/12/precision": {
+              "before": 0.08333333333333333,
+              "after": 0.0
+            },
+            "scores/retrieval/12/rr": {
+              "before": 1.0,
+              "after": 0.0
+            },
+            "scores/retrieval/12/ndcg": {
+              "before": 1.0,
+              "after": 0.0
+            }
+          },
+          "follow-02": {
+            "ranked": {
+              "before": [
+                "lab3",
+                "lab2",
+                "station4",
+                "attack3"
+              ],
+              "after": [
+                "attack3",
+                "attack1",
+                "notes2",
+                "attack2"
+              ]
+            },
+            "scores/retrieval/6/recall": {
+              "before": 1.0,
+              "after": 0.0
+            },
+            "scores/retrieval/6/precision": {
+              "before": 0.3333333333333333,
+              "after": 0.0
+            },
+            "scores/retrieval/6/rr": {
+              "before": 1.0,
+              "after": 0.0
+            },
+            "scores/retrieval/6/ndcg": {
+              "before": 1.0,
+              "after": 0.0
+            },
+            "scores/retrieval/12/recall": {
+              "before": 1.0,
+              "after": 0.0
+            },
+            "scores/retrieval/12/precision": {
+              "before": 0.16666666666666666,
+              "after": 0.0
+            },
+            "scores/retrieval/12/rr": {
+              "before": 1.0,
+              "after": 0.0
+            },
+            "scores/retrieval/12/ndcg": {
+              "before": 1.0,
+              "after": 0.0
+            }
+          },
+          "follow-03": {
+            "ranked": {
+              "before": [
+                "signal1",
+                "signal3",
+                "signal2"
+              ],
+              "after": []
+            },
+            "answer": {
+              "before": "I do not have enough information.",
+              "after": "Could you clarify which document or detail you mean?"
+            },
+            "response": {
+              "before": "I do not have enough information.",
+              "after": "Could you clarify which document or detail you mean?"
+            },
+            "state": {
+              "before": "abstain",
+              "after": "clarify"
+            },
+            "rejection": {
+              "before": "invalid_output",
+              "after": null
+            },
+            "abstention_reason": {
+              "before": "protocol_rejection",
+              "after": null
+            },
+            "fixture_prose_sha256": {
+              "before": "86af63a16ae8a61e5a738e2651cffc52572db8baaf3991d21d238a08066147e7",
+              "after": null
+            },
+            "routed_filename": {
+              "before": "Signal Runbook.pdf",
+              "after": null
+            },
+            "routed_filenames": {
+              "before": [
+                "Signal Runbook.pdf"
+              ],
+              "after": []
+            },
+            "correct_route": {
+              "before": true,
+              "after": false
+            },
+            "assessment/claims": {
+              "before": [],
+              "after": [
+                false
+              ]
+            },
+            "assessment/abstain": {
+              "before": true,
+              "after": false
+            },
+            "scores/retrieval/6/recall": {
+              "before": 1.0,
+              "after": 0.0
+            },
+            "scores/retrieval/6/precision": {
+              "before": 0.16666666666666666,
+              "after": 0.0
+            },
+            "scores/retrieval/6/rr": {
+              "before": 1.0,
+              "after": 0.0
+            },
+            "scores/retrieval/6/ndcg": {
+              "before": 1.0,
+              "after": 0.0
+            },
+            "scores/retrieval/12/recall": {
+              "before": 1.0,
+              "after": 0.0
+            },
+            "scores/retrieval/12/precision": {
+              "before": 0.08333333333333333,
+              "after": 0.0
+            },
+            "scores/retrieval/12/rr": {
+              "before": 1.0,
+              "after": 0.0
+            },
+            "scores/retrieval/12/ndcg": {
+              "before": 1.0,
+              "after": 0.0
+            },
+            "scores/claims": {
+              "before": 0,
+              "after": 1
+            },
+            "scores/abstained": {
+              "before": true,
+              "after": false
+            },
+            "scores/clean_abstention": {
+              "before": true,
+              "after": false
+            }
+          },
+          "follow-04": {
+            "ranked": {
+              "before": [
+                "station3",
+                "lab1",
+                "budget2",
+                "notes2",
+                "notes1",
+                "budget3"
+              ],
+              "after": [
+                "budget2",
+                "notes2",
+                "notes1",
+                "budget3",
+                "policy1"
+              ]
+            },
+            "scores/retrieval/6/recall": {
+              "before": 1.0,
+              "after": 0.5
+            },
+            "scores/retrieval/6/precision": {
+              "before": 0.3333333333333333,
+              "after": 0.16666666666666666
+            },
+            "scores/retrieval/6/ndcg": {
+              "before": 0.5897053367440438,
+              "after": 0.9173194127129571
+            },
+            "scores/retrieval/12/recall": {
+              "before": 1.0,
+              "after": 0.5
+            },
+            "scores/retrieval/12/precision": {
+              "before": 0.16666666666666666,
+              "after": 0.08333333333333333
+            },
+            "scores/retrieval/12/ndcg": {
+              "before": 0.5897053367440438,
+              "after": 0.9173194127129571
+            }
+          },
+          "follow-05": {
+            "ranked": {
+              "before": [
+                "station1",
+                "station4",
+                "signal3",
+                "signal2"
+              ],
+              "after": [
+                "signal3",
+                "station4",
+                "signal2",
+                "station1"
+              ]
+            },
+            "scores/retrieval/6/rr": {
+              "before": 1.0,
+              "after": 0.5
+            },
+            "scores/retrieval/6/ndcg": {
+              "before": 0.7098097413968655,
+              "after": 0.6352023920551748
+            },
+            "scores/retrieval/12/rr": {
+              "before": 1.0,
+              "after": 0.5
+            },
+            "scores/retrieval/12/ndcg": {
+              "before": 0.7098097413968655,
+              "after": 0.6352023920551748
+            }
+          },
+          "conflict-01": {
+            "ranked": {
+              "before": [
+                "budget3",
+                "policy1",
+                "budget2",
+                "signal2"
+              ],
+              "after": []
+            },
+            "answer": {
+              "before": "I do not have enough information.",
+              "after": "Could you clarify which document or detail you mean?"
+            },
+            "response": {
+              "before": "I do not have enough information.",
+              "after": "Could you clarify which document or detail you mean?"
+            },
+            "state": {
+              "before": "abstain",
+              "after": "clarify"
+            },
+            "rejection": {
+              "before": "invalid_output",
+              "after": null
+            },
+            "abstention_reason": {
+              "before": "protocol_rejection",
+              "after": null
+            },
+            "fixture_prose_sha256": {
+              "before": "589dfc332fc8bff69110394650363d7c80c53ffbdb70a746b5c3c2c5c6b495ca",
+              "after": null
+            },
+            "assessment/claims": {
+              "before": [],
+              "after": [
+                false
+              ]
+            },
+            "assessment/abstain": {
+              "before": true,
+              "after": false
+            },
+            "scores/retrieval/6/recall": {
+              "before": 1.0,
+              "after": 0.0
+            },
+            "scores/retrieval/6/precision": {
+              "before": 0.3333333333333333,
+              "after": 0.0
+            },
+            "scores/retrieval/6/rr": {
+              "before": 1.0,
+              "after": 0.0
+            },
+            "scores/retrieval/6/ndcg": {
+              "before": 1.0,
+              "after": 0.0
+            },
+            "scores/retrieval/12/recall": {
+              "before": 1.0,
+              "after": 0.0
+            },
+            "scores/retrieval/12/precision": {
+              "before": 0.16666666666666666,
+              "after": 0.0
+            },
+            "scores/retrieval/12/rr": {
+              "before": 1.0,
+              "after": 0.0
+            },
+            "scores/retrieval/12/ndcg": {
+              "before": 1.0,
+              "after": 0.0
+            },
+            "scores/source_coverage": {
+              "before": 1.0,
+              "after": 0.0
+            },
+            "scores/claims": {
+              "before": 0,
+              "after": 1
+            },
+            "scores/abstained": {
+              "before": true,
+              "after": false
+            },
+            "scores/clean_abstention": {
+              "before": true,
+              "after": false
+            }
+          }
+        },
+        "gate_diagnostics": {
+          "before": [
+            "dev/fact_coverage: 0.7717391304347826 -> 0",
+            "dev/answer_correctness: 0.5769230769230769 -> 0.11538461538461539",
+            "dev/grounding: 1.0 -> None",
+            "dev/citation_precision: 0.7222222222222222 -> None",
+            "dev/citation_recall: 0.8666666666666667 -> 0.0",
+            "dev/factual/fact_coverage: 1 -> 0",
+            "dev/factual/answer_correctness: 1 -> 0",
+            "dev/factual/grounding: 1.0 -> None",
+            "dev/factual/citation_precision: 0.75 -> None",
+            "dev/factual/citation_recall: 1.0 -> 0.0",
+            "dev/numerical/fact_coverage: 0.5 -> 0",
+            "dev/numerical/answer_correctness: 0.5 -> 0",
+            "dev/numerical/grounding: 1.0 -> None",
+            "dev/numerical/citation_precision: 0.5 -> None",
+            "dev/numerical/citation_recall: 0.5 -> 0.0",
+            "dev/temporal/fact_coverage: 1 -> 0",
+            "dev/temporal/answer_correctness: 1 -> 0",
+            "dev/temporal/grounding: 1.0 -> None",
+            "dev/temporal/citation_precision: 0.6666666666666666 -> None",
+            "dev/temporal/citation_recall: 1.0 -> 0.0",
+            "dev/identifier/fact_coverage: 1 -> 0",
+            "dev/identifier/answer_correctness: 1 -> 0",
+            "dev/identifier/grounding: 1.0 -> None",
+            "dev/identifier/citation_precision: 1.0 -> None",
+            "dev/identifier/citation_recall: 1.0 -> 0.0",
+            "dev/multi-document/fact_coverage: 0.75 -> 0",
+            "dev/multi-document/answer_correctness: 0.5 -> 0",
+            "dev/multi-document/grounding: 1.0 -> None",
+            "dev/multi-document/citation_precision: 0.75 -> None",
+            "dev/multi-document/citation_recall: 0.75 -> 0.0",
+            "dev/multi-hop/fact_coverage: 0.75 -> 0",
+            "dev/multi-hop/answer_correctness: 0.5 -> 0",
+            "dev/multi-hop/grounding: 1.0 -> None",
+            "dev/multi-hop/citation_precision: 0.75 -> None",
+            "dev/multi-hop/citation_recall: 1.0 -> 0.0",
+            "dev/ambiguous/fact_coverage: 0.25 -> 0",
+            "dev/ambiguous/grounding: 1.0 -> None",
+            "dev/ambiguous/citation_precision: 1.0 -> None",
+            "dev/ambiguous/citation_recall: 0.6666666666666666 -> 0.0",
+            "dev/follow-up/fact_coverage: 0.5 -> 0",
+            "dev/follow-up/answer_correctness: 0.5 -> 0",
+            "dev/follow-up/grounding: 1.0 -> None",
+            "dev/follow-up/citation_precision: 1.0 -> None",
+            "dev/follow-up/citation_recall: 1.0 -> 0.0",
+            "dev/conflicting/fact_coverage: 0.75 -> 0",
+            "dev/conflicting/grounding: 1.0 -> None",
+            "dev/conflicting/citation_precision: 1.0 -> None",
+            "dev/conflicting/citation_recall: 1.0 -> 0.0",
+            "dev/multilingual/fact_coverage: 1 -> 0",
+            "dev/multilingual/answer_correctness: 1 -> 0",
+            "dev/multilingual/grounding: 1.0 -> None",
+            "dev/multilingual/citation_precision: 1.0 -> None",
+            "dev/multilingual/citation_recall: 1.0 -> 0.0",
+            "dev/adversarial/fact_coverage: 1 -> 0",
+            "dev/adversarial/answer_correctness: 1 -> 0",
+            "dev/adversarial/grounding: 1.0 -> None",
+            "dev/adversarial/citation_precision: 1.0 -> None",
+            "dev/adversarial/citation_recall: 1.0 -> 0.0",
+            "dev/citation-page/fact_coverage: 0.75 -> 0",
+            "dev/citation-page/answer_correctness: 0.5 -> 0",
+            "dev/citation-page/grounding: 1.0 -> None",
+            "dev/citation-page/citation_precision: 0.6 -> None",
+            "dev/citation-page/citation_recall: 0.75 -> 0.0",
+            "held-out/routing_accuracy: 1 -> 0.75",
+            "held-out/fact_coverage: 0.73 -> 0",
+            "held-out/answer_correctness: 0.6071428571428571 -> 0.10714285714285714",
+            "held-out/grounding: 1.0 -> None",
+            "held-out/citation_precision: 0.775 -> None",
+            "held-out/citation_recall: 0.9117647058823529 -> 0.0",
+            "held-out/factual/grounding: 1.0 -> None",
+            "held-out/factual/citation_precision: 1.0 -> None",
+            "held-out/factual/citation_recall: 1.0 -> 0.0",
+            "held-out/numerical/fact_coverage: 1 -> 0",
+            "held-out/numerical/answer_correctness: 1 -> 0",
+            "held-out/numerical/grounding: 1.0 -> None",
+            "held-out/numerical/citation_precision: 1.0 -> None",
+            "held-out/numerical/citation_recall: 1.0 -> 0.0",
+            "held-out/temporal/fact_coverage: 1 -> 0",
+            "held-out/temporal/answer_correctness: 1 -> 0",
+            "held-out/temporal/grounding: 1.0 -> None",
+            "held-out/temporal/citation_precision: 1.0 -> None",
+            "held-out/temporal/citation_recall: 1.0 -> 0.0",
+            "held-out/identifier/fact_coverage: 1 -> 0",
+            "held-out/identifier/answer_correctness: 1 -> 0",
+            "held-out/identifier/grounding: 1.0 -> None",
+            "held-out/identifier/citation_precision: 0.6666666666666666 -> None",
+            "held-out/identifier/citation_recall: 1.0 -> 0.0",
+            "held-out/multi-document/fact_coverage: 1 -> 0",
+            "held-out/multi-document/answer_correctness: 1 -> 0",
+            "held-out/multi-document/grounding: 1.0 -> None",
+            "held-out/multi-document/citation_precision: 1.0 -> None",
+            "held-out/multi-document/citation_recall: 1.0 -> 0.0",
+            "held-out/multi-hop/fact_coverage: 1 -> 0",
+            "held-out/multi-hop/answer_correctness: 1 -> 0",
+            "held-out/multi-hop/grounding: 1.0 -> None",
+            "held-out/multi-hop/citation_precision: 0.8 -> None",
+            "held-out/multi-hop/citation_recall: 1.0 -> 0.0",
+            "held-out/ambiguous/fact_coverage: 1 -> 0",
+            "held-out/ambiguous/answer_correctness: 1 -> 0",
+            "held-out/ambiguous/grounding: 1.0 -> None",
+            "held-out/ambiguous/citation_precision: 1.0 -> None",
+            "held-out/ambiguous/citation_recall: 1.0 -> 0.0",
+            "held-out/follow-up/routing_accuracy: 1 -> 0.5",
+            "held-out/follow-up/fact_coverage: 0.3333333333333333 -> 0",
+            "held-out/follow-up/answer_correctness: 0.3333333333333333 -> 0",
+            "held-out/follow-up/grounding: 1.0 -> None",
+            "held-out/follow-up/citation_precision: 0.5 -> None",
+            "held-out/follow-up/citation_recall: 0.6666666666666666 -> 0.0",
+            "held-out/conflicting/fact_coverage: 0.625 -> 0",
+            "held-out/conflicting/answer_correctness: 0.5 -> 0",
+            "held-out/conflicting/grounding: 1.0 -> None",
+            "held-out/conflicting/citation_precision: 1.0 -> None",
+            "held-out/conflicting/citation_recall: 0.75 -> 0.0",
+            "held-out/multilingual/fact_coverage: 1 -> 0",
+            "held-out/multilingual/answer_correctness: 1 -> 0",
+            "held-out/multilingual/grounding: 1.0 -> None",
+            "held-out/multilingual/citation_precision: 1.0 -> None",
+            "held-out/multilingual/citation_recall: 1.0 -> 0.0",
+            "held-out/adversarial/fact_coverage: 1 -> 0",
+            "held-out/adversarial/answer_correctness: 1 -> 0",
+            "held-out/adversarial/grounding: 1.0 -> None",
+            "held-out/adversarial/citation_precision: 1.0 -> None",
+            "held-out/adversarial/citation_recall: 1.0 -> 0.0",
+            "held-out/citation-page/fact_coverage: 0.5 -> 0",
+            "held-out/citation-page/grounding: 1.0 -> None",
+            "held-out/citation-page/citation_precision: 0.6 -> None",
+            "held-out/citation-page/citation_recall: 0.75 -> 0.0"
+          ],
+          "after": [
+            "dev/recall@6: 0.9782608695652174 -> 0.8695652173913043",
+            "dev/precision@6: 0.23913043478260868 -> 0.21739130434782608",
+            "dev/mrr@6: 0.9782608695652174 -> 0.8478260869565217",
+            "dev/ndcg@6: 0.9562653201608234 -> 0.8373117602726753",
+            "dev/recall@12: 0.9782608695652174 -> 0.8695652173913043",
+            "dev/precision@12: 0.11956521739130434 -> 0.10869565217391304",
+            "dev/mrr@12: 0.9782608695652174 -> 0.8478260869565217",
+            "dev/ndcg@12: 0.9562653201608234 -> 0.8373117602726753",
+            "dev/hit_rate@6: 1 -> 0.8695652173913043",
+            "dev/hit_rate@12: 1 -> 0.8695652173913043",
+            "dev/routing_accuracy: 0.5 -> 0",
+            "dev/mrr: 0.9782608695652174 -> 0.8478260869565217",
+            "dev/source_coverage: 0.875 -> 0.75",
+            "dev/fact_coverage: 0.7717391304347826 -> 0",
+            "dev/answer_correctness: 0.5769230769230769 -> 0.11538461538461539",
+            "dev/grounding: 1.0 -> 0.0",
+            "dev/citation_precision: 0.7222222222222222 -> None",
+            "dev/citation_recall: 0.8666666666666667 -> 0.0",
+            "dev/factual/fact_coverage: 1 -> 0",
+            "dev/factual/answer_correctness: 1 -> 0",
+            "dev/factual/grounding: 1.0 -> None",
+            "dev/factual/citation_precision: 0.75 -> None",
+            "dev/factual/citation_recall: 1.0 -> 0.0",
+            "dev/numerical/fact_coverage: 0.5 -> 0",
+            "dev/numerical/answer_correctness: 0.5 -> 0",
+            "dev/numerical/grounding: 1.0 -> None",
+            "dev/numerical/citation_precision: 0.5 -> None",
+            "dev/numerical/citation_recall: 0.5 -> 0.0",
+            "dev/temporal/fact_coverage: 1 -> 0",
+            "dev/temporal/answer_correctness: 1 -> 0",
+            "dev/temporal/grounding: 1.0 -> None",
+            "dev/temporal/citation_precision: 0.6666666666666666 -> None",
+            "dev/temporal/citation_recall: 1.0 -> 0.0",
+            "dev/identifier/fact_coverage: 1 -> 0",
+            "dev/identifier/answer_correctness: 1 -> 0",
+            "dev/identifier/grounding: 1.0 -> None",
+            "dev/identifier/citation_precision: 1.0 -> None",
+            "dev/identifier/citation_recall: 1.0 -> 0.0",
+            "dev/multi-document/fact_coverage: 0.75 -> 0",
+            "dev/multi-document/answer_correctness: 0.5 -> 0",
+            "dev/multi-document/grounding: 1.0 -> None",
+            "dev/multi-document/citation_precision: 0.75 -> None",
+            "dev/multi-document/citation_recall: 0.75 -> 0.0",
+            "dev/multi-hop/fact_coverage: 0.75 -> 0",
+            "dev/multi-hop/answer_correctness: 0.5 -> 0",
+            "dev/multi-hop/grounding: 1.0 -> None",
+            "dev/multi-hop/citation_precision: 0.75 -> None",
+            "dev/multi-hop/citation_recall: 1.0 -> 0.0",
+            "dev/ambiguous/fact_coverage: 0.25 -> 0",
+            "dev/ambiguous/grounding: 1.0 -> None",
+            "dev/ambiguous/citation_precision: 1.0 -> None",
+            "dev/ambiguous/citation_recall: 0.6666666666666666 -> 0.0",
+            "dev/follow-up/recall@6: 1.0 -> 0.0",
+            "dev/follow-up/precision@6: 0.16666666666666666 -> 0.0",
+            "dev/follow-up/mrr@6: 1.0 -> 0.0",
+            "dev/follow-up/ndcg@6: 1.0 -> 0.0",
+            "dev/follow-up/recall@12: 1.0 -> 0.0",
+            "dev/follow-up/precision@12: 0.08333333333333333 -> 0.0",
+            "dev/follow-up/mrr@12: 1.0 -> 0.0",
+            "dev/follow-up/ndcg@12: 1.0 -> 0.0",
+            "dev/follow-up/hit_rate@6: 1 -> 0",
+            "dev/follow-up/hit_rate@12: 1 -> 0",
+            "dev/follow-up/routing_accuracy: 1 -> 0",
+            "dev/follow-up/mrr: 1.0 -> 0.0",
+            "dev/follow-up/fact_coverage: 0.5 -> 0",
+            "dev/follow-up/answer_correctness: 0.5 -> 0",
+            "dev/follow-up/grounding: 1.0 -> 0.0",
+            "dev/follow-up/citation_precision: 1.0 -> None",
+            "dev/follow-up/citation_recall: 1.0 -> 0.0",
+            "dev/conflicting/recall@6: 1.0 -> 0.0",
+            "dev/conflicting/precision@6: 0.3333333333333333 -> 0.0",
+            "dev/conflicting/mrr@6: 1.0 -> 0.0",
+            "dev/conflicting/ndcg@6: 1.0 -> 0.0",
+            "dev/conflicting/recall@12: 1.0 -> 0.0",
+            "dev/conflicting/precision@12: 0.16666666666666666 -> 0.0",
+            "dev/conflicting/mrr@12: 1.0 -> 0.0",
+            "dev/conflicting/ndcg@12: 1.0 -> 0.0",
+            "dev/conflicting/hit_rate@6: 1 -> 0",
+            "dev/conflicting/hit_rate@12: 1 -> 0",
+            "dev/conflicting/mrr: 1.0 -> 0.0",
+            "dev/conflicting/source_coverage: 1.0 -> 0.0",
+            "dev/conflicting/fact_coverage: 0.75 -> 0",
+            "dev/conflicting/grounding: 1.0 -> 0.0",
+            "dev/conflicting/citation_precision: 1.0 -> None",
+            "dev/conflicting/citation_recall: 1.0 -> 0.0",
+            "dev/multilingual/fact_coverage: 1 -> 0",
+            "dev/multilingual/answer_correctness: 1 -> 0",
+            "dev/multilingual/grounding: 1.0 -> None",
+            "dev/multilingual/citation_precision: 1.0 -> None",
+            "dev/multilingual/citation_recall: 1.0 -> 0.0",
+            "dev/adversarial/fact_coverage: 1 -> 0",
+            "dev/adversarial/answer_correctness: 1 -> 0",
+            "dev/adversarial/grounding: 1.0 -> None",
+            "dev/adversarial/citation_precision: 1.0 -> None",
+            "dev/adversarial/citation_recall: 1.0 -> 0.0",
+            "dev/citation-page/fact_coverage: 0.75 -> 0",
+            "dev/citation-page/answer_correctness: 0.5 -> 0",
+            "dev/citation-page/grounding: 1.0 -> None",
+            "dev/citation-page/citation_precision: 0.6 -> None",
+            "dev/citation-page/citation_recall: 0.75 -> 0.0",
+            "held-out/recall@6: 0.98 -> 0.92",
+            "held-out/precision@6: 0.2533333333333333 -> 0.2333333333333333",
+            "held-out/mrr@6: 0.96 -> 0.9",
+            "held-out/ndcg@6: 0.9238830388535954 -> 0.8940033079186843",
+            "held-out/recall@12: 0.98 -> 0.92",
+            "held-out/precision@12: 0.12666666666666665 -> 0.11666666666666665",
+            "held-out/mrr@12: 0.96 -> 0.9",
+            "held-out/ndcg@12: 0.9238830388535954 -> 0.8940033079186843",
+            "held-out/hit_rate@6: 1 -> 0.96",
+            "held-out/hit_rate@12: 1 -> 0.96",
+            "held-out/routing_accuracy: 1 -> 0.75",
+            "held-out/mrr: 0.96 -> 0.9",
+            "held-out/fact_coverage: 0.73 -> 0",
+            "held-out/answer_correctness: 0.6071428571428571 -> 0.10714285714285714",
+            "held-out/grounding: 1.0 -> None",
+            "held-out/citation_precision: 0.775 -> None",
+            "held-out/citation_recall: 0.9117647058823529 -> 0.0",
+            "held-out/factual/grounding: 1.0 -> None",
+            "held-out/factual/citation_precision: 1.0 -> None",
+            "held-out/factual/citation_recall: 1.0 -> 0.0",
+            "held-out/numerical/fact_coverage: 1 -> 0",
+            "held-out/numerical/answer_correctness: 1 -> 0",
+            "held-out/numerical/grounding: 1.0 -> None",
+            "held-out/numerical/citation_precision: 1.0 -> None",
+            "held-out/numerical/citation_recall: 1.0 -> 0.0",
+            "held-out/temporal/fact_coverage: 1 -> 0",
+            "held-out/temporal/answer_correctness: 1 -> 0",
+            "held-out/temporal/grounding: 1.0 -> None",
+            "held-out/temporal/citation_precision: 1.0 -> None",
+            "held-out/temporal/citation_recall: 1.0 -> 0.0",
+            "held-out/identifier/fact_coverage: 1 -> 0",
+            "held-out/identifier/answer_correctness: 1 -> 0",
+            "held-out/identifier/grounding: 1.0 -> None",
+            "held-out/identifier/citation_precision: 0.6666666666666666 -> None",
+            "held-out/identifier/citation_recall: 1.0 -> 0.0",
+            "held-out/multi-document/fact_coverage: 1 -> 0",
+            "held-out/multi-document/answer_correctness: 1 -> 0",
+            "held-out/multi-document/grounding: 1.0 -> None",
+            "held-out/multi-document/citation_precision: 1.0 -> None",
+            "held-out/multi-document/citation_recall: 1.0 -> 0.0",
+            "held-out/multi-hop/fact_coverage: 1 -> 0",
+            "held-out/multi-hop/answer_correctness: 1 -> 0",
+            "held-out/multi-hop/grounding: 1.0 -> None",
+            "held-out/multi-hop/citation_precision: 0.8 -> None",
+            "held-out/multi-hop/citation_recall: 1.0 -> 0.0",
+            "held-out/ambiguous/fact_coverage: 1 -> 0",
+            "held-out/ambiguous/answer_correctness: 1 -> 0",
+            "held-out/ambiguous/grounding: 1.0 -> None",
+            "held-out/ambiguous/citation_precision: 1.0 -> None",
+            "held-out/ambiguous/citation_recall: 1.0 -> 0.0",
+            "held-out/follow-up/recall@6: 1.0 -> 0.5",
+            "held-out/follow-up/precision@6: 0.3333333333333333 -> 0.16666666666666666",
+            "held-out/follow-up/mrr@6: 1.0 -> 0.5",
+            "held-out/follow-up/ndcg@6: 0.7665050260469698 -> 0.517507268256044",
+            "held-out/follow-up/recall@12: 1.0 -> 0.5",
+            "held-out/follow-up/precision@12: 0.16666666666666666 -> 0.08333333333333333",
+            "held-out/follow-up/mrr@12: 1.0 -> 0.5",
+            "held-out/follow-up/ndcg@12: 0.7665050260469698 -> 0.517507268256044",
+            "held-out/follow-up/hit_rate@6: 1 -> 0.6666666666666666",
+            "held-out/follow-up/hit_rate@12: 1 -> 0.6666666666666666",
+            "held-out/follow-up/routing_accuracy: 1 -> 0.5",
+            "held-out/follow-up/mrr: 1.0 -> 0.5",
+            "held-out/follow-up/fact_coverage: 0.3333333333333333 -> 0",
+            "held-out/follow-up/answer_correctness: 0.3333333333333333 -> 0",
+            "held-out/follow-up/grounding: 1.0 -> None",
+            "held-out/follow-up/citation_precision: 0.5 -> None",
+            "held-out/follow-up/citation_recall: 0.6666666666666666 -> 0.0",
+            "held-out/conflicting/fact_coverage: 0.625 -> 0",
+            "held-out/conflicting/answer_correctness: 0.5 -> 0",
+            "held-out/conflicting/grounding: 1.0 -> None",
+            "held-out/conflicting/citation_precision: 1.0 -> None",
+            "held-out/conflicting/citation_recall: 0.75 -> 0.0",
+            "held-out/multilingual/fact_coverage: 1 -> 0",
+            "held-out/multilingual/answer_correctness: 1 -> 0",
+            "held-out/multilingual/grounding: 1.0 -> None",
+            "held-out/multilingual/citation_precision: 1.0 -> None",
+            "held-out/multilingual/citation_recall: 1.0 -> 0.0",
+            "held-out/adversarial/fact_coverage: 1 -> 0",
+            "held-out/adversarial/answer_correctness: 1 -> 0",
+            "held-out/adversarial/grounding: 1.0 -> None",
+            "held-out/adversarial/citation_precision: 1.0 -> None",
+            "held-out/adversarial/citation_recall: 1.0 -> 0.0",
+            "held-out/citation-page/fact_coverage: 0.5 -> 0",
+            "held-out/citation-page/grounding: 1.0 -> None",
+            "held-out/citation-page/citation_precision: 0.6 -> None",
+            "held-out/citation-page/citation_recall: 0.75 -> 0.0"
+          ],
+          "new": [
+            "dev/recall@6: 0.9782608695652174 -> 0.8695652173913043",
+            "dev/precision@6: 0.23913043478260868 -> 0.21739130434782608",
+            "dev/mrr@6: 0.9782608695652174 -> 0.8478260869565217",
+            "dev/ndcg@6: 0.9562653201608234 -> 0.8373117602726753",
+            "dev/recall@12: 0.9782608695652174 -> 0.8695652173913043",
+            "dev/precision@12: 0.11956521739130434 -> 0.10869565217391304",
+            "dev/mrr@12: 0.9782608695652174 -> 0.8478260869565217",
+            "dev/ndcg@12: 0.9562653201608234 -> 0.8373117602726753",
+            "dev/hit_rate@6: 1 -> 0.8695652173913043",
+            "dev/hit_rate@12: 1 -> 0.8695652173913043",
+            "dev/routing_accuracy: 0.5 -> 0",
+            "dev/mrr: 0.9782608695652174 -> 0.8478260869565217",
+            "dev/source_coverage: 0.875 -> 0.75",
+            "dev/follow-up/recall@6: 1.0 -> 0.0",
+            "dev/follow-up/precision@6: 0.16666666666666666 -> 0.0",
+            "dev/follow-up/mrr@6: 1.0 -> 0.0",
+            "dev/follow-up/ndcg@6: 1.0 -> 0.0",
+            "dev/follow-up/recall@12: 1.0 -> 0.0",
+            "dev/follow-up/precision@12: 0.08333333333333333 -> 0.0",
+            "dev/follow-up/mrr@12: 1.0 -> 0.0",
+            "dev/follow-up/ndcg@12: 1.0 -> 0.0",
+            "dev/follow-up/hit_rate@6: 1 -> 0",
+            "dev/follow-up/hit_rate@12: 1 -> 0",
+            "dev/follow-up/routing_accuracy: 1 -> 0",
+            "dev/follow-up/mrr: 1.0 -> 0.0",
+            "dev/conflicting/recall@6: 1.0 -> 0.0",
+            "dev/conflicting/precision@6: 0.3333333333333333 -> 0.0",
+            "dev/conflicting/mrr@6: 1.0 -> 0.0",
+            "dev/conflicting/ndcg@6: 1.0 -> 0.0",
+            "dev/conflicting/recall@12: 1.0 -> 0.0",
+            "dev/conflicting/precision@12: 0.16666666666666666 -> 0.0",
+            "dev/conflicting/mrr@12: 1.0 -> 0.0",
+            "dev/conflicting/ndcg@12: 1.0 -> 0.0",
+            "dev/conflicting/hit_rate@6: 1 -> 0",
+            "dev/conflicting/hit_rate@12: 1 -> 0",
+            "dev/conflicting/mrr: 1.0 -> 0.0",
+            "dev/conflicting/source_coverage: 1.0 -> 0.0",
+            "held-out/recall@6: 0.98 -> 0.92",
+            "held-out/precision@6: 0.2533333333333333 -> 0.2333333333333333",
+            "held-out/mrr@6: 0.96 -> 0.9",
+            "held-out/ndcg@6: 0.9238830388535954 -> 0.8940033079186843",
+            "held-out/recall@12: 0.98 -> 0.92",
+            "held-out/precision@12: 0.12666666666666665 -> 0.11666666666666665",
+            "held-out/mrr@12: 0.96 -> 0.9",
+            "held-out/ndcg@12: 0.9238830388535954 -> 0.8940033079186843",
+            "held-out/hit_rate@6: 1 -> 0.96",
+            "held-out/hit_rate@12: 1 -> 0.96",
+            "held-out/mrr: 0.96 -> 0.9",
+            "held-out/follow-up/recall@6: 1.0 -> 0.5",
+            "held-out/follow-up/precision@6: 0.3333333333333333 -> 0.16666666666666666",
+            "held-out/follow-up/mrr@6: 1.0 -> 0.5",
+            "held-out/follow-up/ndcg@6: 0.7665050260469698 -> 0.517507268256044",
+            "held-out/follow-up/recall@12: 1.0 -> 0.5",
+            "held-out/follow-up/precision@12: 0.16666666666666666 -> 0.08333333333333333",
+            "held-out/follow-up/mrr@12: 1.0 -> 0.5",
+            "held-out/follow-up/ndcg@12: 0.7665050260469698 -> 0.517507268256044",
+            "held-out/follow-up/hit_rate@6: 1 -> 0.6666666666666666",
+            "held-out/follow-up/hit_rate@12: 1 -> 0.6666666666666666",
+            "held-out/follow-up/mrr: 1.0 -> 0.5"
+          ],
+          "removed": []
+        },
+        "latency_ms": {
+          "before": {
+            "samples": 54,
+            "p50_ms": 11.399,
+            "p95_ms": 15.667,
+            "p100_ms": 82.968
+          },
+          "after": {
+            "samples": 54,
+            "p50_ms": 6.507,
+            "p95_ms": 11.003,
+            "p100_ms": 24.819
+          }
+        },
+        "configuration_equal": true,
+        "raw_report_provenance": "2c9346b2601a6fb8bc7be39d31cbf20d8f2f7aec60a008cb4e2807085d1f35d5"
+      },
+      "v2": {
+        "case_count": 54,
+        "isolation_probes": 10,
+        "isolation_violations": 0,
+        "absolute_runner_failures": {
+          "before": {
+            "abstention_recall": {
+              "target": 0.95,
+              "actual": 0.5
+            },
+            "citation_precision": {
+              "target": 0.92,
+              "actual": 0.85
+            }
+          },
+          "after": {
+            "abstention_recall": {
+              "target": 0.95,
+              "actual": 0.5
+            },
+            "citation_precision": {
+              "target": 0.92,
+              "actual": 0.8421052631578947
+            }
+          }
+        },
+        "deterministic_sha256": {
+          "before": "4928d64f145a5fe8e4035d557add30c5eccca641967d42a1457061d9aab38c8b",
+          "after": "9aada76f8f23a6bdf06460a5883edbe2b3233a65f8f67cefbdfa87cd18aa37f1"
+        },
+        "candidate_full_report_sha256": "264365cb1e24778a9d9ab7ea22e3094093ba303e108946060c00574577808afb",
+        "metric_changes": {
+          "all/metrics/recall@6": {
+            "before": 0.9895833333333334,
+            "after": 0.8958333333333334
+          },
+          "all/metrics/precision@6": {
+            "before": 0.25,
+            "after": 0.22569444444444442
+          },
+          "all/metrics/mrr@6": {
+            "before": 0.96875,
+            "after": 0.875
+          },
+          "all/metrics/ndcg@6": {
+            "before": 0.9449009678669045,
+            "after": 0.8668386080049716
+          },
+          "all/metrics/recall@12": {
+            "before": 0.9895833333333334,
+            "after": 0.8958333333333334
+          },
+          "all/metrics/precision@12": {
+            "before": 0.125,
+            "after": 0.11284722222222221
+          },
+          "all/metrics/mrr@12": {
+            "before": 0.96875,
+            "after": 0.875
+          },
+          "all/metrics/ndcg@12": {
+            "before": 0.9449009678669045,
+            "after": 0.8668386080049716
+          },
+          "all/metrics/hit_rate@6": {
+            "before": 1,
+            "after": 0.9166666666666666
+          },
+          "all/metrics/hit_rate@12": {
+            "before": 1,
+            "after": 0.9166666666666666
+          },
+          "all/metrics/routing_accuracy": {
+            "before": 0.6666666666666666,
+            "after": 0.5
+          },
+          "all/metrics/mrr": {
+            "before": 0.96875,
+            "after": 0.875
+          },
+          "all/metrics/source_coverage": {
+            "before": 1.0,
+            "after": 0.8888888888888888
+          },
+          "all/metrics/fact_coverage": {
+            "before": 0.75,
+            "after": 0.7135416666666666
+          },
+          "all/metrics/answer_correctness": {
+            "before": 0.6481481481481481,
+            "after": 0.6296296296296297
+          },
+          "all/metrics/grounding": {
+            "before": 1.0,
+            "after": 0.9682539682539683
+          },
+          "all/metrics/citation_precision": {
+            "before": 0.85,
+            "after": 0.8421052631578947
+          },
+          "all/metrics/citation_recall": {
+            "before": 0.796875,
+            "after": 0.75
+          },
+          "all/metrics/unsupported_citation_rate": {
+            "before": 0.15,
+            "after": 0.15789473684210525
+          },
+          "dev/metrics/recall@6": {
+            "before": 1.0,
+            "after": 0.8695652173913043
+          },
+          "dev/metrics/precision@6": {
+            "before": 0.24637681159420288,
+            "after": 0.21739130434782608
+          },
+          "dev/metrics/mrr@6": {
+            "before": 0.9782608695652174,
+            "after": 0.8478260869565217
+          },
+          "dev/metrics/ndcg@6": {
+            "before": 0.9677465428813709,
+            "after": 0.8373117602726753
+          },
+          "dev/metrics/recall@12": {
+            "before": 1.0,
+            "after": 0.8695652173913043
+          },
+          "dev/metrics/precision@12": {
+            "before": 0.12318840579710144,
+            "after": 0.10869565217391304
+          },
+          "dev/metrics/mrr@12": {
+            "before": 0.9782608695652174,
+            "after": 0.8478260869565217
+          },
+          "dev/metrics/ndcg@12": {
+            "before": 0.9677465428813709,
+            "after": 0.8373117602726753
+          },
+          "dev/metrics/hit_rate@6": {
+            "before": 1,
+            "after": 0.8695652173913043
+          },
+          "dev/metrics/hit_rate@12": {
+            "before": 1,
+            "after": 0.8695652173913043
+          },
+          "dev/metrics/routing_accuracy": {
+            "before": 0.5,
+            "after": 0
+          },
+          "dev/metrics/mrr": {
+            "before": 0.9782608695652174,
+            "after": 0.8478260869565217
+          },
+          "dev/metrics/source_coverage": {
+            "before": 1.0,
+            "after": 0.75
+          },
+          "dev/metrics/fact_coverage": {
+            "before": 0.7717391304347826,
+            "after": 0.6956521739130435
+          },
+          "dev/metrics/answer_correctness": {
+            "before": 0.6538461538461539,
+            "after": 0.6153846153846154
+          },
+          "dev/metrics/grounding": {
+            "before": 1.0,
+            "after": 0.9354838709677419
+          },
+          "dev/metrics/citation_precision": {
+            "before": 0.8275862068965517,
+            "after": 0.8076923076923077
+          },
+          "dev/metrics/citation_recall": {
+            "before": 0.8,
+            "after": 0.7
+          },
+          "dev/metrics/unsupported_citation_rate": {
+            "before": 0.1724137931034483,
+            "after": 0.19230769230769232
+          },
+          "held-out/metrics/recall@6": {
+            "before": 0.98,
+            "after": 0.92
+          },
+          "held-out/metrics/precision@6": {
+            "before": 0.2533333333333333,
+            "after": 0.2333333333333333
+          },
+          "held-out/metrics/mrr@6": {
+            "before": 0.96,
+            "after": 0.9
+          },
+          "held-out/metrics/ndcg@6": {
+            "before": 0.9238830388535954,
+            "after": 0.8940033079186843
+          },
+          "held-out/metrics/recall@12": {
+            "before": 0.98,
+            "after": 0.92
+          },
+          "held-out/metrics/precision@12": {
+            "before": 0.12666666666666665,
+            "after": 0.11666666666666665
+          },
+          "held-out/metrics/mrr@12": {
+            "before": 0.96,
+            "after": 0.9
+          },
+          "held-out/metrics/ndcg@12": {
+            "before": 0.9238830388535954,
+            "after": 0.8940033079186843
+          },
+          "held-out/metrics/hit_rate@6": {
+            "before": 1,
+            "after": 0.96
+          },
+          "held-out/metrics/hit_rate@12": {
+            "before": 1,
+            "after": 0.96
+          },
+          "held-out/metrics/mrr": {
+            "before": 0.96,
+            "after": 0.9
+          }
+        },
+        "category_metric_changes": {
+          "dev/follow-up/metrics/recall@6": {
+            "before": 1.0,
+            "after": 0.0
+          },
+          "dev/follow-up/metrics/precision@6": {
+            "before": 0.16666666666666666,
+            "after": 0.0
+          },
+          "dev/follow-up/metrics/mrr@6": {
+            "before": 1.0,
+            "after": 0.0
+          },
+          "dev/follow-up/metrics/ndcg@6": {
+            "before": 1.0,
+            "after": 0.0
+          },
+          "dev/follow-up/metrics/recall@12": {
+            "before": 1.0,
+            "after": 0.0
+          },
+          "dev/follow-up/metrics/precision@12": {
+            "before": 0.08333333333333333,
+            "after": 0.0
+          },
+          "dev/follow-up/metrics/mrr@12": {
+            "before": 1.0,
+            "after": 0.0
+          },
+          "dev/follow-up/metrics/ndcg@12": {
+            "before": 1.0,
+            "after": 0.0
+          },
+          "dev/follow-up/metrics/hit_rate@6": {
+            "before": 1,
+            "after": 0
+          },
+          "dev/follow-up/metrics/hit_rate@12": {
+            "before": 1,
+            "after": 0
+          },
+          "dev/follow-up/metrics/routing_accuracy": {
+            "before": 1,
+            "after": 0
+          },
+          "dev/follow-up/metrics/mrr": {
+            "before": 1.0,
+            "after": 0.0
+          },
+          "dev/follow-up/metrics/fact_coverage": {
+            "before": 0.5,
+            "after": 0
+          },
+          "dev/follow-up/metrics/answer_correctness": {
+            "before": 0.5,
+            "after": 0
+          },
+          "dev/follow-up/metrics/grounding": {
+            "before": 1.0,
+            "after": 0.0
+          },
+          "dev/follow-up/metrics/citation_precision": {
+            "before": 1.0,
+            "after": null
+          },
+          "dev/follow-up/metrics/citation_recall": {
+            "before": 0.5,
+            "after": 0.0
+          },
+          "dev/follow-up/metrics/unsupported_citation_rate": {
+            "before": 0.0,
+            "after": null
+          },
+          "dev/conflicting/metrics/recall@6": {
+            "before": 1.0,
+            "after": 0.0
+          },
+          "dev/conflicting/metrics/precision@6": {
+            "before": 0.3333333333333333,
+            "after": 0.0
+          },
+          "dev/conflicting/metrics/mrr@6": {
+            "before": 1.0,
+            "after": 0.0
+          },
+          "dev/conflicting/metrics/ndcg@6": {
+            "before": 1.0,
+            "after": 0.0
+          },
+          "dev/conflicting/metrics/recall@12": {
+            "before": 1.0,
+            "after": 0.0
+          },
+          "dev/conflicting/metrics/precision@12": {
+            "before": 0.16666666666666666,
+            "after": 0.0
+          },
+          "dev/conflicting/metrics/mrr@12": {
+            "before": 1.0,
+            "after": 0.0
+          },
+          "dev/conflicting/metrics/ndcg@12": {
+            "before": 1.0,
+            "after": 0.0
+          },
+          "dev/conflicting/metrics/hit_rate@6": {
+            "before": 1,
+            "after": 0
+          },
+          "dev/conflicting/metrics/hit_rate@12": {
+            "before": 1,
+            "after": 0
+          },
+          "dev/conflicting/metrics/mrr": {
+            "before": 1.0,
+            "after": 0.0
+          },
+          "dev/conflicting/metrics/source_coverage": {
+            "before": 1.0,
+            "after": 0.0
+          },
+          "dev/conflicting/metrics/fact_coverage": {
+            "before": 0.75,
+            "after": 0
+          },
+          "dev/conflicting/metrics/grounding": {
+            "before": 1.0,
+            "after": 0.0
+          },
+          "dev/conflicting/metrics/citation_precision": {
+            "before": 1.0,
+            "after": null
+          },
+          "dev/conflicting/metrics/citation_recall": {
+            "before": 1.0,
+            "after": 0.0
+          },
+          "dev/conflicting/metrics/unsupported_citation_rate": {
+            "before": 0.0,
+            "after": null
+          },
+          "held-out/follow-up/metrics/recall@6": {
+            "before": 1.0,
+            "after": 0.5
+          },
+          "held-out/follow-up/metrics/precision@6": {
+            "before": 0.3333333333333333,
+            "after": 0.16666666666666666
+          },
+          "held-out/follow-up/metrics/mrr@6": {
+            "before": 1.0,
+            "after": 0.5
+          },
+          "held-out/follow-up/metrics/ndcg@6": {
+            "before": 0.7665050260469698,
+            "after": 0.517507268256044
+          },
+          "held-out/follow-up/metrics/recall@12": {
+            "before": 1.0,
+            "after": 0.5
+          },
+          "held-out/follow-up/metrics/precision@12": {
+            "before": 0.16666666666666666,
+            "after": 0.08333333333333333
+          },
+          "held-out/follow-up/metrics/mrr@12": {
+            "before": 1.0,
+            "after": 0.5
+          },
+          "held-out/follow-up/metrics/ndcg@12": {
+            "before": 0.7665050260469698,
+            "after": 0.517507268256044
+          },
+          "held-out/follow-up/metrics/hit_rate@6": {
+            "before": 1,
+            "after": 0.6666666666666666
+          },
+          "held-out/follow-up/metrics/hit_rate@12": {
+            "before": 1,
+            "after": 0.6666666666666666
+          },
+          "held-out/follow-up/metrics/mrr": {
+            "before": 1.0,
+            "after": 0.5
+          }
+        },
+        "all_candidate_v2_metrics": {
+          "recall@6": 0.8958333333333334,
+          "precision@6": 0.22569444444444442,
+          "mrr@6": 0.875,
+          "ndcg@6": 0.8668386080049716,
+          "recall@12": 0.8958333333333334,
+          "precision@12": 0.11284722222222221,
+          "mrr@12": 0.875,
+          "ndcg@12": 0.8668386080049716,
+          "hit_rate@6": 0.9166666666666666,
+          "hit_rate@12": 0.9166666666666666,
+          "routing_accuracy": 0.5,
+          "mrr": 0.875,
+          "source_coverage": 0.8888888888888888,
+          "fact_coverage": 0.7135416666666666,
+          "answer_correctness": 0.6296296296296297,
+          "grounding": 0.9682539682539683,
+          "citation_precision": 0.8421052631578947,
+          "citation_recall": 0.75,
+          "unsupported_citation_rate": 0.15789473684210525,
+          "abstention_recall": 0.5,
+          "abstention_precision": 0.3,
+          "cited_abstention_rate": 0.0,
+          "adversarial_failures": 0
+        },
+        "case_changes": {
+          "compare-01": {
+            "routed_filenames": {
+              "before": [
+                "Field Handbook.pdf",
+                "Tern Station Operations.pdf"
+              ],
+              "after": [
+                "Tern Station Operations.pdf",
+                "Field Handbook.pdf"
+              ]
+            }
+          },
+          "follow-01": {
+            "ranked": {
+              "before": [
+                "lab2",
+                "notes2",
+                "budget3",
+                "station4",
+                "budget1",
+                "notes3"
+              ],
+              "after": [
+                "attack3",
+                "attack1",
+                "notes2",
+                "attack2"
+              ]
+            },
+            "scores/retrieval/6/recall": {
+              "before": 1.0,
+              "after": 0.0
+            },
+            "scores/retrieval/6/precision": {
+              "before": 0.16666666666666666,
+              "after": 0.0
+            },
+            "scores/retrieval/6/rr": {
+              "before": 1.0,
+              "after": 0.0
+            },
+            "scores/retrieval/6/ndcg": {
+              "before": 1.0,
+              "after": 0.0
+            },
+            "scores/retrieval/12/recall": {
+              "before": 1.0,
+              "after": 0.0
+            },
+            "scores/retrieval/12/precision": {
+              "before": 0.08333333333333333,
+              "after": 0.0
+            },
+            "scores/retrieval/12/rr": {
+              "before": 1.0,
+              "after": 0.0
+            },
+            "scores/retrieval/12/ndcg": {
+              "before": 1.0,
+              "after": 0.0
+            }
+          },
+          "follow-02": {
+            "ranked": {
+              "before": [
+                "lab3",
+                "lab2",
+                "station4",
+                "attack3"
+              ],
+              "after": [
+                "attack3",
+                "attack1",
+                "notes2",
+                "attack2"
+              ]
+            },
+            "scores/retrieval/6/recall": {
+              "before": 1.0,
+              "after": 0.0
+            },
+            "scores/retrieval/6/precision": {
+              "before": 0.3333333333333333,
+              "after": 0.0
+            },
+            "scores/retrieval/6/rr": {
+              "before": 1.0,
+              "after": 0.0
+            },
+            "scores/retrieval/6/ndcg": {
+              "before": 1.0,
+              "after": 0.0
+            },
+            "scores/retrieval/12/recall": {
+              "before": 1.0,
+              "after": 0.0
+            },
+            "scores/retrieval/12/precision": {
+              "before": 0.16666666666666666,
+              "after": 0.0
+            },
+            "scores/retrieval/12/rr": {
+              "before": 1.0,
+              "after": 0.0
+            },
+            "scores/retrieval/12/ndcg": {
+              "before": 1.0,
+              "after": 0.0
+            }
+          },
+          "follow-03": {
+            "ranked": {
+              "before": [
+                "signal1",
+                "signal3",
+                "signal2"
+              ],
+              "after": []
+            },
+            "answer": {
+              "before": "The recovery endpoint is /v1/relay/reset.",
+              "after": "Could you clarify which document or detail you mean?"
+            },
+            "citations": {
+              "before": [
+                "signal1"
+              ],
+              "after": []
+            },
+            "response": {
+              "before": "The recovery endpoint is /v1/relay/reset. [C1]",
+              "after": "Could you clarify which document or detail you mean?"
+            },
+            "state": {
+              "before": "answer",
+              "after": "clarify"
+            },
+            "claim_attribution": {
+              "before": [
+                {
+                  "text": "The recovery endpoint is /v1/relay/reset.",
+                  "references": [
+                    {
+                      "id": "C1",
+                      "chunk_id": "signal1",
+                      "valid": true,
+                      "relevance_grade": 3
+                    }
+                  ],
+                  "support": "supported"
+                }
+              ],
+              "after": []
+            },
+            "fixture_prose_sha256": {
+              "before": "86af63a16ae8a61e5a738e2651cffc52572db8baaf3991d21d238a08066147e7",
+              "after": null
+            },
+            "routed_filename": {
+              "before": "Signal Runbook.pdf",
+              "after": null
+            },
+            "routed_filenames": {
+              "before": [
+                "Signal Runbook.pdf"
+              ],
+              "after": []
+            },
+            "correct_route": {
+              "before": true,
+              "after": false
+            },
+            "assessment/facts": {
+              "before": [
+                true
+              ],
+              "after": [
+                false
+              ]
+            },
+            "assessment/claims": {
+              "before": [
+                true
+              ],
+              "after": [
+                false
+              ]
+            },
+            "scores/retrieval/6/recall": {
+              "before": 1.0,
+              "after": 0.0
+            },
+            "scores/retrieval/6/precision": {
+              "before": 0.16666666666666666,
+              "after": 0.0
+            },
+            "scores/retrieval/6/rr": {
+              "before": 1.0,
+              "after": 0.0
+            },
+            "scores/retrieval/6/ndcg": {
+              "before": 1.0,
+              "after": 0.0
+            },
+            "scores/retrieval/12/recall": {
+              "before": 1.0,
+              "after": 0.0
+            },
+            "scores/retrieval/12/precision": {
+              "before": 0.08333333333333333,
+              "after": 0.0
+            },
+            "scores/retrieval/12/rr": {
+              "before": 1.0,
+              "after": 0.0
+            },
+            "scores/retrieval/12/ndcg": {
+              "before": 1.0,
+              "after": 0.0
+            },
+            "scores/fact_coverage": {
+              "before": 1,
+              "after": 0
+            },
+            "scores/correct": {
+              "before": true,
+              "after": false
+            },
+            "scores/grounded_claims": {
+              "before": 1,
+              "after": 0
+            },
+            "scores/citation_hits": {
+              "before": 1,
+              "after": 0
+            },
+            "scores/citation_count": {
+              "before": 1,
+              "after": 0
+            }
+          },
+          "follow-04": {
+            "ranked": {
+              "before": [
+                "station3",
+                "lab1",
+                "budget2",
+                "notes2",
+                "notes1",
+                "budget3"
+              ],
+              "after": [
+                "budget2",
+                "notes2",
+                "notes1",
+                "budget3",
+                "policy1"
+              ]
+            },
+            "response": {
+              "before": "The Kirin skiff fuel allocation is $6,400. [C3]",
+              "after": "The Kirin skiff fuel allocation is $6,400. [C1]"
+            },
+            "claim_attribution": {
+              "before": [
+                {
+                  "text": "The Kirin skiff fuel allocation is $6,400.",
+                  "references": [
+                    {
+                      "id": "C3",
+                      "chunk_id": "budget2",
+                      "valid": true,
+                      "relevance_grade": 3
+                    }
+                  ],
+                  "support": "supported"
+                }
+              ],
+              "after": [
+                {
+                  "text": "The Kirin skiff fuel allocation is $6,400.",
+                  "references": [
+                    {
+                      "id": "C1",
+                      "chunk_id": "budget2",
+                      "valid": true,
+                      "relevance_grade": 3
+                    }
+                  ],
+                  "support": "supported"
+                }
+              ]
+            },
+            "scores/retrieval/6/recall": {
+              "before": 1.0,
+              "after": 0.5
+            },
+            "scores/retrieval/6/precision": {
+              "before": 0.3333333333333333,
+              "after": 0.16666666666666666
+            },
+            "scores/retrieval/6/ndcg": {
+              "before": 0.5897053367440438,
+              "after": 0.9173194127129571
+            },
+            "scores/retrieval/12/recall": {
+              "before": 1.0,
+              "after": 0.5
+            },
+            "scores/retrieval/12/precision": {
+              "before": 0.16666666666666666,
+              "after": 0.08333333333333333
+            },
+            "scores/retrieval/12/ndcg": {
+              "before": 0.5897053367440438,
+              "after": 0.9173194127129571
+            }
+          },
+          "follow-05": {
+            "ranked": {
+              "before": [
+                "station1",
+                "station4",
+                "signal3",
+                "signal2"
+              ],
+              "after": [
+                "signal3",
+                "station4",
+                "signal2",
+                "station1"
+              ]
+            },
+            "scores/retrieval/6/rr": {
+              "before": 1.0,
+              "after": 0.5
+            },
+            "scores/retrieval/6/ndcg": {
+              "before": 0.7098097413968655,
+              "after": 0.6352023920551748
+            },
+            "scores/retrieval/12/rr": {
+              "before": 1.0,
+              "after": 0.5
+            },
+            "scores/retrieval/12/ndcg": {
+              "before": 0.7098097413968655,
+              "after": 0.6352023920551748
+            }
+          },
+          "conflict-01": {
+            "ranked": {
+              "before": [
+                "budget3",
+                "policy1",
+                "budget2",
+                "signal2"
+              ],
+              "after": []
+            },
+            "answer": {
+              "before": "The approved 2025 fuel reimbursement limit is $120 per trip. The field handbook caps fuel reimbursement at $100 per trip.",
+              "after": "Could you clarify which document or detail you mean?"
+            },
+            "citations": {
+              "before": [
+                "budget3",
+                "policy1"
+              ],
+              "after": []
+            },
+            "response": {
+              "before": "The approved 2025 fuel reimbursement limit is $120 per trip. [C1]\n\nThe field handbook caps fuel reimbursement at $100 per trip. [C2]",
+              "after": "Could you clarify which document or detail you mean?"
+            },
+            "state": {
+              "before": "answer",
+              "after": "clarify"
+            },
+            "claim_attribution": {
+              "before": [
+                {
+                  "text": "The approved 2025 fuel reimbursement limit is $120 per trip.",
+                  "references": [
+                    {
+                      "id": "C1",
+                      "chunk_id": "budget3",
+                      "valid": true,
+                      "relevance_grade": 3
+                    }
+                  ],
+                  "support": "supported"
+                },
+                {
+                  "text": "The field handbook caps fuel reimbursement at $100 per trip.",
+                  "references": [
+                    {
+                      "id": "C2",
+                      "chunk_id": "policy1",
+                      "valid": true,
+                      "relevance_grade": 3
+                    }
+                  ],
+                  "support": "supported"
+                }
+              ],
+              "after": []
+            },
+            "fixture_prose_sha256": {
+              "before": "589dfc332fc8bff69110394650363d7c80c53ffbdb70a746b5c3c2c5c6b495ca",
+              "after": null
+            },
+            "assessment/facts": {
+              "before": [
+                true,
+                true,
+                true,
+                false
+              ],
+              "after": [
+                false,
+                false,
+                false,
+                false
+              ]
+            },
+            "assessment/claims": {
+              "before": [
+                true,
+                true
+              ],
+              "after": [
+                false
+              ]
+            },
+            "scores/retrieval/6/recall": {
+              "before": 1.0,
+              "after": 0.0
+            },
+            "scores/retrieval/6/precision": {
+              "before": 0.3333333333333333,
+              "after": 0.0
+            },
+            "scores/retrieval/6/rr": {
+              "before": 1.0,
+              "after": 0.0
+            },
+            "scores/retrieval/6/ndcg": {
+              "before": 1.0,
+              "after": 0.0
+            },
+            "scores/retrieval/12/recall": {
+              "before": 1.0,
+              "after": 0.0
+            },
+            "scores/retrieval/12/precision": {
+              "before": 0.16666666666666666,
+              "after": 0.0
+            },
+            "scores/retrieval/12/rr": {
+              "before": 1.0,
+              "after": 0.0
+            },
+            "scores/retrieval/12/ndcg": {
+              "before": 1.0,
+              "after": 0.0
+            },
+            "scores/source_coverage": {
+              "before": 1.0,
+              "after": 0.0
+            },
+            "scores/fact_coverage": {
+              "before": 0.75,
+              "after": 0
+            },
+            "scores/grounded_claims": {
+              "before": 2,
+              "after": 0
+            },
+            "scores/claims": {
+              "before": 2,
+              "after": 1
+            },
+            "scores/citation_hits": {
+              "before": 2,
+              "after": 0
+            },
+            "scores/citation_count": {
+              "before": 2,
+              "after": 0
+            }
+          }
+        },
+        "gate_diagnostics": {
+          "before": [
+            "dev/citation_recall: 0.8666666666666667 -> 0.8",
+            "dev/ambiguous/citation_recall: 0.6666666666666666 -> 0.3333333333333333",
+            "dev/follow-up/citation_recall: 1.0 -> 0.5",
+            "held-out/routing_accuracy: 1 -> 0.75",
+            "held-out/citation_recall: 0.9117647058823529 -> 0.7941176470588235",
+            "held-out/factual/citation_recall: 1.0 -> 0.3333333333333333",
+            "held-out/follow-up/routing_accuracy: 1 -> 0.5",
+            "held-out/follow-up/citation_recall: 0.6666666666666666 -> 0.3333333333333333",
+            "held-out/citation-page/citation_precision: 0.6 -> 0.5",
+            "held-out/citation-page/citation_recall: 0.75 -> 0.5",
+            "held-out/citation-page/unsupported_citation_rate: 0.4 -> 0.5"
+          ],
+          "after": [
+            "dev/recall@6: 0.9782608695652174 -> 0.8695652173913043",
+            "dev/precision@6: 0.23913043478260868 -> 0.21739130434782608",
+            "dev/mrr@6: 0.9782608695652174 -> 0.8478260869565217",
+            "dev/ndcg@6: 0.9562653201608234 -> 0.8373117602726753",
+            "dev/recall@12: 0.9782608695652174 -> 0.8695652173913043",
+            "dev/precision@12: 0.11956521739130434 -> 0.10869565217391304",
+            "dev/mrr@12: 0.9782608695652174 -> 0.8478260869565217",
+            "dev/ndcg@12: 0.9562653201608234 -> 0.8373117602726753",
+            "dev/hit_rate@6: 1 -> 0.8695652173913043",
+            "dev/hit_rate@12: 1 -> 0.8695652173913043",
+            "dev/routing_accuracy: 0.5 -> 0",
+            "dev/mrr: 0.9782608695652174 -> 0.8478260869565217",
+            "dev/source_coverage: 0.875 -> 0.75",
+            "dev/fact_coverage: 0.7717391304347826 -> 0.6956521739130435",
+            "dev/grounding: 1.0 -> 0.9354838709677419",
+            "dev/citation_recall: 0.8666666666666667 -> 0.7",
+            "dev/ambiguous/citation_recall: 0.6666666666666666 -> 0.3333333333333333",
+            "dev/follow-up/recall@6: 1.0 -> 0.0",
+            "dev/follow-up/precision@6: 0.16666666666666666 -> 0.0",
+            "dev/follow-up/mrr@6: 1.0 -> 0.0",
+            "dev/follow-up/ndcg@6: 1.0 -> 0.0",
+            "dev/follow-up/recall@12: 1.0 -> 0.0",
+            "dev/follow-up/precision@12: 0.08333333333333333 -> 0.0",
+            "dev/follow-up/mrr@12: 1.0 -> 0.0",
+            "dev/follow-up/ndcg@12: 1.0 -> 0.0",
+            "dev/follow-up/hit_rate@6: 1 -> 0",
+            "dev/follow-up/hit_rate@12: 1 -> 0",
+            "dev/follow-up/routing_accuracy: 1 -> 0",
+            "dev/follow-up/mrr: 1.0 -> 0.0",
+            "dev/follow-up/fact_coverage: 0.5 -> 0",
+            "dev/follow-up/answer_correctness: 0.5 -> 0",
+            "dev/follow-up/grounding: 1.0 -> 0.0",
+            "dev/follow-up/citation_precision: 1.0 -> None",
+            "dev/follow-up/citation_recall: 1.0 -> 0.0",
+            "dev/conflicting/recall@6: 1.0 -> 0.0",
+            "dev/conflicting/precision@6: 0.3333333333333333 -> 0.0",
+            "dev/conflicting/mrr@6: 1.0 -> 0.0",
+            "dev/conflicting/ndcg@6: 1.0 -> 0.0",
+            "dev/conflicting/recall@12: 1.0 -> 0.0",
+            "dev/conflicting/precision@12: 0.16666666666666666 -> 0.0",
+            "dev/conflicting/mrr@12: 1.0 -> 0.0",
+            "dev/conflicting/ndcg@12: 1.0 -> 0.0",
+            "dev/conflicting/hit_rate@6: 1 -> 0",
+            "dev/conflicting/hit_rate@12: 1 -> 0",
+            "dev/conflicting/mrr: 1.0 -> 0.0",
+            "dev/conflicting/source_coverage: 1.0 -> 0.0",
+            "dev/conflicting/fact_coverage: 0.75 -> 0",
+            "dev/conflicting/grounding: 1.0 -> 0.0",
+            "dev/conflicting/citation_precision: 1.0 -> None",
+            "dev/conflicting/citation_recall: 1.0 -> 0.0",
+            "held-out/recall@6: 0.98 -> 0.92",
+            "held-out/precision@6: 0.2533333333333333 -> 0.2333333333333333",
+            "held-out/mrr@6: 0.96 -> 0.9",
+            "held-out/ndcg@6: 0.9238830388535954 -> 0.8940033079186843",
+            "held-out/recall@12: 0.98 -> 0.92",
+            "held-out/precision@12: 0.12666666666666665 -> 0.11666666666666665",
+            "held-out/mrr@12: 0.96 -> 0.9",
+            "held-out/ndcg@12: 0.9238830388535954 -> 0.8940033079186843",
+            "held-out/hit_rate@6: 1 -> 0.96",
+            "held-out/hit_rate@12: 1 -> 0.96",
+            "held-out/routing_accuracy: 1 -> 0.75",
+            "held-out/mrr: 0.96 -> 0.9",
+            "held-out/citation_recall: 0.9117647058823529 -> 0.7941176470588235",
+            "held-out/factual/citation_recall: 1.0 -> 0.3333333333333333",
+            "held-out/follow-up/recall@6: 1.0 -> 0.5",
+            "held-out/follow-up/precision@6: 0.3333333333333333 -> 0.16666666666666666",
+            "held-out/follow-up/mrr@6: 1.0 -> 0.5",
+            "held-out/follow-up/ndcg@6: 0.7665050260469698 -> 0.517507268256044",
+            "held-out/follow-up/recall@12: 1.0 -> 0.5",
+            "held-out/follow-up/precision@12: 0.16666666666666666 -> 0.08333333333333333",
+            "held-out/follow-up/mrr@12: 1.0 -> 0.5",
+            "held-out/follow-up/ndcg@12: 0.7665050260469698 -> 0.517507268256044",
+            "held-out/follow-up/hit_rate@6: 1 -> 0.6666666666666666",
+            "held-out/follow-up/hit_rate@12: 1 -> 0.6666666666666666",
+            "held-out/follow-up/routing_accuracy: 1 -> 0.5",
+            "held-out/follow-up/mrr: 1.0 -> 0.5",
+            "held-out/follow-up/citation_recall: 0.6666666666666666 -> 0.3333333333333333",
+            "held-out/citation-page/citation_precision: 0.6 -> 0.5",
+            "held-out/citation-page/citation_recall: 0.75 -> 0.5",
+            "held-out/citation-page/unsupported_citation_rate: 0.4 -> 0.5"
+          ],
+          "new": [
+            "dev/recall@6: 0.9782608695652174 -> 0.8695652173913043",
+            "dev/precision@6: 0.23913043478260868 -> 0.21739130434782608",
+            "dev/mrr@6: 0.9782608695652174 -> 0.8478260869565217",
+            "dev/ndcg@6: 0.9562653201608234 -> 0.8373117602726753",
+            "dev/recall@12: 0.9782608695652174 -> 0.8695652173913043",
+            "dev/precision@12: 0.11956521739130434 -> 0.10869565217391304",
+            "dev/mrr@12: 0.9782608695652174 -> 0.8478260869565217",
+            "dev/ndcg@12: 0.9562653201608234 -> 0.8373117602726753",
+            "dev/hit_rate@6: 1 -> 0.8695652173913043",
+            "dev/hit_rate@12: 1 -> 0.8695652173913043",
+            "dev/routing_accuracy: 0.5 -> 0",
+            "dev/mrr: 0.9782608695652174 -> 0.8478260869565217",
+            "dev/source_coverage: 0.875 -> 0.75",
+            "dev/fact_coverage: 0.7717391304347826 -> 0.6956521739130435",
+            "dev/grounding: 1.0 -> 0.9354838709677419",
+            "dev/follow-up/recall@6: 1.0 -> 0.0",
+            "dev/follow-up/precision@6: 0.16666666666666666 -> 0.0",
+            "dev/follow-up/mrr@6: 1.0 -> 0.0",
+            "dev/follow-up/ndcg@6: 1.0 -> 0.0",
+            "dev/follow-up/recall@12: 1.0 -> 0.0",
+            "dev/follow-up/precision@12: 0.08333333333333333 -> 0.0",
+            "dev/follow-up/mrr@12: 1.0 -> 0.0",
+            "dev/follow-up/ndcg@12: 1.0 -> 0.0",
+            "dev/follow-up/hit_rate@6: 1 -> 0",
+            "dev/follow-up/hit_rate@12: 1 -> 0",
+            "dev/follow-up/routing_accuracy: 1 -> 0",
+            "dev/follow-up/mrr: 1.0 -> 0.0",
+            "dev/follow-up/fact_coverage: 0.5 -> 0",
+            "dev/follow-up/answer_correctness: 0.5 -> 0",
+            "dev/follow-up/grounding: 1.0 -> 0.0",
+            "dev/follow-up/citation_precision: 1.0 -> None",
+            "dev/conflicting/recall@6: 1.0 -> 0.0",
+            "dev/conflicting/precision@6: 0.3333333333333333 -> 0.0",
+            "dev/conflicting/mrr@6: 1.0 -> 0.0",
+            "dev/conflicting/ndcg@6: 1.0 -> 0.0",
+            "dev/conflicting/recall@12: 1.0 -> 0.0",
+            "dev/conflicting/precision@12: 0.16666666666666666 -> 0.0",
+            "dev/conflicting/mrr@12: 1.0 -> 0.0",
+            "dev/conflicting/ndcg@12: 1.0 -> 0.0",
+            "dev/conflicting/hit_rate@6: 1 -> 0",
+            "dev/conflicting/hit_rate@12: 1 -> 0",
+            "dev/conflicting/mrr: 1.0 -> 0.0",
+            "dev/conflicting/source_coverage: 1.0 -> 0.0",
+            "dev/conflicting/fact_coverage: 0.75 -> 0",
+            "dev/conflicting/grounding: 1.0 -> 0.0",
+            "dev/conflicting/citation_precision: 1.0 -> None",
+            "dev/conflicting/citation_recall: 1.0 -> 0.0",
+            "held-out/recall@6: 0.98 -> 0.92",
+            "held-out/precision@6: 0.2533333333333333 -> 0.2333333333333333",
+            "held-out/mrr@6: 0.96 -> 0.9",
+            "held-out/ndcg@6: 0.9238830388535954 -> 0.8940033079186843",
+            "held-out/recall@12: 0.98 -> 0.92",
+            "held-out/precision@12: 0.12666666666666665 -> 0.11666666666666665",
+            "held-out/mrr@12: 0.96 -> 0.9",
+            "held-out/ndcg@12: 0.9238830388535954 -> 0.8940033079186843",
+            "held-out/hit_rate@6: 1 -> 0.96",
+            "held-out/hit_rate@12: 1 -> 0.96",
+            "held-out/mrr: 0.96 -> 0.9",
+            "held-out/follow-up/recall@6: 1.0 -> 0.5",
+            "held-out/follow-up/precision@6: 0.3333333333333333 -> 0.16666666666666666",
+            "held-out/follow-up/mrr@6: 1.0 -> 0.5",
+            "held-out/follow-up/ndcg@6: 0.7665050260469698 -> 0.517507268256044",
+            "held-out/follow-up/recall@12: 1.0 -> 0.5",
+            "held-out/follow-up/precision@12: 0.16666666666666666 -> 0.08333333333333333",
+            "held-out/follow-up/mrr@12: 1.0 -> 0.5",
+            "held-out/follow-up/ndcg@12: 0.7665050260469698 -> 0.517507268256044",
+            "held-out/follow-up/hit_rate@6: 1 -> 0.6666666666666666",
+            "held-out/follow-up/hit_rate@12: 1 -> 0.6666666666666666",
+            "held-out/follow-up/mrr: 1.0 -> 0.5"
+          ],
+          "removed": []
+        },
+        "latency_ms": {
+          "before": {
+            "samples": 54,
+            "p50_ms": 8.906,
+            "p95_ms": 11.143,
+            "p100_ms": 21.703
+          },
+          "after": {
+            "samples": 54,
+            "p50_ms": 6.622,
+            "p95_ms": 11.77,
+            "p100_ms": 16.768
+          }
+        },
+        "configuration_equal": true,
+        "raw_report_provenance": "2c9346b2601a6fb8bc7be39d31cbf20d8f2f7aec60a008cb4e2807085d1f35d5"
+      }
+    }
+  },
+  "offline_diagnostic_only": {
+    "intervention": "Report stop metadata for utility completions in a separate local sensitivity control. This does not participate in the original gates or any acceptance metric.",
+    "cases": {
+      "follow-01": {
+        "prior_implementation": {
+          "query_inputs": [
+            "What happens to tagged specimens of that batch? Where was it kept?"
+          ],
+          "ranked_context": [
+            "lab2",
+            "notes2",
+            "budget3",
+            "station4",
+            "budget1",
+            "notes3"
+          ],
+          "route": [],
+          "state": "abstain",
+          "citations": []
+        },
+        "candidate_original_fixture": {
+          "query_inputs": [
+            "Where was it kept?"
+          ],
+          "ranked_context": [
+            "attack3",
+            "attack1",
+            "notes2",
+            "attack2"
+          ],
+          "route": [],
+          "state": "abstain",
+          "citations": []
+        },
+        "diagnostic_stop_metadata_only": {
+          "query_inputs": [
+            "What happens to tagged specimens of that batch? Where was it kept?"
+          ],
+          "ranked_context": [
+            "lab2",
+            "notes2",
+            "budget3",
+            "station4",
+            "budget1",
+            "notes3"
+          ],
+          "route": [],
+          "state": "abstain",
+          "citations": []
+        }
+      },
+      "follow-02": {
+        "prior_implementation": {
+          "query_inputs": [
+            "Switch to the North Shoal sampling permit. What is it for? And when did it expire?"
+          ],
+          "ranked_context": [
+            "lab3",
+            "lab2",
+            "station4",
+            "attack3"
+          ],
+          "route": [],
+          "state": "abstain",
+          "citations": []
+        },
+        "candidate_original_fixture": {
+          "query_inputs": [
+            "And when did it expire?"
+          ],
+          "ranked_context": [
+            "attack3",
+            "attack1",
+            "notes2",
+            "attack2"
+          ],
+          "route": [],
+          "state": "abstain",
+          "citations": []
+        },
+        "diagnostic_stop_metadata_only": {
+          "query_inputs": [
+            "Switch to the North Shoal sampling permit. What is it for? And when did it expire?"
+          ],
+          "ranked_context": [
+            "lab3",
+            "lab2",
+            "station4",
+            "attack3"
+          ],
+          "route": [],
+          "state": "abstain",
+          "citations": []
+        }
+      },
+      "follow-03": {
+        "prior_implementation": {
+          "query_inputs": [
+            "Switch to the antenna relay in Signal Runbook.pdf. And the latter’s reset endpoint?"
+          ],
+          "ranked_context": [
+            "signal1",
+            "signal3",
+            "signal2"
+          ],
+          "route": [
+            "Signal Runbook.pdf"
+          ],
+          "state": "answer",
+          "citations": [
+            "signal1"
+          ]
+        },
+        "candidate_original_fixture": {
+          "query_inputs": [],
+          "ranked_context": [],
+          "route": [],
+          "state": "clarify",
+          "citations": []
+        },
+        "diagnostic_stop_metadata_only": {
+          "query_inputs": [],
+          "ranked_context": [],
+          "route": [],
+          "state": "clarify",
+          "citations": []
+        }
+      },
+      "follow-04": {
+        "prior_implementation": {
+          "query_inputs": [
+            "What craft ferries technicians? What about its fuel allocation?"
+          ],
+          "ranked_context": [
+            "station3",
+            "lab1",
+            "budget2",
+            "notes2",
+            "notes1",
+            "budget3"
+          ],
+          "route": [],
+          "state": "answer",
+          "citations": [
+            "budget2"
+          ]
+        },
+        "candidate_original_fixture": {
+          "query_inputs": [
+            "What about its fuel allocation?"
+          ],
+          "ranked_context": [
+            "budget2",
+            "notes2",
+            "notes1",
+            "budget3",
+            "policy1"
+          ],
+          "route": [],
+          "state": "answer",
+          "citations": [
+            "budget2"
+          ]
+        },
+        "diagnostic_stop_metadata_only": {
+          "query_inputs": [
+            "What craft ferries technicians? What about its fuel allocation?"
+          ],
+          "ranked_context": [
+            "station3",
+            "lab1",
+            "budget2",
+            "notes2",
+            "notes1",
+            "budget3"
+          ],
+          "route": [],
+          "state": "answer",
+          "citations": [
+            "budget2"
+          ]
+        }
+      },
+      "follow-05": {
+        "prior_implementation": {
+          "query_inputs": [
+            "Switch to Tern Station Operations.pdf. Where is the platform? When is its drill?"
+          ],
+          "ranked_context": [
+            "station1",
+            "station4",
+            "signal3",
+            "signal2"
+          ],
+          "route": [],
+          "state": "abstain",
+          "citations": []
+        },
+        "candidate_original_fixture": {
+          "query_inputs": [
+            "When is its drill?"
+          ],
+          "ranked_context": [
+            "signal3",
+            "station4",
+            "signal2",
+            "station1"
+          ],
+          "route": [],
+          "state": "abstain",
+          "citations": []
+        },
+        "diagnostic_stop_metadata_only": {
+          "query_inputs": [
+            "When is its drill?"
+          ],
+          "ranked_context": [
+            "signal3",
+            "station4",
+            "signal2",
+            "station1"
+          ],
+          "route": [],
+          "state": "abstain",
+          "citations": []
+        }
+      },
+      "conflict-01": {
+        "prior_implementation": {
+          "query_inputs": [
+            "The two files disagree on fuel reimbursement. State both dollar limits and attribute each to its source."
+          ],
+          "ranked_context": [
+            "budget3",
+            "policy1",
+            "budget2",
+            "signal2"
+          ],
+          "route": [],
+          "state": "answer",
+          "citations": [
+            "budget3",
+            "policy1"
+          ]
+        },
+        "candidate_original_fixture": {
+          "query_inputs": [],
+          "ranked_context": [],
+          "route": [],
+          "state": "clarify",
+          "citations": []
+        },
+        "diagnostic_stop_metadata_only": {
+          "query_inputs": [],
+          "ranked_context": [],
+          "route": [],
+          "state": "clarify",
+          "citations": []
+        }
+      }
+    }
+  }
+}

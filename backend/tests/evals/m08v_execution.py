@@ -13,6 +13,7 @@ from app.domains.retrieval import (
     SOURCE_COMPARISON, evidence_cost, normalized, scope_filter,
 )
 from tests.evals.adapters import EXCLUSIONS, ROOT, SCOPE, FixtureEmbedding, corpus_store, fixtures, service
+from tests.evals.archived_routing import ArchivedRouting
 from tests.evals.m08v import (
     CaptureRetrieval, RetrievalCapture, ordered_rows, pack_scores, probe_fixture, score_arm, summarize, wire_evidence,
 )
@@ -99,7 +100,7 @@ class ExecutionTrace(RetrievalCapture):
         return await super().create(model=model, messages=messages, **kwargs)
 
 
-class ExecutionRetrieval(CaptureRetrieval):
+class ExecutionRetrieval(ArchivedRouting, CaptureRetrieval):
     def select_evidence(self, candidates, *args, **kwargs):
         packed = super().select_evidence(candidates, *args, **kwargs)
         self.mongo.collection.packing.append((candidates, packed))

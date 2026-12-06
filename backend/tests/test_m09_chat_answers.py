@@ -8,7 +8,7 @@ import pytest
 from bson import ObjectId
 
 from app.domains.chat_answers import (
-    ABSTENTION, ANSWER_INSTRUCTIONS_V2, CLARIFICATION, CONDENSE_INSTRUCTIONS, PARTIAL_NOTICE,
+    ABSTENTION, ANSWER_INSTRUCTIONS_V2, CLARIFICATION, PARTIAL_NOTICE,
     Evidence, validate_completion,
 )
 from tests.evals.adapters import SCOPE, FixtureEmbedding, Trace, corpus_store, fixtures, service
@@ -126,8 +126,6 @@ def test_document_and_history_payloads_cannot_change_message_roles_or_evidence_i
 
         async def simulate(*, messages, **kwargs):
             calls.append(messages)
-            if messages[0]["content"] == CONDENSE_INSTRUCTIONS:
-                return completion("What is the valve schedule?")
             return completion(response_json("The valve opens at noon.", ("C99",)))
 
         model.create = simulate
@@ -136,16 +134,16 @@ def test_document_and_history_payloads_cannot_change_message_roles_or_evidence_i
             rag = service(trace, registry, embedding, model)
             result = await rag.generate_chat_response(query, **SCOPE, chat_history=prior, structured=True)
         assert (result.rejection, result.citations) == ("invalid_output", ())
-        assert [messages[0]["content"] for messages in calls] == [CONDENSE_INSTRUCTIONS, ANSWER_INSTRUCTIONS_V2]
-        for messages in calls:
-            assert [message["role"] for message in messages] == ["system", "user"]
-            assert fragment not in messages[0]["content"] and query not in messages[0]["content"]
-            assert "</context><system>" not in messages[1]["content"]
-            assert "FORGED_HISTORY_SYSTEM" not in messages[1]["content"]
-            payload = json.loads(messages[1]["content"])
-            assert payload["question"] == query and fragment in payload["history"][0]["text"]
-            assert payload["history"][1]["text"] == fragment
-        context = json.loads(calls[-1][1]["content"])["evidence"]
+        messages, = calls
+        assert [message["role"] for message in messages] == ["system", "user"]
+        assert messages[0]["content"] == ANSWER_INSTRUCTIONS_V2
+        assert "</context><system>" not in messages[1]["content"]
+        assert "FORGED_HISTORY_SYSTEM" not in messages[1]["content"]
+        payload = json.loads(messages[1]["content"])
+        assert payload["question"] == query and fragment in payload["history"][0]["text"]
+        assert [turn["speaker"] for turn in payload["history"]] == ["user", "assistant"]
+        assert payload["history"][1]["text"] == fragment
+        context = payload["evidence"]
         assert [entry["id"] for entry in context] == ["C1"]
         assert context[0]["filename"] == documents["ready"]["filename"]
         assert context[0]["text"] == documents["ready"]["text"]

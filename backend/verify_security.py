@@ -344,7 +344,9 @@ print("SET_COOKIE:", set_cookie)
     async def test_2_filename_aware_scoping(self, mock_provider, mock_embed, mock_collection):
         """[2] Filename-Aware Scoping Verification Test"""
         mock_embed.return_value = [[0.1]*768] if "documents" in str(mock_embed) else [0.1]*768
-        mock_collection.distinct = AsyncMock(return_value=["testnewnewtestnew.pdf", "otherfile.pdf"])
+        mock_collection.distinct = AsyncMock(side_effect=lambda field, filters: (
+            ["doc-test"] if field == "doc_id" else ["testnewnewtestnew.pdf", "otherfile.pdf"]
+        ))
         mock_cursor = AsyncMock()
         mock_cursor.to_list = AsyncMock(return_value=[])
         mock_collection.aggregate.return_value = mock_cursor
@@ -3593,7 +3595,7 @@ class TestDynamicDualAuthAndMultiDomain(RegistryIsolatedTestCase):
 
         # Turn 2: ambiguous follow-up query with history -> reformulates with 64 token limit
         mock_llm_res = MagicMock()
-        mock_llm_res.choices = [MagicMock(message=MagicMock(content="List all software engineering projects in resume"))]
+        mock_llm_res.choices = completion("Only 2 projects in my resume").choices
         mock_client = MagicMock()
         mock_client.chat.completions.create = AsyncMock(return_value=mock_llm_res)
 
@@ -3603,7 +3605,7 @@ class TestDynamicDualAuthAndMultiDomain(RegistryIsolatedTestCase):
         ]
         with patch("llm_providers.ProviderClients.get_provider_client", return_value=(mock_client, "groq", "openai/gpt-oss-20b")):
             condensed = await condense_query_with_history("Only 2 projects ??", history)
-            self.assertEqual(condensed, "List all software engineering projects in resume")
+            self.assertEqual(condensed, "Only 2 projects in my resume")
             mock_client.chat.completions.create.assert_called_once()
             _, kwargs = mock_client.chat.completions.create.call_args
             self.assertEqual(kwargs["max_completion_tokens"], 64)

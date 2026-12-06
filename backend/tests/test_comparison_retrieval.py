@@ -8,7 +8,7 @@ import os
 import pytest
 
 from app.domains.chat_answers import ABSTENTION, CLARIFICATION, CONDENSE_INSTRUCTIONS, PARTIAL_NOTICE
-from app.domains.retrieval import COMPARISON_CANDIDATES, MAX_CONTEXT_BYTES, RetrievalService, evidence_cost
+from app.domains.retrieval import COMPARISON_CANDIDATES, MAX_CONTEXT_BYTES, RetrievalService, evidence_cost, scope_filter
 from tests.evals.adapters import ATLAS_URI, EXCLUSIONS, SCOPE, FixtureEmbedding, Trace, corpus_store, fixtures, service
 from tests.evals.protocol import ProtocolFixture, completion
 from tests.evals.scoring import fixture_claim_support
@@ -115,13 +115,50 @@ def test_comparison_recovers_a_conflicting_source_crowded_out_of_dense_top_six(m
     assert set(EXCLUSIONS).isdisjoint(row["chunk_id"].removeprefix("excluded-") for row in trace.candidates)
     assert "excluded-marker-" not in trace.prompt + result.response
     primary, supplement = trace.searches
-    assert (primary["limit"], supplement["limit"], supplement["numCandidates"]) == (6, COMPARISON_CANDIDATES, 120)
+    assert (primary["limit"], supplement["limit"], supplement["numCandidates"]) == (12, COMPARISON_CANDIDATES, 120)
     assert supplement["filter"] == {**primary["filter"], "doc_id": {
         "$nin": [*primary["filter"]["doc_id"]["$nin"], "shop-log"],
     }}
     assert primary["queryVector"] == supplement["queryVector"]
     assert (embedding.queries, model.calls) == (1, 1)
     assert sum(map(evidence_cost, trace.rows)) <= MAX_CONTEXT_BYTES
+
+
+@pytest.mark.parametrize('mode', ['offline', 'atlas'])
+def test_primary_window_refills_only_with_authorized_published_rows(mode):
+    if mode == 'atlas' and os.getenv('M03_ATLAS_LOCAL_URI') != ATLAS_URI:
+        pytest.skip('Requires loopback Atlas Local')
+
+    async def scenario():
+        question = 'What is the bearing preload?'
+        fact = 'The bearing preload is twenty newtons.'
+        evidence = {f'filler-{i}': passage('press', f'Calibration record {i}.', i + 1) for i in range(5)}
+        evidence['preload'] = passage('press', fact, 6)
+        evidence['lower'] = passage('press', 'Other published notes.', 7)
+        embedding, model = OrderedEmbedding(), FixedClaims([fact])
+        chunks, records = await fixtures(evidence, embedding)
+        top_vector = chunks[0]['embedding']
+        for chunk in chunks[len(evidence):]:
+            chunk['embedding'] = top_vector
+        chunks.append({**chunks[0], 'chunk_id': 'unpublished-preload', 'ingestion_attempt': 'unpublished'})
+        async with corpus_store(mode, chunks, records, embedding.dimensions) as (collection, registry, _):
+            trace = RecordingTrace(collection, model)
+            rag = service(trace, registry, embedding, model)
+            result = await rag.generate_chat_response(question, **SCOPE, structured=True)
+            packed = [row['chunk_id'] for row in trace.rows]
+            candidates = [row['chunk_id'] for row in trace.candidates]
+            primary, = trace.searches
+            original = await rag.retrieve_candidates(embedding, question, primary['filter'], SCOPE, 6, 50)
+        # The unpublished row, stale-attempt twin, and registry orphan use
+        # three raw slots. The original query sees only the three leading rows.
+        assert [row['chunk_id'] for row in original] == list(evidence)[:3]
+        assert packed == candidates == list(evidence)[:6]
+        assert [ref.chunk_id for ref in result.citations] == ['preload']
+        assert primary['limit'] == 12 and primary['numCandidates'] == 50
+        assert {k: v for k, v in primary['filter'].items() if k != 'doc_id'} == scope_filter(embedding, SCOPE)
+        assert set(primary['filter']['doc_id']['$nin']) == {'excluded-failed', 'excluded-ingesting', 'excluded-deleting'}
+
+    asyncio.run(scenario())
 
 
 def test_comparison_reports_partial_with_eligible_source_but_no_eligible_alternative():

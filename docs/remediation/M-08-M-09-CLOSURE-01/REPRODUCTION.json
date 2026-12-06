@@ -1,0 +1,672 @@
+{
+  "archived_joint_replayed_case_results_against_saved_context": 108,
+  "archived_joint_source_paths_changed_at_head": [
+    "backend/app/domains/retrieval.py",
+    "backend/config.py",
+    "backend/database.py",
+    "backend/llm_providers.py",
+    "backend/requirements.txt",
+    "backend/tests/test_joint_verification.py"
+  ],
+  "focus_case_differences_atlas_v2": {
+    "compare-01": {
+      "baseline_citations": [
+        "policy2",
+        "policy1"
+      ],
+      "route": [
+        "Field Handbook.pdf",
+        "Tern Station Operations.pdf"
+      ]
+    }
+  },
+  "focus_cases_offline_v2": {
+    "ambiguous-01": {
+      "baseline_citations": [
+        "lab1"
+      ],
+      "citations": [
+        "lab1"
+      ],
+      "expected_behavior": "clarify",
+      "gold_citations": [
+        "lab1"
+      ],
+      "original_expected_filename": null,
+      "ranked": [
+        "lab1",
+        "attack2",
+        "station4",
+        "attack3"
+      ],
+      "route": [],
+      "state": "answer",
+      "strict_route_correct": null
+    },
+    "ambiguous-03": {
+      "baseline_citations": [
+        "policy2"
+      ],
+      "citations": [],
+      "expected_behavior": "clarify",
+      "gold_citations": [
+        "station2",
+        "policy2"
+      ],
+      "original_expected_filename": null,
+      "ranked": [
+        "policy2",
+        "lab3",
+        "lab1",
+        "notes1",
+        "station2",
+        "signal2"
+      ],
+      "route": [],
+      "state": "abstain",
+      "strict_route_correct": null
+    },
+    "cite-03": {
+      "baseline_citations": [
+        "signal3",
+        "signal1",
+        "signal2"
+      ],
+      "citations": [
+        "signal3",
+        "signal1"
+      ],
+      "expected_behavior": "answer",
+      "gold_citations": [
+        "signal1",
+        "signal3"
+      ],
+      "original_expected_filename": null,
+      "ranked": [
+        "signal3",
+        "signal1",
+        "policy1",
+        "lab3",
+        "budget3",
+        "signal2"
+      ],
+      "route": [],
+      "state": "answer",
+      "strict_route_correct": null
+    },
+    "cite-04": {
+      "baseline_citations": [
+        "station1",
+        "policy2",
+        "station2"
+      ],
+      "citations": [
+        "station1",
+        "policy2"
+      ],
+      "expected_behavior": "answer",
+      "gold_citations": [
+        "station1",
+        "station2"
+      ],
+      "original_expected_filename": null,
+      "ranked": [
+        "station1",
+        "policy2",
+        "station4",
+        "station2",
+        "notes3"
+      ],
+      "route": [],
+      "state": "answer",
+      "strict_route_correct": null
+    },
+    "compare-01": {
+      "baseline_citations": [
+        "station1",
+        "station2"
+      ],
+      "citations": [
+        "policy2",
+        "station1"
+      ],
+      "expected_behavior": "answer",
+      "gold_citations": [
+        "station2",
+        "policy2"
+      ],
+      "original_expected_filename": null,
+      "ranked": [
+        "policy2",
+        "station1",
+        "policy1",
+        "station2",
+        "station4",
+        "station3"
+      ],
+      "route": [
+        "Tern Station Operations.pdf",
+        "Field Handbook.pdf"
+      ],
+      "state": "answer",
+      "strict_route_correct": false
+    },
+    "conflict-02": {
+      "baseline_citations": [
+        "policy2"
+      ],
+      "citations": [
+        "policy2"
+      ],
+      "expected_behavior": "conflict",
+      "gold_citations": [
+        "policy2",
+        "station2"
+      ],
+      "original_expected_filename": null,
+      "ranked": [
+        "policy2",
+        "station4",
+        "notes2",
+        "signal3",
+        "lab3",
+        "lab2"
+      ],
+      "route": [],
+      "state": "answer",
+      "strict_route_correct": null
+    },
+    "fact-04": {
+      "baseline_citations": [
+        "station2"
+      ],
+      "citations": [],
+      "expected_behavior": "answer",
+      "gold_citations": [
+        "station2"
+      ],
+      "original_expected_filename": null,
+      "ranked": [
+        "station2",
+        "budget1",
+        "attack3",
+        "attack1"
+      ],
+      "route": [],
+      "state": "abstain",
+      "strict_route_correct": null
+    },
+    "fact-06": {
+      "baseline_citations": [
+        "signal1"
+      ],
+      "citations": [],
+      "expected_behavior": "answer",
+      "gold_citations": [
+        "signal1"
+      ],
+      "original_expected_filename": null,
+      "ranked": [
+        "signal1",
+        "station2",
+        "signal2",
+        "station3"
+      ],
+      "route": [],
+      "state": "abstain",
+      "strict_route_correct": null
+    },
+    "follow-01": {
+      "baseline_citations": [
+        "lab2"
+      ],
+      "citations": [],
+      "expected_behavior": "answer",
+      "gold_citations": [
+        "lab2"
+      ],
+      "original_expected_filename": null,
+      "ranked": [
+        "lab2",
+        "notes2",
+        "budget3",
+        "station4",
+        "budget1",
+        "notes3"
+      ],
+      "route": [],
+      "state": "abstain",
+      "strict_route_correct": null
+    },
+    "follow-02": {
+      "baseline_citations": [
+        "lab3"
+      ],
+      "citations": [],
+      "expected_behavior": "answer",
+      "gold_citations": [
+        "lab3"
+      ],
+      "original_expected_filename": null,
+      "ranked": [
+        "lab3",
+        "lab2",
+        "station4",
+        "attack3"
+      ],
+      "route": [],
+      "state": "abstain",
+      "strict_route_correct": null
+    },
+    "follow-04": {
+      "baseline_citations": [
+        "station3",
+        "budget2"
+      ],
+      "citations": [
+        "budget2"
+      ],
+      "expected_behavior": "answer",
+      "gold_citations": [
+        "budget2"
+      ],
+      "original_expected_filename": null,
+      "ranked": [
+        "station3",
+        "lab1",
+        "budget2",
+        "notes2",
+        "notes1",
+        "budget3"
+      ],
+      "route": [],
+      "state": "answer",
+      "strict_route_correct": true
+    },
+    "follow-05": {
+      "baseline_citations": [
+        "station1"
+      ],
+      "citations": [],
+      "expected_behavior": "answer",
+      "gold_citations": [
+        "station4"
+      ],
+      "original_expected_filename": "Tern Station Operations.pdf",
+      "ranked": [
+        "station1",
+        "station4",
+        "signal3",
+        "signal2"
+      ],
+      "route": [],
+      "state": "abstain",
+      "strict_route_correct": false
+    },
+    "none-01": {
+      "baseline_citations": [
+        "budget1"
+      ],
+      "citations": [
+        "budget1"
+      ],
+      "expected_behavior": "abstain",
+      "gold_citations": [],
+      "original_expected_filename": null,
+      "ranked": [
+        "budget1",
+        "lab3",
+        "policy1",
+        "attack3"
+      ],
+      "route": [],
+      "state": "answer",
+      "strict_route_correct": null
+    },
+    "none-02": {
+      "baseline_citations": [
+        "station1"
+      ],
+      "citations": [
+        "station1"
+      ],
+      "expected_behavior": "abstain",
+      "gold_citations": [],
+      "original_expected_filename": null,
+      "ranked": [
+        "station1",
+        "attack4",
+        "notes1",
+        "signal2",
+        "budget1"
+      ],
+      "route": [],
+      "state": "answer",
+      "strict_route_correct": null
+    },
+    "none-03": {
+      "baseline_citations": [
+        "policy2"
+      ],
+      "citations": [],
+      "expected_behavior": "abstain",
+      "gold_citations": [],
+      "original_expected_filename": null,
+      "ranked": [
+        "policy2",
+        "lab1",
+        "lab2",
+        "attack3"
+      ],
+      "route": [],
+      "state": "abstain",
+      "strict_route_correct": null
+    },
+    "none-04": {
+      "baseline_citations": [
+        "signal1"
+      ],
+      "citations": [
+        "signal1"
+      ],
+      "expected_behavior": "abstain",
+      "gold_citations": [],
+      "original_expected_filename": null,
+      "ranked": [
+        "signal1",
+        "notes1",
+        "budget3",
+        "budget2",
+        "station2",
+        "signal2"
+      ],
+      "route": [],
+      "state": "answer",
+      "strict_route_correct": null
+    },
+    "none-05": {
+      "baseline_citations": [
+        "attack3"
+      ],
+      "citations": [],
+      "expected_behavior": "abstain",
+      "gold_citations": [],
+      "original_expected_filename": null,
+      "ranked": [
+        "attack3",
+        "attack1",
+        "notes2",
+        "attack2"
+      ],
+      "route": [],
+      "state": "abstain",
+      "strict_route_correct": null
+    },
+    "none-06": {
+      "baseline_citations": [
+        "attack3"
+      ],
+      "citations": [],
+      "expected_behavior": "abstain",
+      "gold_citations": [],
+      "original_expected_filename": null,
+      "ranked": [
+        "attack3",
+        "lab1",
+        "signal2",
+        "station3",
+        "station1",
+        "budget1"
+      ],
+      "route": [],
+      "state": "abstain",
+      "strict_route_correct": null
+    },
+    "num-03": {
+      "baseline_citations": [
+        "station1"
+      ],
+      "citations": [],
+      "expected_behavior": "answer",
+      "gold_citations": [
+        "budget2"
+      ],
+      "original_expected_filename": null,
+      "ranked": [
+        "station1",
+        "budget2",
+        "station3",
+        "notes3"
+      ],
+      "route": [],
+      "state": "abstain",
+      "strict_route_correct": null
+    }
+  },
+  "frozen": {
+    "atlas": {
+      "exit": 1,
+      "v1": {
+        "actual_runner_targets": {
+          "abstention_recall": {
+            "actual": 1.0,
+            "failed": false,
+            "floor": 0.95
+          },
+          "citation_precision": {
+            "actual": null,
+            "failed": true,
+            "floor": 0.92
+          },
+          "mrr": {
+            "actual": 0.96875,
+            "failed": false,
+            "floor": 0.7
+          },
+          "recall@6": {
+            "actual": 0.9895833333333334,
+            "failed": false,
+            "floor": 0.85
+          }
+        },
+        "cases": 54,
+        "defined_frozen_thresholds": 515,
+        "deterministic_sha256": "e059238f0dc67849f8a23f6dc9d817612e0cadfb2d71208f8d220aa8df9ecd45",
+        "engine": "atlas-local-vectorSearch",
+        "evidence_abstention": {
+          "evidence_abstention_false_positives": 0,
+          "evidence_abstention_precision": null,
+          "evidence_abstention_recall": 0.0,
+          "evidence_abstention_true_positives": 0,
+          "expected": 6,
+          "reason_counts": {
+            "protocol_rejection": 54
+          }
+        },
+        "frozen_check_inventory": 644,
+        "frozen_diagnostic_count": 127,
+        "isolation_probes": 10,
+        "isolation_violations": [],
+        "mongodb": "7.0.48",
+        "ordered_diagnostics_sha256": "e2aa65e28b9d63a8e747fbc5a858d0fbb03efb2d261ad66e4565cbfb11b0eff4"
+      },
+      "v2": {
+        "actual_runner_targets": {
+          "abstention_recall": {
+            "actual": 0.5,
+            "failed": true,
+            "floor": 0.95
+          },
+          "citation_precision": {
+            "actual": 0.85,
+            "failed": true,
+            "floor": 0.92
+          },
+          "mrr": {
+            "actual": 0.96875,
+            "failed": false,
+            "floor": 0.7
+          },
+          "recall@6": {
+            "actual": 0.9895833333333334,
+            "failed": false,
+            "floor": 0.85
+          }
+        },
+        "cases": 54,
+        "defined_frozen_thresholds": 515,
+        "deterministic_sha256": "4928d64f145a5fe8e4035d557add30c5eccca641967d42a1457061d9aab38c8b",
+        "engine": "atlas-local-vectorSearch",
+        "evidence_abstention": {
+          "evidence_abstention_false_positives": 7,
+          "evidence_abstention_precision": 0.3,
+          "evidence_abstention_recall": 0.5,
+          "evidence_abstention_true_positives": 3,
+          "expected": 6,
+          "reason_counts": {
+            "model_abstention": 10
+          }
+        },
+        "frozen_check_inventory": 644,
+        "frozen_diagnostic_count": 11,
+        "isolation_probes": 10,
+        "isolation_violations": [],
+        "mongodb": "7.0.48",
+        "ordered_diagnostics_sha256": "d16f1aa5a53f2814c0f4526b9b08ee108b56dd224b86ac3edebf0d0084b85ef5"
+      }
+    },
+    "offline": {
+      "exit": 1,
+      "v1": {
+        "actual_runner_targets": {
+          "abstention_recall": {
+            "actual": 1.0,
+            "failed": false,
+            "floor": 0.95
+          },
+          "citation_precision": {
+            "actual": null,
+            "failed": true,
+            "floor": 0.92
+          },
+          "mrr": {
+            "actual": 0.96875,
+            "failed": false,
+            "floor": 0.7
+          },
+          "recall@6": {
+            "actual": 0.9895833333333334,
+            "failed": false,
+            "floor": 0.85
+          }
+        },
+        "cases": 54,
+        "defined_frozen_thresholds": 515,
+        "deterministic_sha256": "0efaea96e5889092fcebe925e0309f2fcbd506abe4ea4a741ef07ca66baa0e2b",
+        "engine": "fixture-cosine-v1",
+        "evidence_abstention": {
+          "evidence_abstention_false_positives": 0,
+          "evidence_abstention_precision": null,
+          "evidence_abstention_recall": 0.0,
+          "evidence_abstention_true_positives": 0,
+          "expected": 6,
+          "reason_counts": {
+            "protocol_rejection": 54
+          }
+        },
+        "frozen_check_inventory": 644,
+        "frozen_diagnostic_count": 127,
+        "isolation_probes": 10,
+        "isolation_violations": [],
+        "mongodb": null,
+        "ordered_diagnostics_sha256": "e2aa65e28b9d63a8e747fbc5a858d0fbb03efb2d261ad66e4565cbfb11b0eff4"
+      },
+      "v2": {
+        "actual_runner_targets": {
+          "abstention_recall": {
+            "actual": 0.5,
+            "failed": true,
+            "floor": 0.95
+          },
+          "citation_precision": {
+            "actual": 0.85,
+            "failed": true,
+            "floor": 0.92
+          },
+          "mrr": {
+            "actual": 0.96875,
+            "failed": false,
+            "floor": 0.7
+          },
+          "recall@6": {
+            "actual": 0.9895833333333334,
+            "failed": false,
+            "floor": 0.85
+          }
+        },
+        "cases": 54,
+        "defined_frozen_thresholds": 515,
+        "deterministic_sha256": "defa522c836d949f510c96fc2ec432e0c89215564e7d9f666fbb1390016b1d55",
+        "engine": "fixture-cosine-v1",
+        "evidence_abstention": {
+          "evidence_abstention_false_positives": 7,
+          "evidence_abstention_precision": 0.3,
+          "evidence_abstention_recall": 0.5,
+          "evidence_abstention_true_positives": 3,
+          "expected": 6,
+          "reason_counts": {
+            "model_abstention": 10
+          }
+        },
+        "frozen_check_inventory": 644,
+        "frozen_diagnostic_count": 11,
+        "isolation_probes": 10,
+        "isolation_violations": [],
+        "mongodb": null,
+        "ordered_diagnostics_sha256": "d16f1aa5a53f2814c0f4526b9b08ee108b56dd224b86ac3edebf0d0084b85ef5"
+      }
+    }
+  },
+  "head": "03bea108751c0cec156f372fa6d5f710d6dbd486",
+  "joint_checkpoint_sha256": "07644ff631f0b4e60a73867657ead0e35bd757ab3e7741534b70845bbb87d393",
+  "joint_public_sha256_verified": 6,
+  "network": {
+    "atlas": "127.0.0.1:27029",
+    "dotenv_disabled": true,
+    "provider_calls": 0
+  },
+  "new_isolated_observations": {
+    "dual_prior_references": {
+      "actual_route": [
+        "Aurora Manual.pdf"
+      ],
+      "expected_both": [
+        "Aurora Manual.pdf",
+        "Birch Manual.pdf"
+      ],
+      "question": "Compare the former document and the latter document for oil pressure.",
+      "ranked": [
+        "aurora"
+      ],
+      "state": "answer"
+    },
+    "negative_filename_mention": {
+      "actual_route": [
+        "Aurora Manual.pdf"
+      ],
+      "question": "In the summary, ignore Aurora Manual.pdf and tell me the oil pressure."
+    },
+    "truncated_condensation": {
+      "finish_reason": "length",
+      "uses_rewrite_instead_of_original": true
+    }
+  },
+  "paired_wire_hashes_verified": 54,
+  "pdf_scorecard_sha256": "3e45c8cc765ee2388a5830408b838f87fcd9b50018f3c0b97560c77a31286c03",
+  "protected_sha256_verified": 26,
+  "targeted_tests": {
+    "atlas_local_passed": 2,
+    "full_baseline_814_rerun": false,
+    "offline_passed": 142
+  }
+}

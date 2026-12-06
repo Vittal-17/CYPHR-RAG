@@ -1,0 +1,452 @@
+diff --git a/docs/remediation/M-09P/BETA-OCI-01/CADDY-INTEGRATION.md b/docs/remediation/M-09P/BETA-OCI-01/CADDY-INTEGRATION.md
+new file mode 100644
+index 0000000..ca07f3e
+--- /dev/null
++++ b/docs/remediation/M-09P/BETA-OCI-01/CADDY-INTEGRATION.md
+@@ -0,0 +1,51 @@
++# JobPilot Caddy integration proposal
++
++The existing Caddy 2.8.4 service in container `jobpilot_frontend` remains the sole listener for host ports 80/443. On the owner’s next approved release, opt the service into the external, internal Docker bridge `cyphr_beta_ingress` using **only** address `172.30.241.2`. The beta API binds `172.30.241.3:8000` and Uvicorn trusts forwarding headers only from `172.30.241.2`. Caddy keeps its existing networks and Internet-facing default route. Beta joins none of the JobPilot networks for DB or application traffic.
++
++## Durable release integration
++
++The JobPilot release owner should install a stopped-by-default, operator-maintained integration outside both versioned release directories, for example `/srv/jobpilot-ops/cyphr-beta/`. Keep a reviewed copy of the [API site](../../../../infra/beta/oci/api.Caddyfile), a Compose override and an immutable directory of generated configurations keyed by JobPilot release ID. No file inside an original JobPilot release is edited.
++
++For each release or rollback, obtain the exact service key, config mount target and project invocation from that JobPilot release’s resolved Compose model. Generate a new complete Caddyfile **from that release’s** Caddyfile with a trailing newline and the API site appended once. Pin hashes of the originals, site and generated file. Retain any imports, their source paths and existing volume mappings. If the upstream config uses relative imports, verify that their container paths still resolve when the generated file replaces the original at the same in-container path. Validate on the installed Caddy version. Stop if the base already claims the beta hostname, the admin endpoint is publicly accessible, the existing catch-all would accept unintended beta traffic, or config/TLS/default route behavior changes outside the approved plan.
++
++Render an override using the actual Compose service key. The example assumes the current Caddyfile target is `/etc/caddy/Caddyfile`. Check the merged model for exactly one mount at that target and retention of all other existing mounts, networks and ports. The source is a stable release-specific path that stays available for the lifetime of the container.
++
++```yaml
++services:
++  ACTUAL_CADDY_SERVICE_KEY:
++    volumes:
++      - type: bind
++        source: /srv/jobpilot-ops/cyphr-beta/RELEASE_ID/Caddyfile
++        target: /etc/caddy/Caddyfile
++        read_only: true
++        bind:
++          create_host_path: false
++          selinux: Z
++    networks:
++      cyphr_beta_ingress:
++        ipv4_address: 172.30.241.2
++networks:
++  cyphr_beta_ingress:
++    external: true
++    name: cyphr_beta_ingress
++```
++
++If the base service used only the implicit default network, explicitly retain `default` in the override. If it used a list, verify that Compose renders the union with the mapping above or adapt the override to the existing model. Keep Caddy’s approved public egress network as its default gateway. The internal beta bridge has no external route. Keep Caddy’s existing TLS data volume. Leave Caddy’s admin endpoint on its container-local loopback or disabled, with no host port or ingress-network listener on 2019. Validate and inspect the **resulting** configuration. Run admin commands only from inside the Caddy container under operator custody, and never enable the API externally to facilitate a reload.
++
++The JobPilot owner must add this override and generator to the authoritative JobPilot release invocation with the original Compose project name. A one-time `docker network connect`, a write to a read-only in-container mount or an in-memory Caddy reload would disappear on replacement. Block an automated JobPilot release whose reviewed override is missing or differs. Include a shared change window if the release recreates Caddy, since it owns the public ports and address `.2`. Any change of the stable mount inode used for a release or rollback is applied by recreating that Caddy container through the reviewed release recipe. Do not run duplicate edge proxies.
++
++## Header contract and verification
++
++Caddy routes only the exact API site to the private upstream, forwarding the original Host. It overwrites `X-Forwarded-For` with the actual connected peer address, sets `X-Forwarded-Proto: https` and `X-Forwarded-Host: api.beta.cyphr.cfd`, and removes `Forwarded` and `X-Real-IP`. It leaves `Origin`, cookies and the application's CSRF header untouched. This assumes direct Internet clients to OCI Caddy. If a CDN or load balancer is inserted, the peer becomes that hop. Keep DNS direct and review any future change before adding trust. The route disables request access logging for this virtual host and sets `Cache-Control: no-store`. Only `/health`, `/api/*`, `/chat` and `/upload` are forwarded. App-level beta prohibitions still apply.
++
++| Probe | Required result |
++| --- | --- |
++| Valid API SNI and exact Host | Public TLS for `api.beta.cyphr.cfd`, health 200 with the static body, no cookies and no cache. HTTP redirects to HTTPS. |
++| Wrong Host, API alias, or invalid SNI | No beta API or cookies. Check the existing Caddy catch-all, and use a separate direct probe inside the API container to confirm ASGI rejects alternate Host on non-health paths. |
++| Injected forwarding headers | An isolated synthetic backend inspects the wire received from the actual Caddy container. It must see the original Host, one peer address, fixed HTTPS scheme and forwarded host, with RFC 7239 and X-Real-IP absent. Exercise duplicate inputs and existing global Caddy options. |
++| Expected frontend Origin | Credentialed CORS permits only `https://beta.cyphr.cfd`. Verify invite-only password sign-in, session, secure host-only cookies and bound CSRF, then logout. |
++| Foreign Origin and missing CSRF | Unapproved preflight lacks access. Disallowed write or unsigned cookie-based write returns 403. Unauthenticated account reads fail. |
++| Network separation | Caddy reaches only the private listener on the new bridge. Independent containers, a peer on beta egress and a client outside the host cannot connect directly. Confirm Caddy admin is externally unreachable and JobPilot routes still pass their own smoke tests. |
++| Release replacement | Replace the disposable Caddy fixture under the generated override twice, once with a rollback base. Verify correct addresses, default gateway, no shared beta/JobPilot app network and preservation of JobPilot sites. Repeat in an approved managed rehearsal. |
++
++To validate offline with the cached 2.8.4 image if available, use `caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile` inside the disposable fixture with the merged file mounted read-only. Use local certificates and a synthetic upstream for header observation. The production site relies on Caddy automatic public TLS once the owner approves DNS. Do not request public certificates in the offline fixture.
+diff --git a/docs/remediation/M-09P/BETA-OCI-01/OPERATOR-CHECKLIST.md b/docs/remediation/M-09P/BETA-OCI-01/OPERATOR-CHECKLIST.md
+new file mode 100644
+index 0000000..af0f2c2
+--- /dev/null
++++ b/docs/remediation/M-09P/BETA-OCI-01/OPERATOR-CHECKLIST.md
+@@ -0,0 +1,21 @@
++# BETA-OCI-01 operator checklist
++
++Leave these checks open until the owner approves the respective work and an operator records evidence. Preserve approved release IDs, checksums, sanitized verification receipts and owner decisions. Keep all inference flags disabled, approvals empty and provider credentials absent.
++
++## Before an approved infrastructure rehearsal
++
++- [ ] Independently review the OCI package, unchanged R1 roles and startup lock, the synthetic corpus and privacy requirements. Approve only the isolated target and specific changes in this rehearsal.
++- [ ] Supply the reviewed ARM64 Python digest, hash-locked wheels, package audit and loaded API image. Prove native build, imports, restricted-runtime startup, read-only operation and resource behavior on ARM64 with OCI's cgroups and SELinux. Establish JobPilot resource headroom.
++- [ ] Obtain JobPilot owner approval for the durable Caddy override. Validate it against the exact 2.8.4 image and installed config. Check proxy header rewriting with injected headers, default route, TLS volume, admin isolation, network membership, config mount and preservation of existing sites. Test edge replacement and rollback.
++- [ ] Confirm host and VCN subnet and firewall compatibility, OCI public address and egress identity, direct DNS and exact TLS certificates. Confirm no exposed API/admin ports and no other peers on either beta Docker bridge. Verify host/NAT egress restrictions and Atlas access list.
++- [ ] Approve the isolated Atlas target and four namespace-scoped identities. Verify ordinary/TTL and vector indexes, scoped queries, authorization denials and role custody. Confirm three invited password-only accounts, exact Default KBs, six READY publications and approved manifest. Verify private file ownership, digest, container-readable mount and no credential leakage.
++- [ ] Approve the Vercel beta-only project and release build. Verify beta origin, API hostname, CSP, noindex, privacy copy, secure host-only cookies, CORS and CSRF. Test three invited accounts, disabled provider catalog and quota status, forbidden actions and cross-scope denial without live inference.
++- [ ] Rehearse pause and complete stop, a failed early replacement, acknowledged CAS recovery with unchanged ledger, a paused replacement and rollback. Confirm automatic start paths cannot run the API and that unconfirmed cooldown keeps the service paused. Verify monitoring has sanitized events and restricted logs. Agree on the shared outage window and emergency contact.
++
++## Before any later inference enablement
++
++- [ ] Obtain separate owner approval, independent privacy review and tester consent. Verify current conditions on retention, training and subprocessors for both FreeLLM and Jina, independent rate-limit and shared-egress evidence, confirmed zero-cost allowance and no top-ups. Use dedicated beta credentials only where required.
++- [ ] Reconcile provider ceilings with 1M tokens/1000 attempts per tester and 3M/3000 globally. Retain the existing pacing, admission and cooldown rules. Keep disabled if provider allowance, a cooldown or process ownership is uncertain.
++- [ ] Review a separate enablement configuration and rollback procedure. Start it paused. Require a separate authorized operator action before unpause. No live verification or enablement is covered by this checklist.
++
++M-08 and M-09 acceptance still require the independent semantic review, unseen fixture evidence and owner decision on frozen gate resolution.
+diff --git a/docs/remediation/M-09P/BETA-OCI-01/REPORT.md b/docs/remediation/M-09P/BETA-OCI-01/REPORT.md
+new file mode 100644
+index 0000000..26a9bc0
+--- /dev/null
++++ b/docs/remediation/M-09P/BETA-OCI-01/REPORT.md
+@@ -0,0 +1,33 @@
++# BETA-OCI-01 readiness report
++
++Base `92170ba28935600cc79583eeaa4e7fd03d14b7f4`, tag `checkpoint/beta-ready-v1`. The proposed beta API moves from Render to OCI. The dedicated Vercel frontend, isolated Atlas role specification, scoped corpus and invite workflow, quota ledger and application startup lock stay in place. This is a deployment overlay with inference fixed off. It needs independent review before staging. [OCI runbook](RUNBOOK.md) · [Caddy integration proposal](CADDY-INTEGRATION.md) · [Operator checklist](OPERATOR-CHECKLIST.md)
++
++## Container and edge
++
++The API has one non-root Uvicorn worker, 0.5 CPU, 256 MiB memory reservation, 768 MiB limit, 128 PID limit, a read-only root, no capabilities, no new privileges, Docker local logs capped at three 5 MiB files and a 120-second SIGTERM grace. It publishes no ports. It binds only its static address on the internal beta ingress bridge and trusts only Caddy’s fixed address on that bridge. The separate beta egress bridge supplies the route for Atlas and DNS. The operator must verify host egress filtering. The service uses `restart: "no"` and preserves the paused ledger and operator recovery sequence.
++
++The Caddy site uses only the exact API hostname, preserves Host and Origin and sets the forwarding headers from the connection. The proposal keeps the sole public edge in the existing JobPilot Caddy service. Its owner would render an immutable config for each release and apply a persistent external Compose override, preserving the existing JobPilot networks and TLS data. Neither JobPilot release files nor external services were touched.
++
++## ARM64 and reproducibility
++
++The generic container already targets a Linux Python 3.12 slim userland. The source does not invoke architecture-specific programs or an on-device model. Its dependencies are mostly Python packages with native wheels in the closure, notably bcrypt, PyMongo, pydantic-core and jiter. Marked extras and transitive dependencies must also resolve for the selected Python 3.12/glibc ARM64 ABI. The beta Dockerfile uses a reviewed base digest and an offline ARM64 wheelhouse with a full hash-locked dependency closure. It checks installation and coverage of the existing requirements. It includes only runtime code and never reads the private runtime env or manifest during build.
++
++No ARM64 base, hash-locked wheelhouse, Buildx or QEMU was available in the local x86-64 environment. The existing project interpreter for the regression suite is Python 3.14.10, so those results do not establish Python 3.12 binary compatibility. The checked-in package therefore defines reproducible build inputs and checks, while the release lock, wheel and image digests remain outstanding. Native builds, import and startup tests, OCI cgroups/SELinux checks, and resource sizing against JobPilot are still required. No native build/runtime or binary reproducibility is claimed.
++
++## Local verification
++
++| Check | Result |
++| --- | --- |
++| Compose | Docker Compose 5.8.0 parsed the ARM64 configuration using synthetic release metadata. It rejected missing image and private-directory settings. |
++| Effective Docker settings | The same service spec with a cached Linux/amd64 Python fixture substituted for the application image and command passed the Docker inspection checks. UID/GID 10001 read the fixture manifest. Writes under `/tmp` and `/run` failed. Health passed. The fixture had no published ports and no listener on the egress interface. An ingress peer at the intended proxy address connected, while an egress peer and a separate network could not reach the listener from the tested paths. Explicit stop and removal succeeded with no automatic restart. |
++| Proxy and HTTP boundaries | A real loopback Uvicorn wire test using two source addresses trusted the configured peer only. Forwarded client and scheme were ignored for the other peer, and Host and Origin were unchanged. ASGI regression tests covered exact API Host, foreign-origin rejection, credentialed CORS, authentication/CSRF and the static cookie-free health response. Chromium passed the beta invitation/evidence/quota-exhaustion/replay and M-05 conversation flows with mock inference. The Vite build passed with the exact beta API origin. |
++| Caddy and managed edge | No cached Caddy 2.8.4 executable or image was available locally. Actual Caddyfile validation, header rewriting, public TLS, full edge routing and JobPilot replacement/rollback require the integration rehearsal. The TCP and Uvicorn tests above do not verify Caddy behavior. |
++| Lock, roles and rollback | The strict-auth local Atlas workflow exercised the exact four roles, mocked answers/citations, CAS persistence, replay and quota settlement. It rejected overlapping lifespans and replacement before offline recovery. A stale owner/revision comparison failed. A replacement started paused on the retained ledger with accounting and pacing preserved. The readiness regressions cover the uncertain cooldown and lost-claim paths. The OCI container stop/remove and application recovery were exercised separately. A previous ARM64 image and coordinated edge rollback remain to be rehearsed. |
++| Regressions | **800 passed** without skipped tests (488 modular backend, 178 legacy backend and 134 frontend). The loopback suites needed socket permission. The fixture rerun used the one-second TTL monitor expected by M-03 and synthetic OAuth settings for the legacy mocks. |
++| Historical evidence | All 26 protected artifact digests matched via the pinned historical-source checks. The historical evidence archive retained SHA-256 `683dda33bc7139dad60fc3ee92a4d4f24128c96dd135e80d466a76d6038fd434`. The PDF benchmark reproduced SHA-256 `3e45c8cc765ee2388a5830408b838f87fcd9b50018f3c0b97560c77a31286c03`. |
++
++The unchanged offline and Atlas Local comparisons reproduced all four deterministic hashes, diagnostics and absolute target outcomes from BETA-READY-01 R1, with 54 cases per engine/protocol and zero isolation failures. Both engines retain 127 v1 diagnostics and 11 v2 blocking checks. In v2, Recall@6 stayed .9896 and MRR .9688, with citation precision .85 against .92 and clean abstention recall .50 against .95. [Frozen gate inventory](../../M-08-M-09-JV/acceptance-v1/FROZEN-GATES.json)
++
++## Review handoff
++
++The beta remains disabled. The open checks include the ARM64 artifact, native OCI lifecycle and host firewall, JobPilot Caddy release integration, managed Atlas permissions and publication, Vercel/DNS/TLS, and the complete rollback rehearsal. Provider privacy and eligibility require separate approval before any future inference. M-08 and M-09 acceptance remain open. The 12-path overlay applies directly to the tagged checkpoint with strict whitespace. It excludes the patch export itself and existing loose audit artifacts. [Exact stageable paths](STAGE-PATHS.txt) · [Checkpoint overlay](BETA-OCI-01.patch)
+diff --git a/docs/remediation/M-09P/BETA-OCI-01/RUNBOOK.md b/docs/remediation/M-09P/BETA-OCI-01/RUNBOOK.md
+new file mode 100644
+index 0000000..461e2b4
+--- /dev/null
++++ b/docs/remediation/M-09P/BETA-OCI-01/RUNBOOK.md
+@@ -0,0 +1,80 @@
++# BETA-OCI-01 deployment and rollback runbook
++
++**Prepared for independent review.** This package proposes OCI for the API and retains the separate Vercel frontend and isolated Atlas database. The following commands describe a future owner-approved rollout. Both inference approvals and inference keys remain absent.
++
++## 1. Release artifacts and custody
++
++Target the owner-supplied Oracle Linux 9.8 ARM64 host with two CPUs, approximately 6.6 GiB free RAM and 53 GB free disk before this workload. Confirm available capacity with JobPilot running. The API has one Uvicorn worker with a half-CPU cap, 256 MiB memory reservation, 768 MiB memory cap and 128 PID cap. It runs as UID/GID 10001 with no capabilities, no new privileges, Docker’s default seccomp, a read-only root filesystem, one read-only manifest mount and capped rotating local logs. The startup path, health check and normal beta auth/read flows should require no additional writable mounts. If a read-only error occurs, diagnose the exact operation before approving a narrowly scoped writable path. Review disk usage including image layers and vendor log retention. Do not attach a Docker socket, mount the OCI host into the service or add any host port.
++
++Build from a clean export of an approved release. The standard backend Dockerfile uses a moving Python tag and unpinned package installation, and copies the backend broadly. The [beta Dockerfile](../../../../infra/beta/oci/Dockerfile) retains the Python 3.12 slim/glibc family and installs only reviewed, hash-locked wheels. It copies the runtime source and excludes dotenv, caches, migrations, tests, docs and private inputs. See the [ARM64 audit](REPORT.md#arm64-and-reproducibility) for remaining build requirements.
++
++For the future release, supply a reviewed, locally available Python 3.12 slim **linux/arm64 image pinned to the platform manifest digest**. Prepare a separate ARM64 wheelhouse directory containing compatible wheels and a fully resolved `requirements.lock` using only `package==version --hash=sha256:...` records for the full dependency closure. Verify the wheel hashes, package metadata and the lock against `backend/requirements.txt`, then retain their digests alongside the source commit. No package credentials, source distributions, alternate indexes or direct URLs belong in the bundle. Use BuildKit/buildx with support for local named contexts and only the reviewed base. The packaging command is intended for a separately approved ARM64-capable builder.
++
++```bash
++docker buildx build --platform linux/arm64 --pull=false --network=none --load \
++  --build-context "wheels=$REVIEWED_ARM64_WHEELHOUSE" \
++  --build-arg "PYTHON_IMAGE=$REVIEWED_ARM64_PYTHON_DIGEST" \
++  -f infra/beta/oci/Dockerfile -t "cyphr-beta-api:$RELEASE_ID" .
++docker image inspect "cyphr-beta-api:$RELEASE_ID" --format '{{.Id}} {{.Os}}/{{.Architecture}}'
++docker run --rm --pull=never --platform linux/arm64 --network none --read-only \
++  --user 10001:10001 --cap-drop ALL --security-opt no-new-privileges:true \
++  --entrypoint python "cyphr-beta-api:$RELEASE_ID" \
++  -c 'import main, bcrypt, pymongo, pydantic_core, jiter; assert main.app'
++```
++
++Retain the approved immutable image ID or local repository digest, signed checksum of the image archive, base digest, dependency lock, source commit, platform and build/test receipts. Verify the loaded image architecture and ID before each start or rollback. The OCI host runs the prebuilt reviewed artifact with `pull_policy: never`. No build runs during deployment. Rebuilding from the same verified inputs reproduces the dependency/source selection. Deployment reproducibility uses the immutable image identifier.
++
++Use Docker Compose v2.33.1 or newer with `env_file.format: raw` and `gw_priority` support, a Docker Engine supporting the declared limits and network controls, and a verified local CLI context. Check cgroup memory, CPU and PID controllers and SELinux behavior. Keep a mode-0700 operator-owned private directory outside the release checkout. Fill the release env file with the verified image ID/digest and absolute directory path. Supply only `MONGODB_URI`, `JWT_SECRET_KEY` and `BETA_ALLOWED_USER_IDS` in the mode-0600 raw `runtime.env`. Use a beta-only database credential, a distinct signing key and the exact three privately provisioned account IDs. In that directory install the approved `manifest.json` as root-owned/group 10001, mode 0440, or the equivalent ownership under verified user namespace mapping. The private SELinux bind label applies to that file. Keep the private directory traversable only to its trusted operator and Docker daemon. Verify that app UID 10001 reads the manifest through the bind. Never put secrets in the Dockerfile, Vite settings, image tags or command line. Docker administrators can read process environment. Limit that group and use only sanitized inspect fields. Do not export full rendered Compose or container inspection with runtime secrets.
++
++Use an explicit project and Compose file with no implicit dotenv, alternate Docker context or extra overrides. Run from the approved release root. Set `RELEASE_ENV` to the reviewed release metadata file and use this command form for every OCI action below. Scrub shell overrides of the pinned image and private directory first.
++
++```bash
++unset BETA_API_IMAGE BETA_PRIVATE_DIR
++beta() {
++  docker compose --env-file "$RELEASE_ENV" --project-name cyphr-beta \
++    -f infra/beta/oci/compose.yaml "$@"
++}
++beta config --no-env-resolution -q
++```
++
++## 2. Networking, TLS and frontend
++
++Review host, VCN, VPN and existing Docker subnets before reserving `172.30.241.0/29`. Inspect any existing network by name and reject mismatched settings or attached peers. After approval, create this durable bridge once.
++
++```bash
++docker network create --driver bridge --internal \
++  --subnet 172.30.241.0/29 --gateway 172.30.241.1 cyphr_beta_ingress
++```
++
++Caddy joins as `172.30.241.2`. The API uses `172.30.241.3`, binds only that address and joins a separate beta-only egress bridge for Atlas/DNS. Both bridges remain exclusive to their intended participants. No Caddy or JobPilot container joins the beta egress bridge and the API shares none of the existing JobPilot networks. Inspect effective network membership and routes after every replacement. Leave all JobPilot firewall/ports and mappings under its owner. Do not open 8000 or 2019 in OCI rules, firewalld or Docker. Review the actual host egress and Atlas IP access list for least necessary access, including SRV/DNS and TLS. Do not add provider egress for this disabled release. Confirm a fail-closed egress policy on the actual host, respecting Docker bridge/NAT forwarding. Do not apply generic firewall commands to the shared host.
++
++Use the [JobPilot integration proposal](CADDY-INTEGRATION.md) with the original owner and existing Caddy 2.8.4 container. Preserve the durable TLS volume, the current JobPilot config and networks, and the release-time override. Confirm public HTTPS at `https://api.beta.cyphr.cfd` and frontend at `https://beta.cyphr.cfd`. Arrange direct API DNS to the approved OCI public address, with AAAA only if IPv6 inbound is reviewed and working. No extra API aliases or provider CDN proxy are part of the design. At the separately approved DNS change use an exact TLS certificate for the two-label API hostname. Ensure Caddy has ACME access and that CAA and existing firewall rules permit the agreed challenge. Inspect the DNS, cert and edge behavior from outside OCI during a reviewed rehearsal.
++
++Retain a separate Vercel beta project, frontend root `frontend`, exact build setting `VITE_API_BASE_URL=https://api.beta.cyphr.cfd`, and the release-only [beta Vercel config](../../../../infra/beta/vercel.json) copied to `frontend/vercel.json` before build. Disable automatic deployments and previews. Verify CSP, pinned theme initializer hash, API URL, noindex and privacy copy. Production cookies remain host-only Secure SameSite=Lax. The access cookie is HttpOnly. Writes require the existing session-bound CSRF flow. Credentialed CORS permits exactly the beta frontend with no preview, wildcard or other origins.
++
++## 3. Atlas and paused start
++
++Follow the retained [R1 role, index and provisioning procedure](../BETA-READY-01/RUNBOOK.md#2-isolated-storage-and-offline-preparation). Preserve four distinct MongoDB identities and the exact role spec, including the scoped KB lease and CAS updates. Use a separate Atlas project/deployment and `cyphr_beta_pilot01` database. Verify namespace privileges, individual index commands, vector search queryability, publication scope, three invite-only accounts, six synthetic publications and the approved manifest. Check the role trade-offs and avoid unapproved live embedding/seeding. Any managed seeding requiring Jina must go through a separately approved plan. Use a restricted runtime identity only. Confirm Atlas protection and approved source address before running the app. Keep all providers disabled, approvals empty and runtime Jina key absent.
++
++A quota operator bootstraps the ledger exactly once using the [R1 paused-start procedure](../BETA-READY-01/RUNBOOK.md#3-start-paused-and-verify). Reuse the same ledger, role, manifest and scope for each release. Ensure it is paused and has no unresolved owner/cooldown before the deliberate start. Review Docker restart policy `no` and confirm no systemd units, cron, watchtower, host automation or JobPilot pipelines can start the API. Start exactly one service instance.
++
++```bash
++beta up -d --no-build --pull never --wait --wait-timeout 150 api
++beta ps -a
++```
++
++On failure, collect sanitized state and stop for reconciliation. There is no automatic retry, owner expiration or startup recovery. A failed boot can acquire the ledger even if it never becomes healthy. The internal and public static `/health` indicate completed startup if the app responds. Neither is a continuous database, quota, vector-index or provider probe. With inference disabled, verify Host, TLS, health/no cookies, frontend auth/CSRF, isolation, exact usage limits, disabled catalog and denied writes. Check all three invite accounts in approved custody. The shared outage and rollback rehearsal require measured performance of JobPilot and the capped beta API together.
++
++## 4. Pause, stop, recover and roll back
++
++1. **Pause.** Use the R1 majority write and reread to pause the ledger. Provider off flags in this package are fixed. If uncertain or if all work must stop, stop the service immediately. As in R1, a quota pause cannot recall an admitted request and does not stop the preceding Jina embedding path in a future enabled release.
++2. **Stop before start.** Suppress all external start/restart triggers, then run `beta stop api` and confirm the container stopped before `beta rm -f api`. Confirm zero API processes, containers and pending starts and that ingress address `.3` is unused. Use the Compose 120-second SIGTERM grace, 90-second Uvicorn grace, restart policy `no` and same DB ledger. Avoid `up` over a running release, restart, force-recreate, concurrent projects or manual `docker run` as recovery. Caddy may return a gateway error while deliberately stopped. A Caddy or JobPilot replacement alone does not authorize clearing any API owner.
++3. **Investigate and unlock.** Follow [R1 recovery steps 2–4](../BETA-READY-01/RUNBOOK.md#4-pause-restart-investigate-and-roll-back), with OCI stop/verify substituted for Render. For uncertain drain wait at least 120 seconds after the last possible handoff and verify no in-flight work. Resolve unconfirmed cooldown/shared-egress eligibility independently without probe traffic. Keep paused if uncertain. Preserve active leases, counters, pacing, cooldown and separate stranded KB lease handling. Unlock offline with the majority expected-owner/revision CAS only after the verified zero-worker window. On no match or uncertainty, reconcile or stay stopped.
++4. **Replace.** Confirm the reviewed release ID and run the paused start on the same ledger. Verify new owner, paused state, retained counters and unchanged/preserved cooldown before allowing traffic. No unpause or provider flag change is authorized in this package.
++5. **Roll back.** Repeat the full pause, stop and offline CAS sequence, using the previously reviewed local image and manifest/config that retain all beta security and locking. Roll back Vercel only to a compatible beta artifact. Any edge rollback uses the prior generated JobPilot/Caddy config and original Compose project, or restores its unmodified Caddyfile and removes the beta edge route if withdrawing. Preserve the ledger, roles and approved evidence. If no compatible previous OCI artifact exists, leave the API stopped. Do not switch to the standard API. DNS is an explicit owner change.
++
++## 5. Monitoring and prerequisites
++
++Track container state, health, restart and OOM counts, resource use and disk, plus separate sanitized checks for Atlas readiness, paused/lock state and aggregate UTC counters. The app limits are 1M tokens and 1000 attempts per user, 3M and 3000 deployment-wide per UTC day. Retain R1 rules for upstream 429, shared cooldown, unknown usage and recovery. OCI public NAT/egress can be shared with other workloads even though the services use isolated bridges. Measure or confirm that topology and independently confirm any provider IP and free allowance before future authorization. No rotation, fallback or probe-based cooldown recovery. Keep Caddy access logging discarded for this site, Uvicorn access logging disabled, and restrict bounded app logs. Export only approved status categories, aggregate counts and timing. Review error log redaction, incident response and retention, including the config of the existing Caddy container.
++
++The separate [operator checklist](OPERATOR-CHECKLIST.md) records the activation blockers. M-08 and M-09 acceptance remain open.
+diff --git a/docs/remediation/M-09P/BETA-OCI-01/STAGE-PATHS.txt b/docs/remediation/M-09P/BETA-OCI-01/STAGE-PATHS.txt
+new file mode 100644
+index 0000000..b5c8d31
+--- /dev/null
++++ b/docs/remediation/M-09P/BETA-OCI-01/STAGE-PATHS.txt
+@@ -0,0 +1,12 @@
++docs/remediation/M-09P/BETA-OCI-01/CADDY-INTEGRATION.md
++docs/remediation/M-09P/BETA-OCI-01/OPERATOR-CHECKLIST.md
++docs/remediation/M-09P/BETA-OCI-01/REPORT.md
++docs/remediation/M-09P/BETA-OCI-01/RUNBOOK.md
++docs/remediation/M-09P/BETA-OCI-01/STAGE-PATHS.txt
++docs/remediation/M-09P/BETA-READY-01/RUNBOOK.md
++infra/beta/oci/Dockerfile
++infra/beta/oci/Dockerfile.dockerignore
++infra/beta/oci/api.Caddyfile
++infra/beta/oci/compose.yaml
++infra/beta/oci/release.env.example
++infra/beta/oci/runtime.env.example
+diff --git a/docs/remediation/M-09P/BETA-READY-01/RUNBOOK.md b/docs/remediation/M-09P/BETA-READY-01/RUNBOOK.md
+index 3d485fd..f48010d 100644
+--- a/docs/remediation/M-09P/BETA-READY-01/RUNBOOK.md
++++ b/docs/remediation/M-09P/BETA-READY-01/RUNBOOK.md
+@@ -1,5 +1,7 @@
+ # BETA-READY-01 R1 deployment and rollback runbook
+ 
++**Hosting superseded by BETA-OCI-01.** Use the [OCI runbook](../BETA-OCI-01/RUNBOOK.md) for hosting and lifecycle. This historical runbook retains the Atlas roles, provisioning and operator CAS procedures referenced by the OCI runbook.
++
+ Status **prepared for owner review**. The commands below describe a future approved rollout. No cloud resources, DNS, accounts, provider access or deployments were created for this readiness work. M-08 and M-09 acceptance remain open.
+ 
+ ## 1. Release and platform configuration
+diff --git a/infra/beta/oci/Dockerfile b/infra/beta/oci/Dockerfile
+new file mode 100644
+index 0000000..452b491
+--- /dev/null
++++ b/infra/beta/oci/Dockerfile
+@@ -0,0 +1,24 @@
++ARG PYTHON_IMAGE
++FROM ${PYTHON_IMAGE}
++
++ENV PYTHONDONTWRITEBYTECODE=1 \
++    PYTHONUNBUFFERED=1 \
++    PYTHON_DOTENV_DISABLED=1 \
++    PIP_DISABLE_PIP_VERSION_CHECK=1
++
++WORKDIR /app
++
++COPY backend/requirements.txt /tmp/cyphr-requirements.txt
++RUN --network=none --mount=type=bind,from=wheels,source=.,target=/wheels,ro \
++    python -m pip install --no-compile --no-cache-dir --no-index --only-binary=:all: \
++        --find-links=/wheels --require-hashes -r /wheels/requirements.lock \
++    && python -m pip check \
++    && python -m pip install --dry-run --no-cache-dir --no-index --only-binary=:all: \
++        -r /tmp/cyphr-requirements.txt \
++    && rm /tmp/cyphr-requirements.txt
++
++COPY backend/app/ ./app/
++COPY backend/auth.py backend/config.py backend/database.py backend/embeddings.py \
++     backend/llm_providers.py backend/main.py backend/provider_privacy.py backend/services.py ./
++
++USER 10001:10001
+diff --git a/infra/beta/oci/Dockerfile.dockerignore b/infra/beta/oci/Dockerfile.dockerignore
+new file mode 100644
+index 0000000..4d7f8fd
+--- /dev/null
++++ b/infra/beta/oci/Dockerfile.dockerignore
+@@ -0,0 +1,17 @@
++**
++!backend/
++!backend/requirements.txt
++!backend/app/
++!backend/app/**
++!backend/auth.py
++!backend/config.py
++!backend/database.py
++!backend/embeddings.py
++!backend/llm_providers.py
++!backend/main.py
++!backend/provider_privacy.py
++!backend/services.py
++**/__pycache__/
++**/*.py[cod]
++**/.env
++**/.env.*
+diff --git a/infra/beta/oci/api.Caddyfile b/infra/beta/oci/api.Caddyfile
+new file mode 100644
+index 0000000..f2572b9
+--- /dev/null
++++ b/infra/beta/oci/api.Caddyfile
+@@ -0,0 +1,25 @@
++api.beta.cyphr.cfd {
++	header {
++		Cache-Control "no-store"
++		defer
++	}
++
++	log {
++		output discard
++	}
++
++	@api path /health /api/* /chat /upload
++	handle @api {
++		reverse_proxy 172.30.241.3:8000 {
++			header_up X-Forwarded-Host api.beta.cyphr.cfd
++			header_up X-Forwarded-Proto https
++			header_up X-Forwarded-For {http.request.remote.host}
++			header_up -Forwarded
++			header_up -X-Real-IP
++		}
++	}
++
++	handle {
++		respond 404
++	}
++}
+diff --git a/infra/beta/oci/compose.yaml b/infra/beta/oci/compose.yaml
+new file mode 100644
+index 0000000..079488c
+--- /dev/null
++++ b/infra/beta/oci/compose.yaml
+@@ -0,0 +1,104 @@
++name: cyphr-beta
++
++services:
++  api:
++    image: ${BETA_API_IMAGE:?set the reviewed OCI image ID or digest}
++    container_name: cyphr-beta-api
++    platform: linux/arm64
++    pull_policy: never
++    restart: "no"
++    init: true
++    user: "10001:10001"
++    cpus: 0.5
++    mem_reservation: 256m
++    mem_limit: 768m
++    pids_limit: 128
++    cap_drop: [ALL]
++    security_opt: ["no-new-privileges:true"]
++    read_only: true
++    stop_signal: SIGTERM
++    stop_grace_period: 120s
++    command:
++      - uvicorn
++      - main:app
++      - --host
++      - 172.30.241.3
++      - --port
++      - "8000"
++      - --workers
++      - "1"
++      - --lifespan
++      - "on"
++      - --timeout-graceful-shutdown
++      - "90"
++      - --no-access-log
++      - --proxy-headers
++      - --forwarded-allow-ips
++      - 172.30.241.2
++    env_file:
++      - path: ${BETA_PRIVATE_DIR:?set the absolute private beta directory}/runtime.env
++        format: raw
++    environment:
++      ENVIRONMENT: production
++      PYTHON_DOTENV_DISABLED: "1"
++      WEB_CONCURRENCY: "1"
++      FRONTEND_URL: https://beta.cyphr.cfd
++      BACKEND_URL: https://api.beta.cyphr.cfd
++      COOKIE_SAMESITE: lax
++      BETA_MODE: "true"
++      MONGODB_DB_NAME: cyphr_beta_pilot01
++      MONGODB_COLLECTION_NAME: documents
++      JWT_ALGORITHM: HS256
++      BETA_TEST_MANIFEST_PATH: /run/cyphr/manifest.json
++      LLM_FREELLM_ENABLED: "false"
++      LLM_GEMINI_ENABLED: "false"
++      LLM_GROQ_ENABLED: "false"
++      PROVIDER_PRIVACY_APPROVALS: ""
++      ADDITIONAL_ALLOWED_ORIGINS: ""
++      GOOGLE_CLIENT_ID: ""
++      GOOGLE_CLIENT_SECRET: ""
++      GITHUB_CLIENT_ID: ""
++      GITHUB_CLIENT_SECRET: ""
++      JINA_API_KEY: ""
++      EMBEDDING_PROVIDER: jina
++      JINA_EMBEDDING_MODEL: jina-embeddings-v3
++      EMBEDDING_DIMENSIONS: "768"
++      FREELLM_USER_TOKENS_PER_DAY: "1000000"
++      FREELLM_USER_REQUESTS_PER_DAY: "1000"
++      FREELLM_DEPLOYMENT_TOKENS_PER_DAY: "3000000"
++      FREELLM_DEPLOYMENT_REQUESTS_PER_DAY: "3000"
++    volumes:
++      - type: bind
++        source: ${BETA_PRIVATE_DIR:?set the absolute private beta directory}/manifest.json
++        target: /run/cyphr/manifest.json
++        read_only: true
++        bind:
++          create_host_path: false
++          selinux: Z
++    healthcheck:
++      test:
++        - CMD
++        - python
++        - -c
++        - "from http.client import HTTPConnection; c = HTTPConnection('172.30.241.3', 8000, timeout=2); c.request('GET', '/health', headers={'Host': 'api.beta.cyphr.cfd'}); r = c.getresponse(); raise SystemExit(0 if r.status == 200 and r.read(128) == b'{\"status\":\"ok\",\"service\":\"CYPHR-RAG\"}' else 1)"
++      interval: 30s
++      timeout: 3s
++      retries: 3
++      start_period: 45s
++    logging:
++      driver: local
++      options:
++        max-size: 5m
++        max-file: "3"
++    networks:
++      cyphr_beta_ingress:
++        ipv4_address: 172.30.241.3
++      egress:
++        gw_priority: 1
++
++networks:
++  cyphr_beta_ingress:
++    name: cyphr_beta_ingress
++    external: true
++  egress:
++    driver: bridge
+diff --git a/infra/beta/oci/release.env.example b/infra/beta/oci/release.env.example
+new file mode 100644
+index 0000000..cf1baa6
+--- /dev/null
++++ b/infra/beta/oci/release.env.example
+@@ -0,0 +1,3 @@
++# Copy outside the checkout. Use a loaded platform-specific image ID or a local repository digest.
++BETA_API_IMAGE=
++BETA_PRIVATE_DIR=/srv/cyphr-beta/private
+diff --git a/infra/beta/oci/runtime.env.example b/infra/beta/oci/runtime.env.example
+new file mode 100644
+index 0000000..1642b33
+--- /dev/null
++++ b/infra/beta/oci/runtime.env.example
+@@ -0,0 +1,4 @@
++# Copy to runtime.env under BETA_PRIVATE_DIR. Mode 0600. Compose raw syntax, no quotes.
++MONGODB_URI=
++JWT_SECRET_KEY=
++BETA_ALLOWED_USER_IDS=

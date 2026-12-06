@@ -11,7 +11,8 @@ import httpx
 import pytest
 
 from app.domains import ingestion
-from app.domains.chat_answers import ANSWER_INSTRUCTIONS_V2
+from app.domains.chat_answers import ANSWER_INSTRUCTIONS_V2, CONDENSE_INSTRUCTIONS
+from app.domains.evidence_first import EVIDENCE_FIRST_INSTRUCTIONS
 from tests.evals.protocol import response_json
 
 GEMINI = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
@@ -44,9 +45,16 @@ def providers(monkeypatch):
                 headers={"Content-Type": "text/event-stream"},
             )
         answer = "Synthetic answer"
+        if body["messages"][0]["content"] == EVIDENCE_FIRST_INSTRUCTIONS:
+            entry = json.loads(body["messages"][1]["content"])["evidence"][0]
+            answer = json.dumps({"state": "answer", "claims": [
+                {"text": answer, "evidence": [{"id": entry["id"], "quote": entry["text"]}]},
+            ]})
         if body["messages"][0]["content"] == ANSWER_INSTRUCTIONS_V2:
             answer = response_json(answer)
-        return httpx.Response(200, json={"choices": [{"message": {"content": answer}}]})
+        if body["messages"][0]["content"] == CONDENSE_INSTRUCTIONS:
+            answer = json.loads(body["messages"][1]["content"])["question"] + " " + HISTORY
+        return httpx.Response(200, json={"choices": [{"finish_reason": "stop", "message": {"content": answer}}]})
 
     outcome = {"reply": successful_response}
 
@@ -248,7 +256,7 @@ def test_allowed_rag_routes_sensitive_data_and_only_its_own_credential(chat_api,
     monkeypatch.setenv("OPENAI_PROJECT_ID", "synthetic-unrelated-project")
     monkeypatch.setenv("OPENAI_CUSTOM_HEADERS", "Cookie: synthetic-session\nAuthorization: Bearer other-key\nHost: synthetic-override.invalid")
 
-    followup = f"What about it? {QUERY}"
+    followup = f"What does it say about {QUERY}"
     response = chat_api.post("/chat", json={"message": followup, "chat_id": "synthetic-chat", "provider": "gemini"})
     assert response.status_code == 200
     assert response.json()["response"] == "Synthetic answer [C1]"
@@ -264,7 +272,7 @@ def test_allowed_rag_routes_sensitive_data_and_only_its_own_credential(chat_api,
     assert all(set(request.headers) == {"host", "authorization", "content-type", "content-length", "accept"}
                and request.headers["host"] == request.url.host for request in requests)
     assert followup.encode() in requests[0].content and HISTORY.encode() in requests[0].content
-    assert json.loads(requests[1].content)["input"] == "Synthetic answer"
+    assert json.loads(requests[1].content)["input"] == f"{followup} {HISTORY}"
     assert all(value.encode() in requests[2].content for value in (QUERY, HISTORY, CHUNK))
     assert QUERY.encode() in requests[3].content and CHUNK.encode() not in requests[3].content
 

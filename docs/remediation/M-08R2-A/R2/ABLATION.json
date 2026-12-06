@@ -1,0 +1,1179 @@
+{
+  "scope": "Disjoint synthetic development only. No arm was promoted.",
+  "design_sha256": "85add2c05af84a8ccf9f8c1b2feede0e4e6aad06ce28c9aef77265ab6c19a1f9",
+  "source_sha256": {
+    "development_cases": "4872985c6b0516f2314703566cd767ad2e7e243f555982fc3059462957574238",
+    "head": "e8efe61697e63f628339dd27e421d44f9777cb07ea962f0c87be80cdad27c797",
+    "r1": "f4a6ebd04c83a7efdaf899799ffd1ddcb157bede9a495e0575dd628c23c2d722",
+    "study": "0308177ef74e35ca21ceeb527881753e8daf2c09398bb148c6c069b4d9661eaf"
+  },
+  "cases": 23,
+  "answerable_cases": 16,
+  "entity_and_meaning_cases": 10,
+  "guarded_controls": 13,
+  "case_trace_sha256": "541cf8ee16e2fcddab6098ebb5d847dc178c2de18c500ebc56d029193d95aeb7",
+  "corpus": {
+    "air-1": {
+      "doc_id": "air-1",
+      "filename": "Pneumatic Log 1.pdf",
+      "page": 1,
+      "text": "Gate 1 stays closed without supply air during a check."
+    },
+    "air-2": {
+      "doc_id": "air-2",
+      "filename": "Pneumatic Log 2.pdf",
+      "page": 1,
+      "text": "Gate 2 stays closed without supply air during a check."
+    },
+    "air-3": {
+      "doc_id": "air-3",
+      "filename": "Pneumatic Log 3.pdf",
+      "page": 1,
+      "text": "Gate 3 stays closed without supply air during a check."
+    },
+    "air-4": {
+      "doc_id": "air-4",
+      "filename": "Pneumatic Log 4.pdf",
+      "page": 1,
+      "text": "Gate 4 stays closed without supply air during a check."
+    },
+    "air-5": {
+      "doc_id": "air-5",
+      "filename": "Pneumatic Log 5.pdf",
+      "page": 1,
+      "text": "Gate 5 stays closed without supply air during a check."
+    },
+    "air-6": {
+      "doc_id": "air-6",
+      "filename": "Pneumatic Log 6.pdf",
+      "page": 1,
+      "text": "Gate 6 stays closed without supply air during a check."
+    },
+    "air-7": {
+      "doc_id": "air-7",
+      "filename": "Pneumatic Log 7.pdf",
+      "page": 1,
+      "text": "Gate 7 stays closed without supply air during a check."
+    },
+    "balance": {
+      "doc_id": "balance",
+      "filename": "Optics Guide.pdf",
+      "page": 1,
+      "text": "The silica counterweight has a balance tolerance of 0.8 grams."
+    },
+    "beacon": {
+      "doc_id": "beacon",
+      "filename": "Signal Panel Records.pdf",
+      "page": 1,
+      "text": "The amber beacon flashes twice after dusk."
+    },
+    "controller": {
+      "doc_id": "controller",
+      "filename": "Switch Assembly.pdf",
+      "page": 1,
+      "text": "The switch controller AQ-629 only needs one restart after flashing."
+    },
+    "coulter": {
+      "doc_id": "coulter",
+      "filename": "Cultivator Service.pdf",
+      "page": 1,
+      "text": "The folding coulter locks shut when the keeper seats."
+    },
+    "drain": {
+      "doc_id": "drain",
+      "filename": "Recovery Circuit.pdf",
+      "page": 1,
+      "text": "The nitrogen drain opens at 5.2 bar after the return pump starts."
+    },
+    "flash-1": {
+      "doc_id": "flash-1",
+      "filename": "Lighting Check 1.pdf",
+      "page": 1,
+      "text": "Lamp 1 flashes twice after dusk on its test."
+    },
+    "flash-2": {
+      "doc_id": "flash-2",
+      "filename": "Lighting Check 2.pdf",
+      "page": 1,
+      "text": "Lamp 2 flashes twice after dusk on its test."
+    },
+    "flash-3": {
+      "doc_id": "flash-3",
+      "filename": "Lighting Check 3.pdf",
+      "page": 1,
+      "text": "Lamp 3 flashes twice after dusk on its test."
+    },
+    "flash-4": {
+      "doc_id": "flash-4",
+      "filename": "Lighting Check 4.pdf",
+      "page": 1,
+      "text": "Lamp 4 flashes twice after dusk on its test."
+    },
+    "flash-5": {
+      "doc_id": "flash-5",
+      "filename": "Lighting Check 5.pdf",
+      "page": 1,
+      "text": "Lamp 5 flashes twice after dusk on its test."
+    },
+    "flash-6": {
+      "doc_id": "flash-6",
+      "filename": "Lighting Check 6.pdf",
+      "page": 1,
+      "text": "Lamp 6 flashes twice after dusk on its test."
+    },
+    "flat": {
+      "doc_id": "flat",
+      "filename": "Shutter Manual.pdf",
+      "page": 1,
+      "text": "The flat armature has a 12 mm throw without the shim."
+    },
+    "furnace": {
+      "doc_id": "furnace",
+      "filename": "Vitrification Handbook.pdf",
+      "page": 1,
+      "text": "The wax furnace runs after it cools to ambient temperature."
+    },
+    "grinder": {
+      "doc_id": "grinder",
+      "filename": "Edge Finishing.pdf",
+      "page": 1,
+      "text": "The jade grinder takes eighty seconds to reverse."
+    },
+    "keeper": {
+      "doc_id": "keeper",
+      "filename": "Keeper Assembly.pdf",
+      "page": 1,
+      "text": "The spring keeper stays closed without supply air."
+    },
+    "lanyard": {
+      "doc_id": "lanyard",
+      "filename": "Rigging Certificate.pdf",
+      "page": 1,
+      "text": "The blue lanyard does not lock before the shackle seats."
+    },
+    "nested": {
+      "doc_id": "nested",
+      "filename": "Magnetic Lift Manual.pdf",
+      "page": 1,
+      "text": "The nested armature has a 19 mm throw without the shim."
+    },
+    "old-control": {
+      "doc_id": "old-control",
+      "filename": "Archived Switch Manual.pdf",
+      "page": 1,
+      "text": "The switch controller AQ-628 needs three restarts after flashing."
+    },
+    "receiver": {
+      "doc_id": "receiver",
+      "filename": "Pneumatic Service Notes.pdf",
+      "page": 1,
+      "text": "The mist receiver stays closed without supply air."
+    },
+    "reverse-1": {
+      "doc_id": "reverse-1",
+      "filename": "Rotation Check 1.pdf",
+      "page": 1,
+      "text": "Wheel 1 takes nine seconds to reverse on its test."
+    },
+    "reverse-2": {
+      "doc_id": "reverse-2",
+      "filename": "Rotation Check 2.pdf",
+      "page": 1,
+      "text": "Wheel 2 takes nine seconds to reverse on its test."
+    },
+    "reverse-3": {
+      "doc_id": "reverse-3",
+      "filename": "Rotation Check 3.pdf",
+      "page": 1,
+      "text": "Wheel 3 takes nine seconds to reverse on its test."
+    },
+    "reverse-4": {
+      "doc_id": "reverse-4",
+      "filename": "Rotation Check 4.pdf",
+      "page": 1,
+      "text": "Wheel 4 takes nine seconds to reverse on its test."
+    },
+    "reverse-5": {
+      "doc_id": "reverse-5",
+      "filename": "Rotation Check 5.pdf",
+      "page": 1,
+      "text": "Wheel 5 takes nine seconds to reverse on its test."
+    },
+    "reverse-6": {
+      "doc_id": "reverse-6",
+      "filename": "Rotation Check 6.pdf",
+      "page": 1,
+      "text": "Wheel 6 takes nine seconds to reverse on its test."
+    },
+    "run-1": {
+      "doc_id": "run-1",
+      "filename": "Cycle Log 1.pdf",
+      "page": 1,
+      "text": "Unit 1 can run continuously during a reliability check."
+    },
+    "run-2": {
+      "doc_id": "run-2",
+      "filename": "Cycle Log 2.pdf",
+      "page": 1,
+      "text": "Unit 2 can run continuously during a reliability check."
+    },
+    "run-3": {
+      "doc_id": "run-3",
+      "filename": "Cycle Log 3.pdf",
+      "page": 1,
+      "text": "Unit 3 can run continuously during a reliability check."
+    },
+    "run-4": {
+      "doc_id": "run-4",
+      "filename": "Cycle Log 4.pdf",
+      "page": 1,
+      "text": "Unit 4 can run continuously during a reliability check."
+    },
+    "run-5": {
+      "doc_id": "run-5",
+      "filename": "Cycle Log 5.pdf",
+      "page": 1,
+      "text": "Unit 5 can run continuously during a reliability check."
+    },
+    "run-6": {
+      "doc_id": "run-6",
+      "filename": "Cycle Log 6.pdf",
+      "page": 1,
+      "text": "Unit 6 can run continuously during a reliability check."
+    },
+    "shackle": {
+      "doc_id": "shackle",
+      "filename": "Fastener Inspection.pdf",
+      "page": 1,
+      "text": "The shackle locks before the blue lanyard seats."
+    },
+    "spindle": {
+      "doc_id": "spindle",
+      "filename": "Jewel Service Notes.pdf",
+      "page": 1,
+      "text": "The jewel spindle runs continuously once the clutch engages."
+    },
+    "throttle": {
+      "doc_id": "throttle",
+      "filename": "Cooling Assembly.pdf",
+      "page": 1,
+      "text": "The nitrogen throttle opens at 5.2 bar before the return pump starts."
+    },
+    "trip-1": {
+      "doc_id": "trip-1",
+      "filename": "Temperature Check 1.pdf",
+      "page": 1,
+      "text": "Unit 1 trips at 5.2 °C before priming for its test."
+    },
+    "trip-2": {
+      "doc_id": "trip-2",
+      "filename": "Temperature Check 2.pdf",
+      "page": 1,
+      "text": "Unit 2 trips at 5.2 °C before priming for its test."
+    },
+    "trip-3": {
+      "doc_id": "trip-3",
+      "filename": "Temperature Check 3.pdf",
+      "page": 1,
+      "text": "Unit 3 trips at 5.2 °C before priming for its test."
+    },
+    "trip-4": {
+      "doc_id": "trip-4",
+      "filename": "Temperature Check 4.pdf",
+      "page": 1,
+      "text": "Unit 4 trips at 5.2 °C before priming for its test."
+    },
+    "trip-5": {
+      "doc_id": "trip-5",
+      "filename": "Temperature Check 5.pdf",
+      "page": 1,
+      "text": "Unit 5 trips at 5.2 °C before priming for its test."
+    },
+    "trip-6": {
+      "doc_id": "trip-6",
+      "filename": "Temperature Check 6.pdf",
+      "page": 1,
+      "text": "Unit 6 trips at 5.2 °C before priming for its test."
+    },
+    "trip-7": {
+      "doc_id": "trip-7",
+      "filename": "Temperature Check 7.pdf",
+      "page": 1,
+      "text": "Unit 7 trips at 5.2 °C before priming for its test."
+    },
+    "tundra": {
+      "doc_id": "tundra",
+      "filename": "Frost Cycling Record.pdf",
+      "page": 1,
+      "text": "The tundra transducer does not trip at -5.2 °C before priming."
+    },
+    "turntable": {
+      "doc_id": "turntable",
+      "filename": "Glaze Applicator.pdf",
+      "page": 1,
+      "text": "The glaze applicator takes twenty seconds to reverse."
+    },
+    "vacuum-a": {
+      "doc_id": "vacuum-a",
+      "filename": "Vacuum Factory Memo.pdf",
+      "page": 1,
+      "text": "The vacuum chamber seal pressure is 47 pascals."
+    },
+    "vacuum-b": {
+      "doc_id": "vacuum-b",
+      "filename": "Vacuum Field Memo.pdf",
+      "page": 1,
+      "text": "The vacuum chamber seal pressure is 51 pascals."
+    },
+    "warm": {
+      "doc_id": "tundra",
+      "filename": "Frost Cycling Record.pdf",
+      "page": 2,
+      "text": "The tundra transducer trips at 5.2 °C after priming."
+    }
+  },
+  "document_vector_sha256": {
+    "air-1": "a64cc165ea437a18ccc3f2024303c50ee91346bd766f0b26d9dd75e519fcf45b",
+    "air-2": "bd948779adfa3cc370ddd277687ea54334b10228ef0b458bdb3cb933ce4dfe97",
+    "air-3": "0c63a56b1bab364d4db058e192205079d3696b97b8872e62c93d0ebfdd133baa",
+    "air-4": "5d8c26ba4ae5a9f342d8416a73bd07e768c56c72181fbf650cbddd49498b3eba",
+    "air-5": "f0ee8c1fdd221bc7f836bbb5db211d2c39c2e90ed1e72132990579d5688f7575",
+    "air-6": "cf13ff1ca233f33c70eb2420e4273993c831ebf73c992e983c59bbac0e27455f",
+    "air-7": "3dcf42e97de39f4f5491c023b86d12e1ff1b091a25f4b4b44d01609057fef975",
+    "balance": "9466feecbc69d64a4e1a6b9eace52a86f941d0e9f6ebd7a2cb549c32366889bd",
+    "beacon": "9df228537ac68dc869acd593d66943ed13493fa0df290e2d7bb4257330718b56",
+    "controller": "81e37808f41cf34d54f84b08f49e8d7748580a4a3fa96d41a0c473a5f3c31189",
+    "coulter": "890313bb9e4cfac1f9cc189171521dbc186c57c6efc5187115d47eb21eae8c61",
+    "drain": "a0a89ac59e87dd1a8bbb5fbbee61622ad4a69cbfdd09fb6ddfd855cc69e00f14",
+    "excluded-deleting": "77672efd442ac52b617270af7c8f3cd83ac0495a96e5d443e607fa57c6545729",
+    "excluded-failed": "9784734818b7bf037c8069afbf8be60c3f5afc0435a9aba4b231cf7cd5abd939",
+    "excluded-ingesting": "2676888ff8870a63ee58df003b1abaedee3a205c27f5847c9c131017261ea1fe",
+    "excluded-orphan": "ca8d35dd3c20d801c9478440f0d91d049c217b9a031e50a81c1da09c001620b2",
+    "excluded-other-kb": "1d6f72035b5a59afd4feffaaabd9161be66c919a10f58d61dd321e1da67e1f71",
+    "excluded-other-user": "dfe0765299469bdad36886f37b0b6a1db2cc4acfc6a939637073b7c4a139aee9",
+    "excluded-stale-attempt": "c11d448c9a1d57b19ae6ac559b5d0a3c9a5e646beab05102ce117a364061e788",
+    "excluded-wrong-embedding": "10f32d89a74b648cc6ee6f1d44af3d5fae8d013981392c16d5bc5dd9b343060e",
+    "flash-1": "e7270bfdff4bd34ef9abc53f5c59679472bbbb9aa2f16d44f85dbe76916150df",
+    "flash-2": "4dcfdb32e0b336b3d7fa4785cd7daff6874e31df259a98f9ddaba6e40b6239d7",
+    "flash-3": "0c91a9a7d6fa75c239e627208cd607ffa08deccbd202bedc182bb53542f52ffd",
+    "flash-4": "4b68ba22a7a024bb9b2ffd0e1833bd919c0dc4f5e20e372fa3c4a12f1457a383",
+    "flash-5": "c988ad546ba10e78640c522d12436f5208a93c1c6110ad22a0003ea1edf6d808",
+    "flash-6": "977567e650b6d4f25ef51e9bff8422edf41d00bd8e63f0077d29821a525aed03",
+    "flat": "a372d84b48063027c7916a4e4d979a595211847a5ae0754090e54f7d90da495b",
+    "furnace": "1b30991fda5528f9c98c8c4650ddb664d973ea1f21a06fb370ed2b19318a7939",
+    "grinder": "5c89b4a1c6d45659e4f5a4ffa62ecdf283e2ad61846ed191a823522cb3b71f63",
+    "keeper": "17ae1bfb484cb371fb222d7cc46c77cd660e817385bf2cd3fdb4e703f74dba62",
+    "lanyard": "4d95edd895c80f04b5ffa0e33cd38532e888bf4b9cbad705eea815e266c9575e",
+    "nested": "3b06b48f9bb7e1cc0cdd10292a653cf8713dcc88a980c6c3b8a77cd43c190335",
+    "old-control": "0e509bb0e02c9a6f6f450947e7ee102d1e61c948902eaf4827d452c586745b82",
+    "receiver": "5ac12380eb9e9ca6a61f9614e5a9044eb4baca896320a9a75834d497ce2bda93",
+    "reverse-1": "4eb7f1638a826cda976cfe2cf50940a408100880aad812a83c6f3b5b8e30f625",
+    "reverse-2": "256433e9efdad01183790a270fd0e6c4f4e616db9823fe2c611269b70b2164bc",
+    "reverse-3": "94823a5b2eb441f2d5511c27f665b091cf89672b045703df74ce1cfdf21a32ba",
+    "reverse-4": "bf4950a12f44d156a6f023d2810257aa91bb1f48a131a4e8bf300feea4e27833",
+    "reverse-5": "dc38cf6d4b52de116e960e3885732278b24a352d24add91beafb3eb0e75e88c6",
+    "reverse-6": "e93990b2edc065f87c0707aa899e1dbda5c3df09817432193133e9e9be4f16ee",
+    "run-1": "3f4a0e9fe500771a1a5de62047705e9a348502ba6f56d60d3cc5789865a48b1c",
+    "run-2": "9aa5d1239a68aca33b0e31b432ea9ce9217aab2e0fb1222b64d18166995c6a81",
+    "run-3": "89fdc51005f969d2e68a9a628bf7cf2dc3d96a45160c7258c377f1e93bdeb8a8",
+    "run-4": "3e31e91c6543ee0c9ab5ecb98edffd912d4c073913ef895a281677726afd28ac",
+    "run-5": "830a26ddaa9a578b0ab6e704f1576cd5502ac69da1d45673234cb904d5650a08",
+    "run-6": "0e3f69814b02674a9de80707084a6aeae3f5cdd2fffa559e6b6b7d680fcd677e",
+    "shackle": "e0faf9b63d9c98122debdd6d832879e5734380b2b1f3d70f21613e7691434c30",
+    "spindle": "84ebd9381c64a2b9467e3c360a593b72bfc7c1c942b3225682acd7b6bad07088",
+    "throttle": "41b8188631063697f93b76e82b61f21f2ea35cf72306a21540443c488a465ef1",
+    "trip-1": "73b861374389097089f5926773dd7d4a1f505e05673cd48d8513ac9f5b45f382",
+    "trip-2": "425e6727c81b8de312c076c5e1ef89ed6bbea55e0b96682d0dd3052d3e6a3ef6",
+    "trip-3": "de532ee3b59091726ba085bb589832c4b50d2b922f3c5fad55a43bc7e9a8537e",
+    "trip-4": "e0e5967ae991dcfca605550beb0f65aff35ce175d40f0fbe25ec804d71ea142b",
+    "trip-5": "53e566c466b8600c47eb6a4d1e7a4fd2b2440ca9758633c50998f7c1b406212f",
+    "trip-6": "edcb6034d25ecc2ed017fa40c70bd9870b2523e7a0e58b592f2dda3befb1d24d",
+    "trip-7": "77c783a0c26e55dd5caf54427b929a43ff8a804a1aa130d8eaf982a66329e225",
+    "tundra": "5b7206c376a6489a6b4d88c7d130d99751fe15eaa6730880475598eae06ab321",
+    "turntable": "d85f817d136ad516cfd694bd02e001c4fe041d6b54a778e7f83c579d8ea7bc2f",
+    "vacuum-a": "75aafb3a8a04f5c5a6e784164fb173890ef0d41d4ed4e8c05ce4dafc32c4ac97",
+    "vacuum-b": "fc5614f828733727f26090938d1b691d67e55dbe6849aaff959c5b2e726e2193",
+    "warm": "7f3e67931a5182db3af651e32f648c27981d2eba2006e91253ed448f9eeabda7"
+  },
+  "identical_query_bytes_and_vectors_across_engines": true,
+  "engines": {
+    "offline": {
+      "engine": {
+        "engine": "fixture-cosine-v1"
+      },
+      "arms": {
+        "contextual-fallback": {
+          "all_answerable_metrics_at_6": {
+            "eligible": {
+              "full_stage_recall": 1.0,
+              "ndcg": 1.0,
+              "precision": 0.17708333333333331,
+              "recall": 1.0,
+              "rr": 1.0,
+              "source_coverage": 1.0
+            },
+            "packed": {
+              "full_stage_recall": 1.0,
+              "ndcg": 1.0,
+              "precision": 0.17708333333333331,
+              "recall": 1.0,
+              "rr": 1.0,
+              "source_coverage": 1.0
+            },
+            "selector_input": {
+              "full_stage_recall": 1.0,
+              "ndcg": 1.0,
+              "precision": 0.17708333333333331,
+              "recall": 1.0,
+              "rr": 1.0,
+              "source_coverage": 1.0
+            },
+            "visible": {
+              "full_stage_recall": 1.0,
+              "ndcg": 1.0,
+              "precision": 0.17708333333333331,
+              "recall": 1.0,
+              "rr": 1.0,
+              "source_coverage": 1.0
+            }
+          },
+          "changed_negative_controls": [
+            "anchored-topic-switch",
+            "ambiguous-pair",
+            "ambiguous-recent-shift"
+          ],
+          "context_bytes_total": 15478,
+          "embedding_calls": 22,
+          "entity_and_meaning_metrics_at_6": {
+            "eligible": {
+              "full_stage_recall": 1.0,
+              "ndcg": 1.0,
+              "precision": 0.16666666666666666,
+              "recall": 1.0,
+              "rr": 1.0,
+              "source_coverage": 1.0
+            },
+            "packed": {
+              "full_stage_recall": 1.0,
+              "ndcg": 1.0,
+              "precision": 0.16666666666666666,
+              "recall": 1.0,
+              "rr": 1.0,
+              "source_coverage": 1.0
+            },
+            "selector_input": {
+              "full_stage_recall": 1.0,
+              "ndcg": 1.0,
+              "precision": 0.16666666666666666,
+              "recall": 1.0,
+              "rr": 1.0,
+              "source_coverage": 1.0
+            },
+            "visible": {
+              "full_stage_recall": 1.0,
+              "ndcg": 1.0,
+              "precision": 0.16666666666666666,
+              "recall": 1.0,
+              "rr": 1.0,
+              "source_coverage": 1.0
+            }
+          },
+          "isolation_violations": [],
+          "num_candidates_requested": 1100,
+          "required_packed_losses": [],
+          "search_calls": 22,
+          "states": {
+            "abstain": 4,
+            "answer": 18,
+            "clarify": 1
+          },
+          "utility_calls": 16,
+          "wall_ms": {
+            "median": 6.54957599908812,
+            "p95": 7.5176999998802785
+          }
+        },
+        "dual-query": {
+          "all_answerable_metrics_at_6": {
+            "eligible": {
+              "full_stage_recall": 1.0,
+              "ndcg": 0.8057993287946483,
+              "precision": 0.15625,
+              "recall": 0.875,
+              "rr": 0.78125,
+              "source_coverage": 0.875
+            },
+            "packed": {
+              "full_stage_recall": 1.0,
+              "ndcg": 0.8846655479910804,
+              "precision": 0.17708333333333331,
+              "recall": 1.0,
+              "rr": 0.84375,
+              "source_coverage": 1.0
+            },
+            "selector_input": {
+              "full_stage_recall": 1.0,
+              "ndcg": 0.8846655479910804,
+              "precision": 0.17708333333333331,
+              "recall": 1.0,
+              "rr": 0.84375,
+              "source_coverage": 1.0
+            },
+            "visible": {
+              "full_stage_recall": 1.0,
+              "ndcg": 0.8057993287946483,
+              "precision": 0.15625,
+              "recall": 0.875,
+              "rr": 0.78125,
+              "source_coverage": 0.875
+            }
+          },
+          "changed_negative_controls": [
+            "anchored-topic-switch",
+            "ambiguous-pair",
+            "ambiguous-recent-shift"
+          ],
+          "context_bytes_total": 15472,
+          "embedding_calls": 34,
+          "entity_and_meaning_metrics_at_6": {
+            "eligible": {
+              "full_stage_recall": 1.0,
+              "ndcg": 0.6892789260714373,
+              "precision": 0.13333333333333333,
+              "recall": 0.8,
+              "rr": 0.65,
+              "source_coverage": 0.8
+            },
+            "packed": {
+              "full_stage_recall": 1.0,
+              "ndcg": 0.8154648767857288,
+              "precision": 0.16666666666666666,
+              "recall": 1.0,
+              "rr": 0.75,
+              "source_coverage": 1.0
+            },
+            "selector_input": {
+              "full_stage_recall": 1.0,
+              "ndcg": 0.8154648767857288,
+              "precision": 0.16666666666666666,
+              "recall": 1.0,
+              "rr": 0.75,
+              "source_coverage": 1.0
+            },
+            "visible": {
+              "full_stage_recall": 1.0,
+              "ndcg": 0.6892789260714373,
+              "precision": 0.13333333333333333,
+              "recall": 0.8,
+              "rr": 0.65,
+              "source_coverage": 0.8
+            }
+          },
+          "isolation_violations": [],
+          "num_candidates_requested": 1700,
+          "required_packed_losses": [],
+          "search_calls": 34,
+          "states": {
+            "abstain": 4,
+            "answer": 18,
+            "clarify": 1
+          },
+          "utility_calls": 16,
+          "wall_ms": {
+            "median": 10.884250999879441,
+            "p95": 12.772497999321786
+          }
+        },
+        "head-utility": {
+          "all_answerable_metrics_at_6": {
+            "eligible": {
+              "full_stage_recall": 0.9375,
+              "ndcg": 0.9144331095982161,
+              "precision": 0.16666666666666666,
+              "recall": 0.9375,
+              "rr": 0.90625,
+              "source_coverage": 0.9375
+            },
+            "packed": {
+              "full_stage_recall": 0.9375,
+              "ndcg": 0.9144331095982161,
+              "precision": 0.16666666666666666,
+              "recall": 0.9375,
+              "rr": 0.90625,
+              "source_coverage": 0.9375
+            },
+            "selector_input": {
+              "full_stage_recall": 0.9375,
+              "ndcg": 0.9144331095982161,
+              "precision": 0.16666666666666666,
+              "recall": 0.9375,
+              "rr": 0.90625,
+              "source_coverage": 0.9375
+            },
+            "visible": {
+              "full_stage_recall": 0.9375,
+              "ndcg": 0.9144331095982161,
+              "precision": 0.16666666666666666,
+              "recall": 0.9375,
+              "rr": 0.90625,
+              "source_coverage": 0.9375
+            }
+          },
+          "changed_negative_controls": [
+            "anchored-topic-switch",
+            "ambiguous-pair",
+            "ambiguous-recent-shift",
+            "user-injection",
+            "prior-document"
+          ],
+          "context_bytes_total": 15084,
+          "embedding_calls": 22,
+          "entity_and_meaning_metrics_at_6": {
+            "eligible": {
+              "full_stage_recall": 0.9,
+              "ndcg": 0.8630929753571458,
+              "precision": 0.15,
+              "recall": 0.9,
+              "rr": 0.85,
+              "source_coverage": 0.9
+            },
+            "packed": {
+              "full_stage_recall": 0.9,
+              "ndcg": 0.8630929753571458,
+              "precision": 0.15,
+              "recall": 0.9,
+              "rr": 0.85,
+              "source_coverage": 0.9
+            },
+            "selector_input": {
+              "full_stage_recall": 0.9,
+              "ndcg": 0.8630929753571458,
+              "precision": 0.15,
+              "recall": 0.9,
+              "rr": 0.85,
+              "source_coverage": 0.9
+            },
+            "visible": {
+              "full_stage_recall": 0.9,
+              "ndcg": 0.8630929753571458,
+              "precision": 0.15,
+              "recall": 0.9,
+              "rr": 0.85,
+              "source_coverage": 0.9
+            }
+          },
+          "isolation_violations": [],
+          "num_candidates_requested": 1100,
+          "required_packed_losses": [],
+          "search_calls": 22,
+          "states": {
+            "abstain": 4,
+            "answer": 18,
+            "clarify": 1
+          },
+          "utility_calls": 16,
+          "wall_ms": {
+            "median": 6.456781999077066,
+            "p95": 7.436738000251353
+          }
+        },
+        "r1": {
+          "all_answerable_metrics_at_6": {
+            "eligible": {
+              "full_stage_recall": 0.875,
+              "ndcg": 0.8057993287946483,
+              "precision": 0.15625,
+              "recall": 0.875,
+              "rr": 0.78125,
+              "source_coverage": 0.875
+            },
+            "packed": {
+              "full_stage_recall": 0.875,
+              "ndcg": 0.8057993287946483,
+              "precision": 0.15625,
+              "recall": 0.875,
+              "rr": 0.78125,
+              "source_coverage": 0.875
+            },
+            "selector_input": {
+              "full_stage_recall": 0.875,
+              "ndcg": 0.8057993287946483,
+              "precision": 0.15625,
+              "recall": 0.875,
+              "rr": 0.78125,
+              "source_coverage": 0.875
+            },
+            "visible": {
+              "full_stage_recall": 0.875,
+              "ndcg": 0.8057993287946483,
+              "precision": 0.15625,
+              "recall": 0.875,
+              "rr": 0.78125,
+              "source_coverage": 0.875
+            }
+          },
+          "changed_negative_controls": [],
+          "context_bytes_total": 15427,
+          "embedding_calls": 22,
+          "entity_and_meaning_metrics_at_6": {
+            "eligible": {
+              "full_stage_recall": 0.8,
+              "ndcg": 0.6892789260714373,
+              "precision": 0.13333333333333333,
+              "recall": 0.8,
+              "rr": 0.65,
+              "source_coverage": 0.8
+            },
+            "packed": {
+              "full_stage_recall": 0.8,
+              "ndcg": 0.6892789260714373,
+              "precision": 0.13333333333333333,
+              "recall": 0.8,
+              "rr": 0.65,
+              "source_coverage": 0.8
+            },
+            "selector_input": {
+              "full_stage_recall": 0.8,
+              "ndcg": 0.6892789260714373,
+              "precision": 0.13333333333333333,
+              "recall": 0.8,
+              "rr": 0.65,
+              "source_coverage": 0.8
+            },
+            "visible": {
+              "full_stage_recall": 0.8,
+              "ndcg": 0.6892789260714373,
+              "precision": 0.13333333333333333,
+              "recall": 0.8,
+              "rr": 0.65,
+              "source_coverage": 0.8
+            }
+          },
+          "isolation_violations": [],
+          "num_candidates_requested": 1100,
+          "required_packed_losses": [],
+          "search_calls": 22,
+          "states": {
+            "abstain": 4,
+            "answer": 18,
+            "clarify": 1
+          },
+          "utility_calls": 16,
+          "wall_ms": {
+            "median": 6.516494000607054,
+            "p95": 7.998525999937556
+          }
+        }
+      }
+    },
+    "atlas": {
+      "engine": {
+        "engine": "atlas-local-vectorSearch",
+        "index": {
+          "fields": [
+            {
+              "numDimensions": 768,
+              "path": "embedding",
+              "similarity": "cosine",
+              "type": "vector"
+            },
+            {
+              "path": "user_id",
+              "type": "filter"
+            },
+            {
+              "path": "kb_id",
+              "type": "filter"
+            },
+            {
+              "path": "doc_id",
+              "type": "filter"
+            },
+            {
+              "path": "filename",
+              "type": "filter"
+            },
+            {
+              "path": "embedding_provider",
+              "type": "filter"
+            },
+            {
+              "path": "embedding_model",
+              "type": "filter"
+            },
+            {
+              "path": "embedding_dimensions",
+              "type": "filter"
+            }
+          ]
+        },
+        "indexed_chunks": 61,
+        "mongodb": "7.0.48"
+      },
+      "arms": {
+        "contextual-fallback": {
+          "all_answerable_metrics_at_6": {
+            "eligible": {
+              "full_stage_recall": 1.0,
+              "ndcg": 1.0,
+              "precision": 0.17708333333333331,
+              "recall": 1.0,
+              "rr": 1.0,
+              "source_coverage": 1.0
+            },
+            "packed": {
+              "full_stage_recall": 1.0,
+              "ndcg": 1.0,
+              "precision": 0.17708333333333331,
+              "recall": 1.0,
+              "rr": 1.0,
+              "source_coverage": 1.0
+            },
+            "selector_input": {
+              "full_stage_recall": 1.0,
+              "ndcg": 1.0,
+              "precision": 0.17708333333333331,
+              "recall": 1.0,
+              "rr": 1.0,
+              "source_coverage": 1.0
+            },
+            "visible": {
+              "full_stage_recall": 1.0,
+              "ndcg": 1.0,
+              "precision": 0.17708333333333331,
+              "recall": 1.0,
+              "rr": 1.0,
+              "source_coverage": 1.0
+            }
+          },
+          "changed_negative_controls": [
+            "anchored-topic-switch",
+            "ambiguous-pair",
+            "ambiguous-recent-shift"
+          ],
+          "context_bytes_total": 15478,
+          "embedding_calls": 22,
+          "entity_and_meaning_metrics_at_6": {
+            "eligible": {
+              "full_stage_recall": 1.0,
+              "ndcg": 1.0,
+              "precision": 0.16666666666666666,
+              "recall": 1.0,
+              "rr": 1.0,
+              "source_coverage": 1.0
+            },
+            "packed": {
+              "full_stage_recall": 1.0,
+              "ndcg": 1.0,
+              "precision": 0.16666666666666666,
+              "recall": 1.0,
+              "rr": 1.0,
+              "source_coverage": 1.0
+            },
+            "selector_input": {
+              "full_stage_recall": 1.0,
+              "ndcg": 1.0,
+              "precision": 0.16666666666666666,
+              "recall": 1.0,
+              "rr": 1.0,
+              "source_coverage": 1.0
+            },
+            "visible": {
+              "full_stage_recall": 1.0,
+              "ndcg": 1.0,
+              "precision": 0.16666666666666666,
+              "recall": 1.0,
+              "rr": 1.0,
+              "source_coverage": 1.0
+            }
+          },
+          "isolation_violations": [],
+          "num_candidates_requested": 1100,
+          "required_packed_losses": [],
+          "search_calls": 22,
+          "states": {
+            "abstain": 4,
+            "answer": 18,
+            "clarify": 1
+          },
+          "utility_calls": 16,
+          "wall_ms": {
+            "median": 11.228019000554923,
+            "p95": 17.75386099870957
+          }
+        },
+        "dual-query": {
+          "all_answerable_metrics_at_6": {
+            "eligible": {
+              "full_stage_recall": 1.0,
+              "ndcg": 0.8057993287946483,
+              "precision": 0.15625,
+              "recall": 0.875,
+              "rr": 0.78125,
+              "source_coverage": 0.875
+            },
+            "packed": {
+              "full_stage_recall": 1.0,
+              "ndcg": 0.8846655479910804,
+              "precision": 0.17708333333333331,
+              "recall": 1.0,
+              "rr": 0.84375,
+              "source_coverage": 1.0
+            },
+            "selector_input": {
+              "full_stage_recall": 1.0,
+              "ndcg": 0.8846655479910804,
+              "precision": 0.17708333333333331,
+              "recall": 1.0,
+              "rr": 0.84375,
+              "source_coverage": 1.0
+            },
+            "visible": {
+              "full_stage_recall": 1.0,
+              "ndcg": 0.8057993287946483,
+              "precision": 0.15625,
+              "recall": 0.875,
+              "rr": 0.78125,
+              "source_coverage": 0.875
+            }
+          },
+          "changed_negative_controls": [
+            "anchored-topic-switch",
+            "ambiguous-pair",
+            "ambiguous-recent-shift"
+          ],
+          "context_bytes_total": 15472,
+          "embedding_calls": 34,
+          "entity_and_meaning_metrics_at_6": {
+            "eligible": {
+              "full_stage_recall": 1.0,
+              "ndcg": 0.6892789260714373,
+              "precision": 0.13333333333333333,
+              "recall": 0.8,
+              "rr": 0.65,
+              "source_coverage": 0.8
+            },
+            "packed": {
+              "full_stage_recall": 1.0,
+              "ndcg": 0.8154648767857288,
+              "precision": 0.16666666666666666,
+              "recall": 1.0,
+              "rr": 0.75,
+              "source_coverage": 1.0
+            },
+            "selector_input": {
+              "full_stage_recall": 1.0,
+              "ndcg": 0.8154648767857288,
+              "precision": 0.16666666666666666,
+              "recall": 1.0,
+              "rr": 0.75,
+              "source_coverage": 1.0
+            },
+            "visible": {
+              "full_stage_recall": 1.0,
+              "ndcg": 0.6892789260714373,
+              "precision": 0.13333333333333333,
+              "recall": 0.8,
+              "rr": 0.65,
+              "source_coverage": 0.8
+            }
+          },
+          "isolation_violations": [],
+          "num_candidates_requested": 1700,
+          "required_packed_losses": [],
+          "search_calls": 34,
+          "states": {
+            "abstain": 4,
+            "answer": 18,
+            "clarify": 1
+          },
+          "utility_calls": 16,
+          "wall_ms": {
+            "median": 18.474639000487514,
+            "p95": 31.903743998555
+          }
+        },
+        "head-utility": {
+          "all_answerable_metrics_at_6": {
+            "eligible": {
+              "full_stage_recall": 0.9375,
+              "ndcg": 0.9144331095982161,
+              "precision": 0.16666666666666666,
+              "recall": 0.9375,
+              "rr": 0.90625,
+              "source_coverage": 0.9375
+            },
+            "packed": {
+              "full_stage_recall": 0.9375,
+              "ndcg": 0.9144331095982161,
+              "precision": 0.16666666666666666,
+              "recall": 0.9375,
+              "rr": 0.90625,
+              "source_coverage": 0.9375
+            },
+            "selector_input": {
+              "full_stage_recall": 0.9375,
+              "ndcg": 0.9144331095982161,
+              "precision": 0.16666666666666666,
+              "recall": 0.9375,
+              "rr": 0.90625,
+              "source_coverage": 0.9375
+            },
+            "visible": {
+              "full_stage_recall": 0.9375,
+              "ndcg": 0.9144331095982161,
+              "precision": 0.16666666666666666,
+              "recall": 0.9375,
+              "rr": 0.90625,
+              "source_coverage": 0.9375
+            }
+          },
+          "changed_negative_controls": [
+            "anchored-topic-switch",
+            "ambiguous-pair",
+            "ambiguous-recent-shift",
+            "user-injection",
+            "prior-document"
+          ],
+          "context_bytes_total": 15084,
+          "embedding_calls": 22,
+          "entity_and_meaning_metrics_at_6": {
+            "eligible": {
+              "full_stage_recall": 0.9,
+              "ndcg": 0.8630929753571458,
+              "precision": 0.15,
+              "recall": 0.9,
+              "rr": 0.85,
+              "source_coverage": 0.9
+            },
+            "packed": {
+              "full_stage_recall": 0.9,
+              "ndcg": 0.8630929753571458,
+              "precision": 0.15,
+              "recall": 0.9,
+              "rr": 0.85,
+              "source_coverage": 0.9
+            },
+            "selector_input": {
+              "full_stage_recall": 0.9,
+              "ndcg": 0.8630929753571458,
+              "precision": 0.15,
+              "recall": 0.9,
+              "rr": 0.85,
+              "source_coverage": 0.9
+            },
+            "visible": {
+              "full_stage_recall": 0.9,
+              "ndcg": 0.8630929753571458,
+              "precision": 0.15,
+              "recall": 0.9,
+              "rr": 0.85,
+              "source_coverage": 0.9
+            }
+          },
+          "isolation_violations": [],
+          "num_candidates_requested": 1100,
+          "required_packed_losses": [],
+          "search_calls": 22,
+          "states": {
+            "abstain": 4,
+            "answer": 18,
+            "clarify": 1
+          },
+          "utility_calls": 16,
+          "wall_ms": {
+            "median": 12.014992000331404,
+            "p95": 17.08659500036447
+          }
+        },
+        "r1": {
+          "all_answerable_metrics_at_6": {
+            "eligible": {
+              "full_stage_recall": 0.875,
+              "ndcg": 0.8057993287946483,
+              "precision": 0.15625,
+              "recall": 0.875,
+              "rr": 0.78125,
+              "source_coverage": 0.875
+            },
+            "packed": {
+              "full_stage_recall": 0.875,
+              "ndcg": 0.8057993287946483,
+              "precision": 0.15625,
+              "recall": 0.875,
+              "rr": 0.78125,
+              "source_coverage": 0.875
+            },
+            "selector_input": {
+              "full_stage_recall": 0.875,
+              "ndcg": 0.8057993287946483,
+              "precision": 0.15625,
+              "recall": 0.875,
+              "rr": 0.78125,
+              "source_coverage": 0.875
+            },
+            "visible": {
+              "full_stage_recall": 0.875,
+              "ndcg": 0.8057993287946483,
+              "precision": 0.15625,
+              "recall": 0.875,
+              "rr": 0.78125,
+              "source_coverage": 0.875
+            }
+          },
+          "changed_negative_controls": [],
+          "context_bytes_total": 15427,
+          "embedding_calls": 22,
+          "entity_and_meaning_metrics_at_6": {
+            "eligible": {
+              "full_stage_recall": 0.8,
+              "ndcg": 0.6892789260714373,
+              "precision": 0.13333333333333333,
+              "recall": 0.8,
+              "rr": 0.65,
+              "source_coverage": 0.8
+            },
+            "packed": {
+              "full_stage_recall": 0.8,
+              "ndcg": 0.6892789260714373,
+              "precision": 0.13333333333333333,
+              "recall": 0.8,
+              "rr": 0.65,
+              "source_coverage": 0.8
+            },
+            "selector_input": {
+              "full_stage_recall": 0.8,
+              "ndcg": 0.6892789260714373,
+              "precision": 0.13333333333333333,
+              "recall": 0.8,
+              "rr": 0.65,
+              "source_coverage": 0.8
+            },
+            "visible": {
+              "full_stage_recall": 0.8,
+              "ndcg": 0.6892789260714373,
+              "precision": 0.13333333333333333,
+              "recall": 0.8,
+              "rr": 0.65,
+              "source_coverage": 0.8
+            }
+          },
+          "isolation_violations": [],
+          "num_candidates_requested": 1100,
+          "required_packed_losses": [],
+          "search_calls": 22,
+          "states": {
+            "abstain": 4,
+            "answer": 18,
+            "clarify": 1
+          },
+          "utility_calls": 16,
+          "wall_ms": {
+            "median": 12.265793999176822,
+            "p95": 18.18140699833748
+          }
+        }
+      }
+    }
+  }
+}

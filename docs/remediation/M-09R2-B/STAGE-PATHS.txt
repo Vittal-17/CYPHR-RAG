@@ -1,0 +1,12 @@
+backend/app/core/lifecycle.py
+backend/app/domains/chat_answers.py
+backend/app/domains/evidence_first.py
+backend/app/domains/retrieval.py
+backend/tests/e2e_browser/run_m08_chromium.py
+backend/tests/evals/m09r2b.py
+backend/tests/test_m02b_provider_privacy.py
+backend/tests/test_m05_conversations.py
+backend/tests/test_m09r2b_generation.py
+docs/remediation/M-09R2-B/REPORT.md
+docs/remediation/M-09R2-B/STAGE-PATHS.txt
+docs/remediation/M-09R2-B/VERIFICATION.json

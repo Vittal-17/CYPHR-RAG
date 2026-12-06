@@ -1,0 +1,119 @@
+{
+  "r1_source_sha256": "f4a6ebd04c83a7efdaf899799ffd1ddcb157bede9a495e0575dd628c23c2d722",
+  "protected_artifacts_verified": 26,
+  "joint_public_artifacts_verified": 6,
+  "r2a_and_r1_evidence_sha256": {
+    "docs/remediation/M-08R2-A/REPORT.md": "7aaf17b200a53cf8f300adeeda7a07d169a419a0c3cd46e420820316fbcc3dbd",
+    "docs/remediation/M-08R2-A/TRACES.json": "fbc1384c937df523628d931db10f22438620d73b24e178284d66a0ce0f877f32",
+    "docs/remediation/M-08R2-A/FROZEN-DELTA.json": "54f3098016844ed67df733cfae89d7867ae5339314d3d4ab92fa09edd8dfda8c",
+    "docs/remediation/M-08R2-A/M-08R2-A.patch": "5c9f577f052527b079a2e05c517ff983be10100c17a1678bab5867615371b691",
+    "docs/remediation/M-08R2-A/STAGE-PATHS.txt": "b6eee4e6aab229b599edd5a07297172d255d742b9e269cdb4ca52f3d4aff6ae9",
+    "docs/remediation/M-08R2-A/R1/FROZEN-DELTA.json": "4bb79cfa3b9817a75e93cf0a49c02aa54e60ec792526cd9130671e471fdfcae0",
+    "docs/remediation/M-08R2-A/R1/M-08R2-A-R1.patch": "003f2c6adf4b53f9a1b8bdb1704e50a88d44262d25da1b85b07d56c4f9e9d09f",
+    "docs/remediation/M-08R2-A/R1/METADATA-SENSITIVITY.json": "b076e0b81a2d11029cf4f9da365d33927afb23dfd58e5ac278f0b08d1bbf1f8d",
+    "docs/remediation/M-08R2-A/R1/REPORT.md": "4e9724272b3bb7a187a7fee61a12206f8377d9383e7e5f76a5cb942be5e06a9c",
+    "docs/remediation/M-08R2-A/R1/STAGE-PATHS.txt": "7948cc5239f5a483f2876fa82226eb2fae596c2069650da8b053b54de222fc81",
+    "docs/remediation/M-08R2-A/R1/TRACES.json": "541100f5dfc9131ba1f72a969a7722ff2eaf15f246b821218fc744c473a77345"
+  },
+  "pdf_benchmark_sha256": "3e45c8cc765ee2388a5830408b838f87fcd9b50018f3c0b97560c77a31286c03",
+  "reports": {
+    "offline": {
+      "exit": 1,
+      "v1": {
+        "cases": 54,
+        "isolation_probes": 10,
+        "isolation_violations": 0,
+        "deterministic_sha256": "91b2f770fd8695ffd9182942d6e0609adfd4ee23e16f21f79ea7c270b8ca3776",
+        "raw_report_sha256": "1f10935cd022770e424c2c546db8e6efd3b64ca9d713bbf7c4f8f7a5f13c0032",
+        "matches_r1_diagnostics_metrics_and_targets": true,
+        "diagnostic_counts": {
+          "head": 127,
+          "r2a": 186,
+          "r1": 173
+        },
+        "recall_at_6": 0.9166666666666666,
+        "absolute_target_failures": {
+          "citation_precision": {
+            "target": 0.92,
+            "actual": null
+          }
+        },
+        "unchanged_r1_diagnostic_source": "../R1/FROZEN-DELTA.json"
+      },
+      "v2": {
+        "cases": 54,
+        "isolation_probes": 10,
+        "isolation_violations": 0,
+        "deterministic_sha256": "cb7b5598311b90090bed4d4eb25bf09522e875f5c87d5c960c828848ecdb226f",
+        "raw_report_sha256": "188226e5628324e04c9e6fc126445803d2a7543be9c94941a832cd616579c535",
+        "matches_r1_diagnostics_metrics_and_targets": true,
+        "diagnostic_counts": {
+          "head": 11,
+          "r2a": 80,
+          "r1": 63
+        },
+        "recall_at_6": 0.9166666666666666,
+        "absolute_target_failures": {
+          "abstention_recall": {
+            "target": 0.95,
+            "actual": 0.5
+          },
+          "citation_precision": {
+            "target": 0.92,
+            "actual": 0.847457627118644
+          }
+        },
+        "unchanged_r1_diagnostic_source": "../R1/FROZEN-DELTA.json"
+      }
+    },
+    "atlas": {
+      "exit": 1,
+      "v1": {
+        "cases": 54,
+        "isolation_probes": 10,
+        "isolation_violations": 0,
+        "deterministic_sha256": "b1f734ff1f94d80606dd0e54d2c27b0598d8e0105102c269aeae7091f4ecc828",
+        "raw_report_sha256": "15c5d51ea156f42d4950dbbdc31c27a3ea8ef98b5df684b335dff161d75804fa",
+        "matches_r1_diagnostics_metrics_and_targets": true,
+        "diagnostic_counts": {
+          "head": 127,
+          "r2a": 186,
+          "r1": 173
+        },
+        "recall_at_6": 0.9166666666666666,
+        "absolute_target_failures": {
+          "citation_precision": {
+            "target": 0.92,
+            "actual": null
+          }
+        },
+        "unchanged_r1_diagnostic_source": "../R1/FROZEN-DELTA.json"
+      },
+      "v2": {
+        "cases": 54,
+        "isolation_probes": 10,
+        "isolation_violations": 0,
+        "deterministic_sha256": "aaca2ef33bf02ee411abb16fc63a4805c6ef294a0450ed85b06f60641d7e0ca3",
+        "raw_report_sha256": "76c3809384fc938580d32ce7ffac29aee8a79d636713dc69f913ac0905d1b6d3",
+        "matches_r1_diagnostics_metrics_and_targets": true,
+        "diagnostic_counts": {
+          "head": 11,
+          "r2a": 80,
+          "r1": 63
+        },
+        "recall_at_6": 0.9166666666666666,
+        "absolute_target_failures": {
+          "abstention_recall": {
+            "target": 0.95,
+            "actual": 0.5
+          },
+          "citation_precision": {
+            "target": 0.92,
+            "actual": 0.847457627118644
+          }
+        },
+        "unchanged_r1_diagnostic_source": "../R1/FROZEN-DELTA.json"
+      }
+    }
+  }
+}

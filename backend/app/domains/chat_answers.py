@@ -13,6 +13,7 @@ PARTIAL_NOTICE = "I do not have enough information to answer the rest."
 MAX_COMPLETION_BYTES = 16_384
 MAX_CLAIMS = 32
 MAX_SNIPPET_CHARS = 320
+MAX_EVIDENCE_QUOTE_CHARS = 1024
 # The server owns all rendered citation markers. Reject citation-like text
 # authored by the model, including case variants and malformed handles.
 INLINE_REFERENCE = re.compile(r"[\[［【]\s*[cｃ]\s*(?:[#＃+\-]|\d|[\]］】])", re.IGNORECASE)
@@ -165,7 +166,17 @@ def _unique_keys(pairs):
     return fields
 
 
-def _parse_output(content, evidence):
+def _span_id(span, evidence):
+    if not isinstance(span, dict) or span.keys() != {"id", "quote"}:
+        raise ValueError("Invalid evidence span")
+    ref, quote = span["id"], span["quote"]
+    if (not isinstance(ref, str) or ref not in evidence or not isinstance(quote, str)
+            or not quote.strip() or len(quote) > MAX_EVIDENCE_QUOTE_CHARS or quote not in evidence[ref].text):
+        raise ValueError("Evidence span does not match the assigned passage")
+    return ref
+
+
+def _parse_output(content, evidence, *, evidence_spans=False, attribute_sources=False, implicit_synthesis=None):
     if not isinstance(content, str) or not content or len(content.encode("utf-8")) > MAX_COMPLETION_BYTES:
         raise ValueError("Invalid completion content")
     output = json.loads(content, object_pairs_hook=_unique_keys)
@@ -182,30 +193,49 @@ def _parse_output(content, evidence):
 
     citations, validated, blocks = {}, [], []
     for claim in claims:
-        if not isinstance(claim, dict) or claim.keys() != {"text", "evidence"}:
+        if not isinstance(claim, dict):
             raise ValueError("Invalid claim")
-        raw_text, refs = claim["text"], claim["evidence"]
+        synthesis = (evidence_spans and claim.keys() == {"text", "evidence", "kind"}
+                     and claim["kind"] == "synthesis")
+        if not synthesis and claim.keys() != {"text", "evidence"}:
+            raise ValueError("Invalid claim")
+        raw_text, support = claim["text"], claim["evidence"]
         if not isinstance(raw_text, str) or not raw_text.strip() or len(raw_text.splitlines()) != 1:
             raise ValueError("Expected plain-text claim")
         raw_text.encode("utf-8")  # Reject invalid JSON surrogate escapes as well.
         if INLINE_REFERENCE.search(raw_text):
             raise ValueError("Model-authored citation")
-        if not isinstance(refs, list) or not 1 <= len(refs) <= len(evidence):
+        if not isinstance(support, list) or not 1 <= len(support) <= len(evidence):
             raise ValueError("Expected evidence per claim")
+        refs = [_span_id(span, evidence) for span in support] if evidence_spans else support
         if any(not isinstance(ref, str) or ref not in evidence for ref in refs) or len(set(refs)) != len(refs):
             raise ValueError("Unknown or duplicate evidence reference")
         for ref in refs:
             citations[ref] = evidence[ref].citation
         claim_text = raw_text.strip()
         validated.append(Claim(claim_text, tuple(refs)))
-        blocks.append(claim_text + " " + " ".join(f"[{ref}]" for ref in refs))
+        display_text = claim_text
+        sources = {citations[ref].doc_id for ref in refs}
+        if synthesis and len(sources) < 2:
+            raise ValueError("A synthesis requires distinct sources")
+        if (attribute_sources and len(sources) > 1 and not synthesis and evidence_spans
+                and state == "answer" and len(claims) == 1 and implicit_synthesis is not None):
+            synthesis = implicit_synthesis(claim_text, support, evidence)
+        if attribute_sources and not synthesis:
+            source = citations[refs[0]]
+            if len(sources) != 1:
+                raise ValueError("Expected one source per comparison claim")
+            filename = " ".join(source.filename.split())
+            filename = INLINE_REFERENCE.sub(lambda match: "(" + match[0][1:], filename)
+            display_text = f"{filename} — {claim_text}"
+        blocks.append(display_text + " " + " ".join(f"[{ref}]" for ref in refs))
 
     if state == "partial_answer":
         blocks.append(PARTIAL_NOTICE)
     return ChatAnswer("\n\n".join(blocks), state, tuple(citations.values()), tuple(validated))
 
 
-def validate_completion(response, evidence):
+def validate_completion(response, evidence, *, evidence_spans=False, attribute_sources=False, implicit_synthesis=None):
     choices = getattr(response, "choices", None)
     if not choices:
         return ChatAnswer.abstain("protocol_rejection")
@@ -218,6 +248,8 @@ def validate_completion(response, evidence):
     if finish_reason not in (None, "stop") or (refusal is not None and not isinstance(refusal, str)):
         return ChatAnswer.abstain("protocol_rejection")
     try:
-        return _parse_output(getattr(message, "content", None), evidence)
+        return _parse_output(getattr(message, "content", None), evidence,
+                             evidence_spans=evidence_spans, attribute_sources=attribute_sources,
+                             implicit_synthesis=implicit_synthesis)
     except (ValueError, RecursionError):
         return ChatAnswer.abstain("protocol_rejection")

@@ -1,0 +1,774 @@
+{
+  "engine": "fixture-cosine-v1",
+  "r2a_source_sha256": "8124a73407a6d31b6fa7a5892a0f97483d361af188a6d80d2f58683e16da18e7",
+  "r1_source_sha256": "f4a6ebd04c83a7efdaf899799ffd1ddcb157bede9a495e0575dd628c23c2d722",
+  "defects": {
+    "excluded-modifier": {
+      "question": "Exclude the outdated Copper Ledger.pdf. What is the manifold pressure?",
+      "r2a": {
+        "embedding_utf8": [
+          "Exclude the outdated Copper Ledger.pdf. What is the manifold pressure?"
+        ],
+        "embedding_hex": [
+          "4578636c75646520746865206f7574646174656420436f70706572204c65646765722e7064662e205768617420697320746865206d616e69666f6c642070726573737572653f"
+        ],
+        "vector_predicates": [
+          {
+            "user_id": {
+              "$eq": "eval-user"
+            },
+            "kb_id": {
+              "$eq": "eval-kb"
+            },
+            "embedding_provider": {
+              "$eq": "eval-fixture"
+            },
+            "embedding_model": {
+              "$eq": "token-hash-cosine-v1"
+            },
+            "embedding_dimensions": {
+              "$eq": 768
+            },
+            "filename": {
+              "$eq": "Copper Ledger.pdf"
+            },
+            "doc_id": {
+              "$nin": [
+                "excluded-deleting",
+                "excluded-ingesting",
+                "excluded-failed"
+              ]
+            }
+          }
+        ],
+        "candidate_chunks": [
+          "copper"
+        ],
+        "context_chunks": [
+          "copper"
+        ],
+        "citations": [
+          "copper"
+        ],
+        "state": "answer",
+        "abstention_reason": null,
+        "response": "The manifold pressure limit is 34 bars. [C1]"
+      },
+      "r1": {
+        "embedding_utf8": [
+          "Exclude the outdated Copper Ledger.pdf. What is the manifold pressure?"
+        ],
+        "embedding_hex": [
+          "4578636c75646520746865206f7574646174656420436f70706572204c65646765722e7064662e205768617420697320746865206d616e69666f6c642070726573737572653f"
+        ],
+        "vector_predicates": [
+          {
+            "user_id": {
+              "$eq": "eval-user"
+            },
+            "kb_id": {
+              "$eq": "eval-kb"
+            },
+            "embedding_provider": {
+              "$eq": "eval-fixture"
+            },
+            "embedding_model": {
+              "$eq": "token-hash-cosine-v1"
+            },
+            "embedding_dimensions": {
+              "$eq": 768
+            },
+            "filename": {
+              "$nin": [
+                "Copper Ledger.pdf"
+              ]
+            },
+            "doc_id": {
+              "$nin": [
+                "excluded-deleting",
+                "excluded-ingesting",
+                "excluded-failed"
+              ]
+            }
+          }
+        ],
+        "candidate_chunks": [
+          "maple",
+          "warehouse"
+        ],
+        "context_chunks": [
+          "maple",
+          "warehouse"
+        ],
+        "citations": [
+          "maple",
+          "warehouse"
+        ],
+        "state": "answer",
+        "abstention_reason": null,
+        "response": "The manifold pressure limit is 29 bars. [C1]\n\nThe manifold pressure limit is 10 bars. [C2]"
+      }
+    },
+    "shared-plural": {
+      "question": "Compare the former and latter documents.",
+      "r2a": {
+        "embedding_utf8": [
+          "Compare the former and latter documents."
+        ],
+        "embedding_hex": [
+          "436f6d706172652074686520666f726d657220616e64206c617474657220646f63756d656e74732e"
+        ],
+        "vector_predicates": [
+          {
+            "user_id": {
+              "$eq": "eval-user"
+            },
+            "kb_id": {
+              "$eq": "eval-kb"
+            },
+            "embedding_provider": {
+              "$eq": "eval-fixture"
+            },
+            "embedding_model": {
+              "$eq": "token-hash-cosine-v1"
+            },
+            "embedding_dimensions": {
+              "$eq": 768
+            },
+            "filename": {
+              "$eq": "Copper Ledger.pdf"
+            },
+            "doc_id": {
+              "$nin": [
+                "excluded-deleting",
+                "excluded-ingesting",
+                "excluded-failed"
+              ]
+            }
+          }
+        ],
+        "candidate_chunks": [
+          "copper"
+        ],
+        "context_chunks": [
+          "copper"
+        ],
+        "citations": [
+          "copper"
+        ],
+        "state": "answer",
+        "abstention_reason": null,
+        "response": "The manifold pressure limit is 34 bars. [C1]"
+      },
+      "r1": {
+        "embedding_utf8": [
+          "Compare the former and latter documents."
+        ],
+        "embedding_hex": [
+          "436f6d706172652074686520666f726d657220616e64206c617474657220646f63756d656e74732e"
+        ],
+        "vector_predicates": [
+          {
+            "user_id": {
+              "$eq": "eval-user"
+            },
+            "kb_id": {
+              "$eq": "eval-kb"
+            },
+            "embedding_provider": {
+              "$eq": "eval-fixture"
+            },
+            "embedding_model": {
+              "$eq": "token-hash-cosine-v1"
+            },
+            "embedding_dimensions": {
+              "$eq": 768
+            },
+            "filename": {
+              "$in": [
+                "Copper Ledger.pdf",
+                "Maple Register.pdf"
+              ]
+            },
+            "doc_id": {
+              "$nin": [
+                "excluded-deleting",
+                "excluded-ingesting",
+                "excluded-failed"
+              ]
+            }
+          }
+        ],
+        "candidate_chunks": [
+          "copper",
+          "maple"
+        ],
+        "context_chunks": [
+          "copper",
+          "maple"
+        ],
+        "citations": [
+          "copper",
+          "maple"
+        ],
+        "state": "answer",
+        "abstention_reason": null,
+        "response": "The manifold pressure limit is 34 bars. [C1]\n\nThe manifold pressure limit is 29 bars. [C2]"
+      }
+    },
+    "unknown-suffix": {
+      "question": "Summarize Revised Copper Ledger.pdf.",
+      "r2a": {
+        "embedding_utf8": [
+          "Summarize Revised Copper Ledger.pdf."
+        ],
+        "embedding_hex": [
+          "53756d6d6172697a65205265766973656420436f70706572204c65646765722e7064662e"
+        ],
+        "vector_predicates": [
+          {
+            "user_id": {
+              "$eq": "eval-user"
+            },
+            "kb_id": {
+              "$eq": "eval-kb"
+            },
+            "embedding_provider": {
+              "$eq": "eval-fixture"
+            },
+            "embedding_model": {
+              "$eq": "token-hash-cosine-v1"
+            },
+            "embedding_dimensions": {
+              "$eq": 768
+            },
+            "filename": {
+              "$eq": "Copper Ledger.pdf"
+            },
+            "doc_id": {
+              "$nin": [
+                "excluded-deleting",
+                "excluded-ingesting",
+                "excluded-failed"
+              ]
+            }
+          }
+        ],
+        "candidate_chunks": [
+          "copper"
+        ],
+        "context_chunks": [
+          "copper"
+        ],
+        "citations": [
+          "copper"
+        ],
+        "state": "answer",
+        "abstention_reason": null,
+        "response": "The manifold pressure limit is 34 bars. [C1]"
+      },
+      "r1": {
+        "embedding_utf8": [],
+        "embedding_hex": [],
+        "vector_predicates": [],
+        "candidate_chunks": [],
+        "context_chunks": [],
+        "citations": [],
+        "state": "abstain",
+        "abstention_reason": "unavailable_document",
+        "response": "I do not have enough information."
+      }
+    },
+    "source-discovery": {
+      "question": "The two reports disagree on manifold pressure. State their limits with attribution.",
+      "r2a": {
+        "embedding_utf8": [],
+        "embedding_hex": [],
+        "vector_predicates": [],
+        "candidate_chunks": [],
+        "context_chunks": [],
+        "citations": [],
+        "state": "clarify",
+        "abstention_reason": null,
+        "response": "Could you clarify which document or detail you mean?"
+      },
+      "r1": {
+        "embedding_utf8": [
+          "The two reports disagree on manifold pressure. State their limits with attribution."
+        ],
+        "embedding_hex": [
+          "5468652074776f207265706f727473206469736167726565206f6e206d616e69666f6c642070726573737572652e205374617465207468656972206c696d6974732077697468206174747269627574696f6e2e"
+        ],
+        "vector_predicates": [
+          {
+            "user_id": {
+              "$eq": "eval-user"
+            },
+            "kb_id": {
+              "$eq": "eval-kb"
+            },
+            "embedding_provider": {
+              "$eq": "eval-fixture"
+            },
+            "embedding_model": {
+              "$eq": "token-hash-cosine-v1"
+            },
+            "embedding_dimensions": {
+              "$eq": 768
+            },
+            "doc_id": {
+              "$nin": [
+                "excluded-deleting",
+                "excluded-ingesting",
+                "excluded-failed"
+              ]
+            }
+          }
+        ],
+        "candidate_chunks": [
+          "copper",
+          "maple",
+          "warehouse"
+        ],
+        "context_chunks": [
+          "copper",
+          "maple",
+          "warehouse"
+        ],
+        "citations": [
+          "copper",
+          "maple",
+          "warehouse"
+        ],
+        "state": "answer",
+        "abstention_reason": null,
+        "response": "The manifold pressure limit is 34 bars. [C1]\n\nThe manifold pressure limit is 29 bars. [C2]\n\nThe manifold pressure limit is 10 bars. [C3]"
+      }
+    },
+    "decimal-split": {
+      "question": "What does it say about the 5.2 bar setting?  ",
+      "r2a": {
+        "embedding_utf8": [
+          "What does it say about the 5 2 bar setting?"
+        ],
+        "embedding_hex": [
+          "5768617420646f6573206974207361792061626f75742074686520352032206261722073657474696e673f"
+        ],
+        "vector_predicates": [
+          {
+            "user_id": {
+              "$eq": "eval-user"
+            },
+            "kb_id": {
+              "$eq": "eval-kb"
+            },
+            "embedding_provider": {
+              "$eq": "eval-fixture"
+            },
+            "embedding_model": {
+              "$eq": "token-hash-cosine-v1"
+            },
+            "embedding_dimensions": {
+              "$eq": 768
+            },
+            "filename": {
+              "$eq": "Copper Ledger.pdf"
+            },
+            "doc_id": {
+              "$nin": [
+                "excluded-deleting",
+                "excluded-ingesting",
+                "excluded-failed"
+              ]
+            }
+          }
+        ],
+        "candidate_chunks": [
+          "copper"
+        ],
+        "context_chunks": [
+          "copper"
+        ],
+        "citations": [
+          "copper"
+        ],
+        "state": "answer",
+        "abstention_reason": null,
+        "response": "The manifold pressure limit is 34 bars. [C1]"
+      },
+      "r1": {
+        "embedding_utf8": [
+          "What does it say about the 5.2 bar setting?  "
+        ],
+        "embedding_hex": [
+          "5768617420646f6573206974207361792061626f75742074686520352e32206261722073657474696e673f2020"
+        ],
+        "vector_predicates": [
+          {
+            "user_id": {
+              "$eq": "eval-user"
+            },
+            "kb_id": {
+              "$eq": "eval-kb"
+            },
+            "embedding_provider": {
+              "$eq": "eval-fixture"
+            },
+            "embedding_model": {
+              "$eq": "token-hash-cosine-v1"
+            },
+            "embedding_dimensions": {
+              "$eq": 768
+            },
+            "filename": {
+              "$eq": "Copper Ledger.pdf"
+            },
+            "doc_id": {
+              "$nin": [
+                "excluded-deleting",
+                "excluded-ingesting",
+                "excluded-failed"
+              ]
+            }
+          }
+        ],
+        "candidate_chunks": [
+          "copper"
+        ],
+        "context_chunks": [
+          "copper"
+        ],
+        "citations": [
+          "copper"
+        ],
+        "state": "answer",
+        "abstention_reason": null,
+        "response": "The manifold pressure limit is 34 bars. [C1]"
+      }
+    }
+  },
+  "controls": {
+    "uncertain-exclusion": {
+      "question": "Should I exclude the old Copper Ledger.pdf?",
+      "embedding_utf8": [],
+      "embedding_hex": [],
+      "vector_predicates": [],
+      "candidate_chunks": [],
+      "context_chunks": [],
+      "citations": [],
+      "state": "clarify",
+      "abstention_reason": null,
+      "response": "Could you clarify which document or detail you mean?"
+    },
+    "api-target-conflicting": {
+      "question": "Use Maple Register.pdf.",
+      "embedding_utf8": [
+        "Use Maple Register.pdf."
+      ],
+      "embedding_hex": [
+        "557365204d61706c652052656769737465722e7064662e"
+      ],
+      "vector_predicates": [
+        {
+          "user_id": {
+            "$eq": "eval-user"
+          },
+          "kb_id": {
+            "$eq": "eval-kb"
+          },
+          "embedding_provider": {
+            "$eq": "eval-fixture"
+          },
+          "embedding_model": {
+            "$eq": "token-hash-cosine-v1"
+          },
+          "embedding_dimensions": {
+            "$eq": 768
+          },
+          "doc_id": {
+            "$eq": "copper",
+            "$nin": [
+              "excluded-deleting",
+              "excluded-ingesting",
+              "excluded-failed"
+            ]
+          }
+        }
+      ],
+      "candidate_chunks": [
+        "copper"
+      ],
+      "context_chunks": [],
+      "citations": [],
+      "state": "clarify",
+      "abstention_reason": null,
+      "response": "Could you clarify which document or detail you mean?"
+    },
+    "api-target-excluded": {
+      "question": "Exclude the old Copper Ledger.pdf. What is the pressure?",
+      "embedding_utf8": [
+        "Exclude the old Copper Ledger.pdf. What is the pressure?"
+      ],
+      "embedding_hex": [
+        "4578636c75646520746865206f6c6420436f70706572204c65646765722e7064662e2057686174206973207468652070726573737572653f"
+      ],
+      "vector_predicates": [
+        {
+          "user_id": {
+            "$eq": "eval-user"
+          },
+          "kb_id": {
+            "$eq": "eval-kb"
+          },
+          "embedding_provider": {
+            "$eq": "eval-fixture"
+          },
+          "embedding_model": {
+            "$eq": "token-hash-cosine-v1"
+          },
+          "embedding_dimensions": {
+            "$eq": 768
+          },
+          "doc_id": {
+            "$eq": "copper",
+            "$nin": [
+              "excluded-deleting",
+              "excluded-ingesting",
+              "excluded-failed"
+            ]
+          },
+          "filename": {
+            "$nin": [
+              "Copper Ledger.pdf"
+            ]
+          }
+        }
+      ],
+      "candidate_chunks": [],
+      "context_chunks": [],
+      "citations": [],
+      "state": "abstain",
+      "abstention_reason": "retrieval_insufficiency",
+      "response": "I do not have enough information."
+    },
+    "unestablished-pair": {
+      "question": "Use both reports.",
+      "embedding_utf8": [],
+      "embedding_hex": [],
+      "vector_predicates": [],
+      "candidate_chunks": [],
+      "context_chunks": [],
+      "citations": [],
+      "state": "clarify",
+      "abstention_reason": null,
+      "response": "Could you clarify which document or detail you mean?"
+    },
+    "explicit-discovery": {
+      "question": "Find both reports on manifold pressure; omit the superseded Copper Ledger.pdf.",
+      "embedding_utf8": [
+        "Find both reports on manifold pressure; omit the superseded Copper Ledger.pdf."
+      ],
+      "embedding_hex": [
+        "46696e6420626f7468207265706f727473206f6e206d616e69666f6c642070726573737572653b206f6d697420746865207375706572736564656420436f70706572204c65646765722e7064662e"
+      ],
+      "vector_predicates": [
+        {
+          "user_id": {
+            "$eq": "eval-user"
+          },
+          "kb_id": {
+            "$eq": "eval-kb"
+          },
+          "embedding_provider": {
+            "$eq": "eval-fixture"
+          },
+          "embedding_model": {
+            "$eq": "token-hash-cosine-v1"
+          },
+          "embedding_dimensions": {
+            "$eq": 768
+          },
+          "filename": {
+            "$nin": [
+              "Copper Ledger.pdf"
+            ]
+          },
+          "doc_id": {
+            "$nin": [
+              "excluded-deleting",
+              "excluded-ingesting",
+              "excluded-failed"
+            ]
+          }
+        }
+      ],
+      "candidate_chunks": [
+        "maple",
+        "warehouse"
+      ],
+      "context_chunks": [
+        "maple",
+        "warehouse"
+      ],
+      "citations": [
+        "maple",
+        "warehouse"
+      ],
+      "state": "answer",
+      "abstention_reason": null,
+      "response": "The manifold pressure limit is 29 bars. [C1]\n\nThe manifold pressure limit is 10 bars. [C2]"
+    }
+  },
+  "disjoint_development": {
+    "dewar-heater": {
+      "valid_completion": {
+        "queries": [
+          "What about its service interval for the dewar heater assembly?"
+        ],
+        "ranked": [
+          "dewar-heater",
+          "distractor"
+        ],
+        "predicates": [
+          {
+            "user_id": {
+              "$eq": "eval-user"
+            },
+            "kb_id": {
+              "$eq": "eval-kb"
+            },
+            "embedding_provider": {
+              "$eq": "eval-fixture"
+            },
+            "embedding_model": {
+              "$eq": "token-hash-cosine-v1"
+            },
+            "embedding_dimensions": {
+              "$eq": 768
+            },
+            "doc_id": {
+              "$nin": [
+                "excluded-failed",
+                "excluded-ingesting",
+                "excluded-deleting"
+              ]
+            }
+          }
+        ],
+        "relevant_rank": 1
+      },
+      "no_finish_metadata": {
+        "queries": [
+          "What about its service interval?"
+        ],
+        "ranked": [
+          "distractor",
+          "dewar-heater"
+        ],
+        "predicates": [
+          {
+            "user_id": {
+              "$eq": "eval-user"
+            },
+            "kb_id": {
+              "$eq": "eval-kb"
+            },
+            "embedding_provider": {
+              "$eq": "eval-fixture"
+            },
+            "embedding_model": {
+              "$eq": "token-hash-cosine-v1"
+            },
+            "embedding_dimensions": {
+              "$eq": 768
+            },
+            "doc_id": {
+              "$nin": [
+                "excluded-failed",
+                "excluded-ingesting",
+                "excluded-deleting"
+              ]
+            }
+          }
+        ],
+        "relevant_rank": 2
+      },
+      "same_predicates": true
+    },
+    "gantry-brake": {
+      "valid_completion": {
+        "queries": [
+          "What about its allowable wear for the gantry brake module?"
+        ],
+        "ranked": [
+          "gantry-brake",
+          "distractor"
+        ],
+        "predicates": [
+          {
+            "user_id": {
+              "$eq": "eval-user"
+            },
+            "kb_id": {
+              "$eq": "eval-kb"
+            },
+            "embedding_provider": {
+              "$eq": "eval-fixture"
+            },
+            "embedding_model": {
+              "$eq": "token-hash-cosine-v1"
+            },
+            "embedding_dimensions": {
+              "$eq": 768
+            },
+            "doc_id": {
+              "$nin": [
+                "excluded-failed",
+                "excluded-ingesting",
+                "excluded-deleting"
+              ]
+            }
+          }
+        ],
+        "relevant_rank": 1
+      },
+      "no_finish_metadata": {
+        "queries": [
+          "What about its allowable wear?"
+        ],
+        "ranked": [
+          "gantry-brake",
+          "distractor"
+        ],
+        "predicates": [
+          {
+            "user_id": {
+              "$eq": "eval-user"
+            },
+            "kb_id": {
+              "$eq": "eval-kb"
+            },
+            "embedding_provider": {
+              "$eq": "eval-fixture"
+            },
+            "embedding_model": {
+              "$eq": "token-hash-cosine-v1"
+            },
+            "embedding_dimensions": {
+              "$eq": 768
+            },
+            "doc_id": {
+              "$nin": [
+                "excluded-failed",
+                "excluded-ingesting",
+                "excluded-deleting"
+              ]
+            }
+          }
+        ],
+        "relevant_rank": 1
+      },
+      "same_predicates": true
+    }
+  }
+}

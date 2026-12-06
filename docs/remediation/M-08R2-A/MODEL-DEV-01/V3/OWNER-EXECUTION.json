@@ -1,0 +1,10 @@
+{
+  "schema": "cyphr-model-dev-v3-owner-execution",
+  "reviewed_v3_manifest_sha256": "262ded73761fd09b3eff6fd784919ecbfa06a5fa20603f99f3de130a09301030",
+  "owner_ed25519_public_sha256": "d55ef5bb2330450bafcac3be7e3e5aaa59dd60bc5e728111227b8eabcd46d159",
+  "one_time_journal_directory": "/home/vittal/.cyphr-preflight.K0URX6W0/live-journal",
+  "updated_evaluation_sources": {
+    "backend/tests/evals/m08r2a_preflight.py": "0917af1bbbd1f9ae81c80a887281b4d306d54faabdcea92b3f77597d87903c08",
+    "backend/tests/test_m08r2a_preflight.py": "2c978ea21feecbb897bfade7f5d0b7b306102f4a29e49e4fa41873d0c9ab29cd"
+  }
+}

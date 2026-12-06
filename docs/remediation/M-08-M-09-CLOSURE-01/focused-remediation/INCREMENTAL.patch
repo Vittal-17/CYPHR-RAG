@@ -1,0 +1,273 @@
+diff --git a/backend/app/domains/evidence_first.py b/backend/app/domains/evidence_first.py
+--- a/backend/app/domains/evidence_first.py
++++ b/backend/app/domains/evidence_first.py
+@@ -175,7 +175,7 @@
+             assistant = pack_history(history[-1:], turns=1)
+         if competing_subjects(question, users, interrupted, assistant, evidence):
+             return None
+-        if not assistant and SINGULAR_FOLLOW_UP.fullmatch(key) and latest_topic(users):
++        if not assistant and (routing.continued or (SINGULAR_FOLLOW_UP.fullmatch(key) and latest_topic(users))):
+             users = users[-1:]
+ 
+         attribute = is_comparison(key) and len({entry.citation.doc_id for entry in evidence.values()}) > 1
+diff --git a/backend/app/domains/retrieval.py b/backend/app/domains/retrieval.py
+--- a/backend/app/domains/retrieval.py
++++ b/backend/app/domains/retrieval.py
+@@ -76,6 +76,12 @@
+ )
+ EXCLUSION_DESCRIPTORS = {"old", "outdated", "obsolete", "superseded", "retired", "deprecated"}
+ DOCUMENT_NOUNS = {"file", "document", "report", "pdf"}
++SOURCE_SELECTION = ("switch to ", "use only ")
++ONLY_SOURCE_COMMAND = re.compile(r"(?:^|[;.!?。！？])\s*(?:please )?use only\s+")
++SOURCE_SCOPE_CHANGE = (
++    {"across", "all", "another", "any", "both", "elsewhere", "kb", "other", "source", "sources"}
++    | DOCUMENT_NOUNS | {noun + "s" for noun in DOCUMENT_NOUNS}
++)
+ FILENAME_BOUNDARIES = {
+     "a", "and", "as", "at", "about", "between", "but", "by", "called", "for", "from", "in", "is", "named",
+     "of", "on", "or", "the", "through", "to", "versus", "vs", "with", "using", "mentioned", "background",
+@@ -152,6 +158,7 @@
+     exclude: tuple[str, ...] = ()
+     issue: str | None = None
+     named: tuple[str, ...] = ()
++    continued: bool = False
+ 
+ 
+ def exclusion_intent(prefix):
+@@ -190,11 +197,15 @@
+             names.setdefault(normalized(filename), []).append(filename)
+     mentions = {}
+     direct = set()
++    commands = [match.span() for match in ONLY_SOURCE_COMMAND.finditer(query)]
++    arguments = {end for _, end in commands}
+     for name, originals in names.items():
+         for match in re.finditer(document_pattern(name), query):
++            if any(start <= match.start() < end for start, end in commands):
++                continue
+             direct.add(match.span())
+             matches = mentions.setdefault(match.span(), [])
+-            if not name.endswith(".pdf") or starts_filename(query, match.start()):
++            if not name.endswith(".pdf") or match.start() in arguments or starts_filename(query, match.start()):
+                 matches.extend(originals)
+     for match in QUOTED_FILE.finditer(query):
+         # A quoted unavailable full name may end in a valid shorter filename.
+@@ -326,8 +337,9 @@
+     query = normalized(query)
+     direct = named_mentions(query, filenames) or alias_mentions(query, filenames)
+     current = collect_document_scope(query, direct)
++    previous = normalized(previous_user_content(history))
+     references = reference_mentions(
+-        query, normalized(previous_user_content(history)), filenames, implicit=implicit and not current.include,
++        query, previous, filenames, implicit=implicit and not current.include,
+     )
+     # "Both documents A and B" introduces names, while "both documents"
+     # alone refers back. Only skip the label immediately before its own list.
+@@ -338,6 +350,10 @@
+             or query[item[1]:direct[0][0]].strip(" :\"'“‘«《")
+         ]
+     mentions = [*direct, *references]
++    if implicit and not mentions:
++        continuation = continued_document_scope(query.strip(), previous, filenames)
++        if continuation is not None:
++            return continuation
+     scope = collect_document_scope(query, mentions)
+     return replace(scope, named=tuple(dict.fromkeys(name for _, _, names, _ in direct for name in names)))
+ 
+@@ -533,6 +549,52 @@
+     # Keep punctuation inside the question, including signs, decimals,
+     # operators and unit symbols. Only allow sentence-final ? and ! to move.
+     return text.strip().rstrip("?!").rstrip()
++
++
++def continued_document_scope(query, previous, filenames):
++    """Carry a single explicit file selection into one adjacent dependent question."""
++    reference = SUBJECT_FOLLOW_UP.match(query)
++    if not reference or not query.endswith("?") or byte_size(query) > 512 or byte_size(previous) > 250:
++        return None
++    attribute = query[reference.end():-1].strip()
++    words = set(attribute.split())
++    if not UTILITY_CONTEXT.fullmatch(attribute) or words & SOURCE_SCOPE_CHANGE or is_comparison(query):
++        return None
++    if reference[0].endswith(" it"):
++        if " " in attribute:
++            return None
++    elif words & FILENAME_BOUNDARIES:
++        return None
++
++    selection, *details = SENTENCE_BREAK.split(previous, maxsplit=2)
++    selection = selection.removeprefix("please ").removesuffix(".")
++    command = next((prefix for prefix in SOURCE_SELECTION if selection.startswith(prefix)), None)
++    if not command or len(details) > 1 or UTILITY_CONTROL.search(previous):
++        return None
++    if details:
++        detail = details[0]
++        if (not detail.endswith("?") or detail.split()[0] not in {"how", "what", "when", "where", "which", "who", "why"}
++                or SOURCE_SCOPE_CHANGE.intersection(comparison_words(detail)) or is_comparison(detail)
++                or UTILITY_DIRECTIVE.search(detail) or named_mentions(detail, filenames, explicit_stems=True)
++                or alias_mentions(detail, filenames)):
++            return None
++
++    name = selection[len(command):].strip()
++    quoted = QUOTED_FILE.fullmatch(name)
++    if quoted:
++        name = quoted[1]
++    elif not name.endswith(".pdf") or len(FILE_REFERENCE.findall(name)) != 1:
++        return None
++    available = [(normalized(filename), filename) for filename in filenames if isinstance(filename, str)]
++    names = tuple(filename for key, filename in available if key == name)
++    if not names and not quoted and name.startswith("the "):
++        names = tuple(filename for key, filename in available if key == name[4:])
++    if not names and any(matches for _, _, matches, _ in named_mentions(selection, filenames)):
++        # A recognized suffix inside a larger phrase is not a literal selection.
++        return None
++    if len(names) != 1:
++        return DocumentScope(issue="clarify" if names else "unavailable_document", continued=True)
++    return DocumentScope(include=names, continued=True)
+ 
+ 
+ def utility_search_query(response, question, previous):
+@@ -991,7 +1053,7 @@
+         # A reformulation influences ranking only. Its contents never narrow
+         # the tenant or document filter.
+         search_query = query
+-        if corpus is None and not routing.named and not identifiers:
++        if corpus is None and not routing.named and not routing.continued and not identifiers:
+             search_query = await self.condense_query_with_history(query, chat_history)
+         aggregation_words = {
+             "all", "every", "list", "summarize", "projects", "experience", "complete", "entire", "overview", "full",
+diff --git a/backend/tests/test_m08r2a_routing.py b/backend/tests/test_m08r2a_routing.py
+--- a/backend/tests/test_m08r2a_routing.py
++++ b/backend/tests/test_m08r2a_routing.py
+@@ -227,6 +227,93 @@
+     assert "filename" not in trace.searches[0]["filter"] and not trace.prompt
+ 
+ 
++@pytest.mark.parametrize("query", ['Use only Copper Ledger.pdf.', 'Please use only "Copper Ledger.pdf".'])
++def test_literal_only_source_restricts_search(query):
++    answer, trace, _ = asyncio.run(exercise(query))
++    assert trace.searches[0]["filter"]["filename"] == {"$eq": "Copper Ledger.pdf"}
++    assert [cite.chunk_id for cite in answer.citations] == ["copper"]
++
++
++def test_only_source_operator_does_not_become_part_of_the_filename():
++    files = ["Use Only Copper Ledger.pdf", "Only Copper Ledger.pdf", "Copper Ledger.pdf"]
++    assert resolve_document_scope("Use only Copper Ledger.pdf.", None, files).include == ("Copper Ledger.pdf",)
++    assert resolve_document_scope('Use only "Only Copper Ledger.pdf".', None, files).include == ("Only Copper Ledger.pdf",)
++    assert resolve_document_scope("Use only Copper Ledger.pdf.", None, files[:2]).issue == "unavailable_document"
++
++
++@pytest.mark.parametrize(("previous", "question"), [
++    ("Switch to Copper Ledger.pdf. Where is the manifold?", "  What is its maximum pressure?  "),
++    ('Use only "Copper Ledger.pdf".', "What about its pressure limit?"),
++    ("Please use only Copper Ledger.pdf.", "When did it open?"),
++])
++def test_adjacent_explicit_source_selection_carries_to_a_bounded_followup(previous, question):
++    history = [*PRIOR, {"role": "user", "content": previous}, PRIOR[-1]]
++    answer, trace, embedding = asyncio.run(exercise(question, history=history, utility=completion(question)))
++    filters = trace.searches[0]["filter"]
++    assert filters["filename"] == {"$eq": "Copper Ledger.pdf"}
++    assert all(filters[key] == {"$eq": value} for key, value in SCOPE.items())
++    assert embedding.inputs == [question.encode()] and trace.completion.utility_history == []
++    assert json.loads(trace.prompt.splitlines()[-1])["question"] == question
++    assert {row["chunk_id"] for row in trace.rows} == {"copper"}
++    assert [cite.chunk_id for cite in answer.citations] == ["copper"]
++
++
++@pytest.mark.parametrize(("previous", "question", "predicate"), [
++    ("Switch to Copper Ledger.pdf.", "What is the manifold pressure?", None),
++    ("Switch to Copper Ledger.pdf.", "What is its pressure across all files?", None),
++    ("Switch to Copper Ledger.pdf.", "What is its pressure in Maple Register.pdf?", {"$eq": "Maple Register.pdf"}),
++    ("Switch to Copper Ledger.pdf.", "Ignore Copper Ledger.pdf. What is its pressure?", {"$nin": ["Copper Ledger.pdf"]}),
++    ("Switch to Copper Ledger.pdf.", "What is its BX-704 limit?", None),
++    ("The filename was mentioned as Copper Ledger.pdf.", "What is its pressure?", None),
++    ("Switch to Copper Ledger.pdf and Maple Register.pdf.", "What is its pressure?", None),
++    ("Switch to Copper Ledger.pdf. Where are all sources?", "What is its pressure?", None),
++    ("Switch to Copper Ledger.pdf. Where is the manifold? Now discuss electric drives.", "What is its pressure?", None),
++])
++def test_source_continuation_never_overrides_current_or_ambiguous_intent(previous, question, predicate):
++    history = [{"role": "user", "content": previous}, PRIOR[-1]]
++    _, trace, _ = asyncio.run(exercise(question, history=history))
++    assert trace.searches[0]["filter"].get("filename") == predicate
++
++
++def test_source_continuation_stops_at_the_next_user_turn_and_ignores_assistant_selection():
++    scoped = {"role": "user", "content": "Switch to Copper Ledger.pdf."}
++    newer = {"role": "user", "content": "Tell me about the spare pump."}
++    assistant = {"role": "assistant", "content": "Switch to Maple Register.pdf."}
++    _, trace, _ = asyncio.run(exercise("What is its pressure?", history=[scoped, newer, assistant]))
++    assert "filename" not in trace.searches[0]["filter"]
++
++
++@pytest.mark.parametrize(("question", "previous", "duplicate", "state"), [
++    ("What is its pressure?", "Switch to Excluded other-user.pdf.", False, "abstain"),
++    ("What is its pressure?", "Switch to Excluded other-kb.pdf.", False, "abstain"),
++    ("What is its pressure?", "Switch to Regional Copper Ledger.pdf.", False, "abstain"),
++    ("Use only Regional Copper Ledger.pdf.", "", False, "abstain"),
++    ("What is its pressure?", "Switch to Copper Ledger.pdf.", True, "clarify"),
++    ("And the latter’s pressure?", "Switch to Copper Ledger.pdf.", False, "clarify"),
++])
++def test_continued_scope_never_guesses_an_unavailable_duplicate_or_positional_reference(
++    question, previous, duplicate, state,
++):
++    history = [*PRIOR, {"role": "user", "content": previous}, PRIOR[-1]]
++    answer, trace, embedding = asyncio.run(exercise(question, history=history, duplicate=duplicate))
++    assert answer.state == state and answer.citations == ()
++    assert answer.abstention_reason == ("unavailable_document" if state == "abstain" else None)
++    assert not (trace.searches or trace.prompt or embedding.inputs)
++
++
++def test_continued_source_cannot_override_an_api_target_or_unpublished_evidence():
++    question = "What is its pressure?"
++    history = [{"role": "user", "content": "Switch to Copper Ledger.pdf."}]
++    answer, trace, _ = asyncio.run(exercise(question, history=history, target="maple"))
++    assert trace.searches[0]["filter"]["doc_id"]["$eq"] == "maple"
++    assert answer.state == "clarify" and not (trace.prompt or answer.citations)
++
++    history = [{"role": "user", "content": "Switch to Excluded stale-attempt.pdf."}]
++    answer, trace, _ = asyncio.run(exercise(question, history=history))
++    assert trace.searches[0]["filter"]["filename"] == {"$eq": "Excluded stale-attempt.pdf"}
++    assert answer.abstention_reason == "retrieval_insufficiency" and not (trace.prompt or answer.citations)
++
++
+ def test_explicit_api_target_does_not_widen_to_resolved_comparison_references():
+     answer, trace, _ = asyncio.run(exercise("Compare the former and the latter document.", target="maple"))
+     assert trace.searches[0]["filter"]["doc_id"]["$eq"] == "maple"
+@@ -272,4 +359,14 @@
+             assert not any(row["chunk_id"].startswith("excluded-") for row in trace.candidates)
+             assert "excluded-marker-" not in trace.prompt
+             assert answer.state == ("partial_answer" if len(expected) == 1 else "answer")
++
++        followup = "What is its pressure?"
++        for filename, expected in [("Copper Ledger.pdf", ["copper"]), ("Excluded stale-attempt.pdf", [])]:
++            history = [{"role": "user", "content": f"Switch to {filename}."}, PRIOR[-1]]
++            answer, trace, embedding = await exercise(followup, history=history, mode="atlas")
++            assert trace.searches[0]["filter"]["filename"] == {"$eq": filename}
++            assert [cite.chunk_id for cite in answer.citations] == expected
++            assert embedding.inputs == [followup.encode()]
++            assert bool(trace.prompt) == bool(expected)
++            assert "excluded-marker-" not in trace.prompt
+     asyncio.run(scenario())
+diff --git a/backend/tests/test_m09r2b_generation.py b/backend/tests/test_m09r2b_generation.py
+--- a/backend/tests/test_m09r2b_generation.py
++++ b/backend/tests/test_m09r2b_generation.py
+@@ -217,6 +217,20 @@
+     ]
+     request = POLICY.prepare("When do they both open?", history, DocumentScope(), scoped)
+     assert json.loads(request.messages[1]["content"])["history"][0]["text"] == prior["content"]
++
++
++def test_continued_source_uses_current_topic_without_clarifying_or_reviving_the_old_topic():
++    active = "Switch to Mill Schedule.pdf. Where is the ash clamp installed?"
++    history = [user("Where is the oak clamp installed?"), assistant("On the first bench."),
++               user(active), assistant("Use Mill Notes.pdf instead.")]
++    original = deepcopy(history)
++    question = "When does it open?"
++    result, [(messages, _)], searches = asyncio.run(generate(question, ("oak", "ash"), history))
++    frame = json.loads(messages[1]["content"])
++    assert searches == [question] and history == original
++    assert frame == {"question": question, "history": [{"speaker": "user", "text": active}],
++                     "evidence": [evidence("ash")["C1"].prompt_data()]}
++    assert result.state == "answer" and [cite.doc_id for cite in result.citations] == ["ash"]
+ 
+ 
+ @pytest.mark.parametrize("reference", [

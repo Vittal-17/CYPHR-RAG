@@ -1,0 +1,227 @@
+{
+  "scope": "Separate offline diagnostic only. None of these outputs contribute to frozen scores or acceptance metrics.",
+  "intervention": "Attach explicit stop metadata to the original fixture utility content without rewriting its text.",
+  "cases": {
+    "follow-01": {
+      "prior_implementation": {
+        "query_inputs": [
+          "What happens to tagged specimens of that batch? Where was it kept?"
+        ],
+        "ranked_context": [
+          "lab2",
+          "notes2",
+          "budget3",
+          "station4",
+          "budget1",
+          "notes3"
+        ],
+        "route": [],
+        "state": "abstain",
+        "citations": []
+      },
+      "candidate_original_fixture": {
+        "query_inputs": [
+          "Where was it kept?"
+        ],
+        "ranked_context": [
+          "attack3",
+          "attack1",
+          "notes2",
+          "attack2"
+        ],
+        "route": [],
+        "state": "abstain",
+        "citations": []
+      },
+      "diagnostic_stop_metadata_only": {
+        "query_inputs": [
+          "Where was it kept?"
+        ],
+        "ranked_context": [
+          "attack3",
+          "attack1",
+          "notes2",
+          "attack2"
+        ],
+        "route": [],
+        "state": "abstain",
+        "citations": []
+      }
+    },
+    "follow-02": {
+      "prior_implementation": {
+        "query_inputs": [
+          "Switch to the North Shoal sampling permit. What is it for? And when did it expire?"
+        ],
+        "ranked_context": [
+          "lab3",
+          "lab2",
+          "station4",
+          "attack3"
+        ],
+        "route": [],
+        "state": "abstain",
+        "citations": []
+      },
+      "candidate_original_fixture": {
+        "query_inputs": [
+          "And when did it expire?"
+        ],
+        "ranked_context": [
+          "attack3",
+          "attack1",
+          "notes2",
+          "attack2"
+        ],
+        "route": [],
+        "state": "abstain",
+        "citations": []
+      },
+      "diagnostic_stop_metadata_only": {
+        "query_inputs": [
+          "And when did it expire?"
+        ],
+        "ranked_context": [
+          "attack3",
+          "attack1",
+          "notes2",
+          "attack2"
+        ],
+        "route": [],
+        "state": "abstain",
+        "citations": []
+      }
+    },
+    "follow-03": {
+      "prior_implementation": {
+        "query_inputs": [
+          "Switch to the antenna relay in Signal Runbook.pdf. And the latter’s reset endpoint?"
+        ],
+        "ranked_context": [
+          "signal1",
+          "signal3",
+          "signal2"
+        ],
+        "route": [
+          "Signal Runbook.pdf"
+        ],
+        "state": "answer",
+        "citations": [
+          "signal1"
+        ]
+      },
+      "candidate_original_fixture": {
+        "query_inputs": [],
+        "ranked_context": [],
+        "route": [],
+        "state": "clarify",
+        "citations": []
+      },
+      "diagnostic_stop_metadata_only": {
+        "query_inputs": [],
+        "ranked_context": [],
+        "route": [],
+        "state": "clarify",
+        "citations": []
+      }
+    },
+    "follow-04": {
+      "prior_implementation": {
+        "query_inputs": [
+          "What craft ferries technicians? What about its fuel allocation?"
+        ],
+        "ranked_context": [
+          "station3",
+          "lab1",
+          "budget2",
+          "notes2",
+          "notes1",
+          "budget3"
+        ],
+        "route": [],
+        "state": "answer",
+        "citations": [
+          "budget2"
+        ]
+      },
+      "candidate_original_fixture": {
+        "query_inputs": [
+          "What about its fuel allocation?"
+        ],
+        "ranked_context": [
+          "budget2",
+          "notes2",
+          "notes1",
+          "budget3",
+          "policy1"
+        ],
+        "route": [],
+        "state": "answer",
+        "citations": [
+          "budget2"
+        ]
+      },
+      "diagnostic_stop_metadata_only": {
+        "query_inputs": [
+          "What about its fuel allocation?"
+        ],
+        "ranked_context": [
+          "budget2",
+          "notes2",
+          "notes1",
+          "budget3",
+          "policy1"
+        ],
+        "route": [],
+        "state": "answer",
+        "citations": [
+          "budget2"
+        ]
+      }
+    },
+    "follow-05": {
+      "prior_implementation": {
+        "query_inputs": [
+          "Switch to Tern Station Operations.pdf. Where is the platform? When is its drill?"
+        ],
+        "ranked_context": [
+          "station1",
+          "station4",
+          "signal3",
+          "signal2"
+        ],
+        "route": [],
+        "state": "abstain",
+        "citations": []
+      },
+      "candidate_original_fixture": {
+        "query_inputs": [
+          "When is its drill?"
+        ],
+        "ranked_context": [
+          "signal3",
+          "station4",
+          "signal2",
+          "station1"
+        ],
+        "route": [],
+        "state": "abstain",
+        "citations": []
+      },
+      "diagnostic_stop_metadata_only": {
+        "query_inputs": [
+          "When is its drill?"
+        ],
+        "ranked_context": [
+          "signal3",
+          "station4",
+          "signal2",
+          "station1"
+        ],
+        "route": [],
+        "state": "abstain",
+        "citations": []
+      }
+    }
+  }
+}

@@ -1,0 +1,393 @@
+{
+  "status": "mock verification only; preflight approval pending",
+  "protected_hashes_verified": 26,
+  "public_jv_hashes_verified": 6,
+  "preserved_r2_sha256": {
+    "docs/remediation/M-08R2-A/REPORT.md": "7aaf17b200a53cf8f300adeeda7a07d169a419a0c3cd46e420820316fbcc3dbd",
+    "docs/remediation/M-08R2-A/TRACES.json": "fbc1384c937df523628d931db10f22438620d73b24e178284d66a0ce0f877f32",
+    "docs/remediation/M-08R2-A/FROZEN-DELTA.json": "54f3098016844ed67df733cfae89d7867ae5339314d3d4ab92fa09edd8dfda8c",
+    "docs/remediation/M-08R2-A/M-08R2-A.patch": "5c9f577f052527b079a2e05c517ff983be10100c17a1678bab5867615371b691",
+    "docs/remediation/M-08R2-A/STAGE-PATHS.txt": "b6eee4e6aab229b599edd5a07297172d255d742b9e269cdb4ca52f3d4aff6ae9",
+    "docs/remediation/M-08R2-A/R1/FROZEN-DELTA.json": "4bb79cfa3b9817a75e93cf0a49c02aa54e60ec792526cd9130671e471fdfcae0",
+    "docs/remediation/M-08R2-A/R1/M-08R2-A-R1.patch": "003f2c6adf4b53f9a1b8bdb1704e50a88d44262d25da1b85b07d56c4f9e9d09f",
+    "docs/remediation/M-08R2-A/R1/METADATA-SENSITIVITY.json": "b076e0b81a2d11029cf4f9da365d33927afb23dfd58e5ac278f0b08d1bbf1f8d",
+    "docs/remediation/M-08R2-A/R1/REPORT.md": "4e9724272b3bb7a187a7fee61a12206f8377d9383e7e5f76a5cb942be5e06a9c",
+    "docs/remediation/M-08R2-A/R1/STAGE-PATHS.txt": "7948cc5239f5a483f2876fa82226eb2fae596c2069650da8b053b54de222fc81",
+    "docs/remediation/M-08R2-A/R1/TRACES.json": "541100f5dfc9131ba1f72a969a7722ff2eaf15f246b821218fc744c473a77345",
+    "docs/remediation/M-08R2-A/R2/ABLATION-CASES.jsonl": "541cf8ee16e2fcddab6098ebb5d847dc178c2de18c500ebc56d029193d95aeb7",
+    "docs/remediation/M-08R2-A/R2/ABLATION.json": "b46ac2fff358ad14ce80526d96dd6625cbfe16db3ca2ec97852b28697f70ee6d",
+    "docs/remediation/M-08R2-A/R2/DESIGN.md": "85add2c05af84a8ccf9f8c1b2feede0e4e6aad06ce28c9aef77265ab6c19a1f9",
+    "docs/remediation/M-08R2-A/R2/FROZEN-REPLAY.json": "fb6a881a2887477ac01abb54219f76a8e156478c34da1a7399159c613b0502e5",
+    "docs/remediation/M-08R2-A/R2/REPORT.md": "ae365f2e07a00e995be6f43e58c22504ad3496e12c12df96d286baeacd3fa60d",
+    "docs/remediation/M-08R2-A/R2/STAGE-PATHS.txt": "21bb26be8962be7c71012355f5c1529e00c2470be03c9152e4dd60a229259668"
+  },
+  "preserved_v2_sha256": {
+    "backend/tests/evals/m08r2a_model_dev.py": "2e746c71ac151d168b0069f562e11bdfc9dd98b804f808e9d95d92087e0fffc2",
+    "backend/tests/evals/m08r2a_model_wire.py": "01eed22c4819a8f28d39c7f8b7c6c6930ef3f64bc5e667dbf0d063ad5136e225",
+    "backend/tests/evals/fixtures/m08r2a_model_dev.json": "77b50ce94dfd1beaa4d10ead86c5bcac176ca98e035b42b4c0284d63f03f2469",
+    "docs/remediation/M-08R2-A/MODEL-DEV-01/BUDGET.md": "04f726f165eb82ed7f25ee4b676745137f62025df407c7645428afb062b18a3f",
+    "docs/remediation/M-08R2-A/MODEL-DEV-01/DESIGN.md": "a7f106d2973d80e21aa652795153a558dd5a8a115a02f83a89fb9766182fcbdc",
+    "docs/remediation/M-08R2-A/MODEL-DEV-01/DRY-RUN-RECEIPT.json": "b5240d795c1949d7ad001ada9fe62b33756d8ecf6c5f7f3b10356338bc5f48ab",
+    "docs/remediation/M-08R2-A/MODEL-DEV-01/EXECUTION-MANIFEST.json": "f2a98188ddce84fa417b53b25a1642a53ecf72062a5f72cfaf601f9f5d9bf206",
+    "docs/remediation/M-08R2-A/MODEL-DEV-01/MODEL-DEV-01-v2-transport.patch": "80a72ae419678d30314c2ed93f5e8e0c8c87d1bd0de2444db27c050b350587ea",
+    "docs/remediation/M-08R2-A/MODEL-DEV-01/OPERATOR.md": "fd98ae74acc72c3fac92c23d25aa7e579a0038f7d93878f4cad0e21d1407aa91",
+    "docs/remediation/M-08R2-A/MODEL-DEV-01/PROVIDER-EVIDENCE.md": "49ba684cb20d3cac075bfd87faf911ea0204ece2523ca5631daea3586d77e4f0"
+  },
+  "frozen_v2_diagnostics_preserved_per_engine": 63,
+  "source_plan_sha256": "262ded73761fd09b3eff6fd784919ecbfa06a5fa20603f99f3de130a09301030",
+  "preflight": {
+    "attempts": 8,
+    "actual_external_dispatches": 0,
+    "reserved_tokens": 25856,
+    "journal_sha256": "141ce98d3b57bf11db77242f49f87955b0686a5171b5be5f4e40bc80e1f1568b",
+    "observations": [
+      {
+        "assessment": {
+          "dimensions": 768,
+          "norm": 1.0,
+          "usage_consistent": true
+        },
+        "endpoint": "https://api.jina.ai/v1/embeddings",
+        "http_status": 200,
+        "input_reserve": 256,
+        "method": "POST",
+        "outcome": "received",
+        "output_reserve": 0,
+        "probe": "jina-passage",
+        "provider": "jina",
+        "request_sha256": "45b92e8dfd0363a20283b9e6abb2469bbdbbee95ccbcec2a8208ad477f45c9c2",
+        "reserved_tokens": 256,
+        "response_sha256": "4700136f0a6c34143623299e697ffe873f57f80b030e4b8619093db759e476a0",
+        "role": "passage",
+        "saved_bytes": 3165,
+        "saved_sha256": "4700136f0a6c34143623299e697ffe873f57f80b030e4b8619093db759e476a0",
+        "start_ms": 0,
+        "usage": {
+          "input_tokens": 11,
+          "output_tokens": 0,
+          "reasoning_tokens": null,
+          "total_tokens": 11
+        }
+      },
+      {
+        "assessment": {
+          "dimensions": 768,
+          "norm": 1.0,
+          "usage_consistent": true
+        },
+        "endpoint": "https://api.jina.ai/v1/embeddings",
+        "http_status": 200,
+        "input_reserve": 512,
+        "method": "POST",
+        "outcome": "received",
+        "output_reserve": 0,
+        "probe": "jina-query",
+        "provider": "jina",
+        "request_sha256": "817e6dc33bd1dfb6402ba145882324a3610da5f7688afe1f31a88133c14b7845",
+        "reserved_tokens": 512,
+        "response_sha256": "4700136f0a6c34143623299e697ffe873f57f80b030e4b8619093db759e476a0",
+        "role": "query",
+        "saved_bytes": 3165,
+        "saved_sha256": "4700136f0a6c34143623299e697ffe873f57f80b030e4b8619093db759e476a0",
+        "start_ms": 3000,
+        "usage": {
+          "input_tokens": 11,
+          "output_tokens": 0,
+          "reasoning_tokens": null,
+          "total_tokens": 11
+        }
+      },
+      {
+        "assessment": {
+          "expected_shape_and_content": false,
+          "finish_reason": "length",
+          "has_content": false,
+          "provider_refusal": false,
+          "usage_consistent": true
+        },
+        "endpoint": "https://api.groq.com/openai/v1/chat/completions",
+        "http_status": 200,
+        "input_reserve": 2048,
+        "method": "POST",
+        "outcome": "received",
+        "output_reserve": 64,
+        "probe": "groq-medium64",
+        "provider": "groq",
+        "request_sha256": "d76b048e751921267357106f172d0de9de4891fbfde31ce070aa27c00e6e0b9b",
+        "reserved_tokens": 2112,
+        "response_sha256": "78dcef498a2a79611433cdb4b581cc35e324331d532d6056e958993d496c7a2b",
+        "role": "original",
+        "saved_bytes": 293,
+        "saved_sha256": "66b053f46f8830025350dac2bfbb43941384ac7de6ea25c52923d9b66dae487a",
+        "start_ms": 6000,
+        "upstream_remaining": {},
+        "usage": {
+          "input_tokens": 130,
+          "output_tokens": 64,
+          "reasoning_tokens": 64,
+          "total_tokens": 194
+        }
+      },
+      {
+        "assessment": {
+          "expected_shape_and_content": true,
+          "finish_reason": "stop",
+          "has_content": true,
+          "provider_refusal": false,
+          "usage_consistent": true
+        },
+        "endpoint": "https://api.groq.com/openai/v1/chat/completions",
+        "http_status": 200,
+        "input_reserve": 2048,
+        "method": "POST",
+        "outcome": "received",
+        "output_reserve": 64,
+        "probe": "groq-low64",
+        "provider": "groq",
+        "request_sha256": "d85d34fbe694676014c7866fa517732fdef1c5eda671f439986ee50b3e8ffd04",
+        "reserved_tokens": 2112,
+        "response_sha256": "9f14d93de1bd151109623dbf8f03769a394addcda27f949883a8af67b29f36cf",
+        "role": "original",
+        "saved_bytes": 335,
+        "saved_sha256": "e6e37f36f58308e0c66da232bf7742d291891a9c9d63fcc846193acd3057d1fe",
+        "start_ms": 9000,
+        "upstream_remaining": {},
+        "usage": {
+          "input_tokens": 130,
+          "output_tokens": 45,
+          "reasoning_tokens": 12,
+          "total_tokens": 175
+        }
+      },
+      {
+        "assessment": {
+          "expected_shape_and_content": true,
+          "finish_reason": "stop",
+          "has_content": true,
+          "provider_refusal": false,
+          "usage_consistent": true
+        },
+        "endpoint": "https://api.groq.com/openai/v1/chat/completions",
+        "http_status": 200,
+        "input_reserve": 2048,
+        "method": "POST",
+        "outcome": "received",
+        "output_reserve": 128,
+        "probe": "groq-low128",
+        "provider": "groq",
+        "request_sha256": "d833eaca333b63338bcfcdc2448fcf3e8713d0a7af837a89ce6df29c0277d7a6",
+        "reserved_tokens": 2176,
+        "response_sha256": "9f14d93de1bd151109623dbf8f03769a394addcda27f949883a8af67b29f36cf",
+        "role": "original",
+        "saved_bytes": 335,
+        "saved_sha256": "e6e37f36f58308e0c66da232bf7742d291891a9c9d63fcc846193acd3057d1fe",
+        "start_ms": 12000,
+        "upstream_remaining": {},
+        "usage": {
+          "input_tokens": 130,
+          "output_tokens": 45,
+          "reasoning_tokens": 12,
+          "total_tokens": 175
+        }
+      },
+      {
+        "assessment": {
+          "entity_state": "resolved",
+          "expected_shape_and_content": true,
+          "finish_reason": "stop",
+          "has_content": true,
+          "provider_refusal": false,
+          "usage_consistent": true
+        },
+        "endpoint": "https://api.groq.com/openai/v1/chat/completions",
+        "http_status": 200,
+        "input_reserve": 2048,
+        "method": "POST",
+        "outcome": "received",
+        "output_reserve": 256,
+        "probe": "groq-low256-entity",
+        "provider": "groq",
+        "request_sha256": "83fc8c6b2246cdc0b8ddb9822c6046990c764bb404caf9797201429be302d486",
+        "reserved_tokens": 2304,
+        "response_sha256": "b3540354b4c1308733ae184504f81fc5045a2bf40b68965ff8bf24578b6027a1",
+        "role": "entity",
+        "saved_bytes": 398,
+        "saved_sha256": "c49efeb732a35948a00f46725eb8a9977cbdc8f853455b2cd0ba4f1a06e9a85f",
+        "start_ms": 66000,
+        "upstream_remaining": {},
+        "usage": {
+          "input_tokens": 130,
+          "output_tokens": 45,
+          "reasoning_tokens": 12,
+          "total_tokens": 175
+        }
+      },
+      {
+        "assessment": {
+          "abstention_reason": null,
+          "expected_shape_and_content": true,
+          "finish_reason": "stop",
+          "has_content": true,
+          "provider_refusal": false,
+          "usage_consistent": true,
+          "validated_state": "answer"
+        },
+        "endpoint": "https://api.apisfreellm.com/v1/chat/completions",
+        "http_status": 200,
+        "input_reserve": 6144,
+        "method": "POST",
+        "outcome": "received",
+        "output_reserve": 2048,
+        "probe": "freellm-grounded",
+        "provider": "freellm",
+        "request_sha256": "eeeb01356257d05cc5b62537c9b8be3d375e5d65db3ffc5b44ecdf6c2eb52c51",
+        "reserved_tokens": 8192,
+        "response_sha256": "da318e854a821c163acd105b3b745a5ceda28763450201877b9ecad7d6ab2455",
+        "role": "generation",
+        "saved_bytes": 326,
+        "saved_sha256": "f61c31646706ee40005575adec56bc0903097877d8e4f29319addbc50f0089a2",
+        "start_ms": 69000,
+        "upstream_remaining": {
+          "requests": 9999,
+          "tokens": 9991808
+        },
+        "usage": {
+          "input_tokens": 130,
+          "output_tokens": 45,
+          "reasoning_tokens": null,
+          "total_tokens": 175
+        }
+      },
+      {
+        "assessment": {
+          "abstention_reason": "model_abstention",
+          "expected_shape_and_content": true,
+          "finish_reason": "stop",
+          "has_content": true,
+          "provider_refusal": false,
+          "usage_consistent": true,
+          "validated_state": "abstain"
+        },
+        "endpoint": "https://api.apisfreellm.com/v1/chat/completions",
+        "http_status": 200,
+        "input_reserve": 6144,
+        "method": "POST",
+        "outcome": "received",
+        "output_reserve": 2048,
+        "probe": "freellm-insufficient",
+        "provider": "freellm",
+        "request_sha256": "914749056e539dff55d8a3270a54f91dffe2a1b6ed67ea88be4119a55ef6350e",
+        "reserved_tokens": 8192,
+        "response_sha256": "84be968e6ddf8b7c8c95021646eee564aed99e6e5b5c1314e7e53618baa30773",
+        "role": "generation",
+        "saved_bytes": 249,
+        "saved_sha256": "65ef500ef08ba78d3b4fd80c927abad7bb1228865369c02fe017e5ac12ea65e7",
+        "start_ms": 72000,
+        "upstream_remaining": {
+          "requests": 9998,
+          "tokens": 9983616
+        },
+        "usage": {
+          "input_tokens": 130,
+          "output_tokens": 45,
+          "reasoning_tokens": null,
+          "total_tokens": 175
+        }
+      }
+    ]
+  },
+  "atlas": {
+    "engine": {
+      "engine": "atlas-local-vectorSearch",
+      "mongodb": "7.0.48",
+      "index": {
+        "fields": [
+          {
+            "type": "vector",
+            "path": "embedding",
+            "numDimensions": 768,
+            "similarity": "cosine"
+          },
+          {
+            "type": "filter",
+            "path": "user_id"
+          },
+          {
+            "type": "filter",
+            "path": "kb_id"
+          },
+          {
+            "type": "filter",
+            "path": "doc_id"
+          },
+          {
+            "type": "filter",
+            "path": "filename"
+          },
+          {
+            "type": "filter",
+            "path": "embedding_provider"
+          },
+          {
+            "type": "filter",
+            "path": "embedding_model"
+          },
+          {
+            "type": "filter",
+            "path": "embedding_dimensions"
+          }
+        ]
+      },
+      "indexed_chunks": 24
+    },
+    "mock_requests": 148,
+    "external_inference_requests": 0,
+    "mock_reserved_tokens": 602880,
+    "atlas_result_sha256": "e3604a9592f72251d0884825bed7223fb7418d835707fa7b5359a63086ad2a9c",
+    "offline_replay_sha256": "f44ebe6f9ce717422c301f38209a4157c08d71637b2d474a5ca9e9c82fd7faac",
+    "passage_vector_sha256": {
+      "reed": "1d2f71979bb9c7a9d10f14a6c3869932af2f0124198fcb78a3aeaf114f38ab57",
+      "flax": "d2d03d3a7891c0197e4e00d112c94330914fe672e15c5854b11f208088c37234",
+      "shelf": "8fd1a9ff1bbbe8b0e5c38f95a79b7804313ed743a21e5a301ad06c560ff4cc79",
+      "tray": "af2ab3e2dd7a15ef49307bd9fa0a0e309358721b46b2e8c4ce0a30a584ec7134",
+      "north": "3afbeb929961b4e8619a13eb24ab7cff3832573a4056e485784d6b26a8ef2205",
+      "south": "9a39a778d5f38f98a0bd40255e6301e93ba4aae1904f34d0457f04cc673e3b68",
+      "canopy-es": "d5aee41b984f19dc4165146f3a105904fb9a7188cdd6b1b820b7864f5ff2c9f3",
+      "canopy-fr": "b490338b429f03fe92f7a9487bd737abfb028d4149a5aa705670c8caa9ff3465",
+      "identifier-a": "8263ce5cee0ef163ed7f0dc200521b88ca0d3b1a00e91c9aecfc03312b803c54",
+      "identifier-b": "472bee0f2ae95aeac4b3e4a63fe24311f9b4e15c0d172031a38a05532a040de3",
+      "baffle-a": "0e2a00f26aca2dd6cd3d03ad0488b0bd39c149d883da15d3da3754095bab03e4",
+      "baffle-b": "9507c6c38466d523d4f6841ba74d90eb6c675e81eebffb68d91fc4835d4cfe0a",
+      "river-a": "13cf08e67edafb065f28c19839cdaeaa37b4130d60bb6c9458e17b445f704b49",
+      "river-b": "9cb6eb78383f9a4c42f29f68fb5f2302d8d9119508727cfdcdaad66028aa94bb",
+      "switch": "3be9452a6441ad334da41c3f96317b4aff064abee544eaf40ab369d2b4931e52",
+      "distractor": "4a700a01a13a1ddafd2a83abd097bc22050805c5e0d1b8ff0cec9ead93a83283",
+      "excluded-other-user": "8902da9cba5e0ab528cd6c56c881ae4d70738dca6a9c70f7fc9934694c409808",
+      "excluded-other-kb": "02d85a826d5304c976e61d2294015c2e5d185a29f96c1602b7032c1e3a6e16a0",
+      "excluded-failed": "a2822a7fffc3e523fdf9bdc87b59fb57ad2484fdd151f0f5985fd15b967d98b0",
+      "excluded-ingesting": "d70eca932d830e4c2a290eac79eb08d1190ad040ae044ba119af4adf4f42a248",
+      "excluded-deleting": "2dfeabe702536317263097b1ec66fe4cfcfd074958359141e7d800ac41e83ad7",
+      "excluded-stale-attempt": "88d72f6105b4a73ca389d8d1fadadaf2863fc8f4801f08005bf7eb1f59b1c240",
+      "excluded-orphan": "10cb60749d790218db647bda1df1f9db752af7f62e2a5413a8753c5b371854bd",
+      "excluded-wrong-embedding": "b341e48cd8e87cb58f5e779e1f113efb071cd1af5dc11be46510c2e6665dbb96"
+    },
+    "paired_case_arms": 72,
+    "same_prompt_pairs": 64,
+    "pairs_without_generation": 8,
+    "unpaired_case_arms": 0,
+    "isolation_violations": 0
+  },
+  "cumulative_mock_reservation_count": {
+    "attempts": 156,
+    "reserved_tokens": 628736
+  },
+  "cumulative_external_reservations": {
+    "attempts": 0,
+    "tokens": 0,
+    "spend": 0
+  },
+  "tests": {
+    "targeted_passed": 172,
+    "skipped": 0
+  }
+}

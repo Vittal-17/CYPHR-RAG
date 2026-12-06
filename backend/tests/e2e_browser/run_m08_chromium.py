@@ -8,12 +8,13 @@ from unittest.mock import patch
 
 from pymongo.operations import SearchIndexModel
 
-from app.domains.chat_answers import ABSTENTION, ANSWER_INSTRUCTIONS_V2, CLARIFICATION, PARTIAL_NOTICE, TITLE_INSTRUCTIONS
+from app.domains.chat_answers import ABSTENTION, CLARIFICATION, PARTIAL_NOTICE, TITLE_INSTRUCTIONS
+from app.domains.evidence_first import EVIDENCE_FIRST_INSTRUCTIONS
 from llm_providers import ProviderClients
 from tests.e2e_browser import run_chromium_e2e as cdp
 from tests.e2e_browser import run_m04_chromium as local
 from tests.evals.adapters import ATLAS_URI, INDEX_PATH
-from tests.evals.protocol import completion, response_json
+from tests.evals.protocol import completion
 from tests.test_m04_ingestion import VECTOR, pdf_bytes
 
 ANSWER = "The emergency override requires the copper jumper."
@@ -147,14 +148,16 @@ async def embed_query(query):
 async def create(*, messages, **_):
     if messages[0]["content"] == TITLE_INSTRUCTIONS:
         return completion("Emergency override")
-    assert messages[0]["content"] == ANSWER_INSTRUCTIONS_V2
+    assert messages[0]["content"] == EVIDENCE_FIRST_INSTRUCTIONS
     data = json.loads(messages[1]["content"])
     assert data["question"] in {QUESTION, COMPARE}
     override = next(row for row in data["evidence"] if row["filename"] == "override.pdf")
     assert "copper\njumper" in override["text"]
     if data["question"] == COMPARE:
         assert {row["filename"] for row in data["evidence"]} == {"override.pdf", "service.pdf"}
-    return completion(response_json(ANSWER, (override["id"],)))
+    return completion(json.dumps({"state": "answer", "claims": [
+        {"text": ANSWER, "evidence": [{"id": override["id"], "quote": "copper\njumper"}]},
+    ]}))
 
 
 async def main():

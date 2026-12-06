@@ -10,6 +10,7 @@ from time import perf_counter
 
 from app.domains.chat_answers import ABSTENTION, ANSWER_INSTRUCTIONS, CONDENSE_INSTRUCTIONS, Evidence, validate_completion
 from tests.evals.adapters import ROOT, SCOPE, FixtureEmbedding, Trace, TracedRetrieval, corpus_store, fixtures, service
+from tests.evals.archived_routing import ArchivedRouting
 from tests.evals.hosted_generation import (
     CORPUS_SHA256, ENDPOINT, INSTRUCTIONS_SHA256, MAX_REQUESTS, MAX_TOKENS, MODEL,
     HostedCompletion, SyntheticBoundary, frozen_corpus, hosted_http, payload_reservation, sdk_completion,
@@ -52,7 +53,7 @@ def verify_artifacts():
     return hashes
 
 
-class HostedControlRetrieval(TracedRetrieval):
+class HostedControlRetrieval(ArchivedRouting, TracedRetrieval):
     """Reproduce the historical generation-only study's fixed retrieval and prompt."""
 
     _comparison_coverage = False

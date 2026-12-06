@@ -8,6 +8,7 @@ from database import MongoStore
 from embeddings import EmbeddingClients
 from llm_providers import ProviderClients
 from app.core.security import RequestSecurity
+from app.domains.evidence_first import EvidenceFirstAnswers
 from app.domains.freellm_beta import FreeLLMBeta
 from app.domains.identity import IdentityService
 from app.domains.knowledge_bases import KnowledgeBaseService
@@ -32,7 +33,7 @@ class Runtime:
         self.ingestion = IngestionService(mongo, self.embeddings, settings.ingestion)
         self.retrieval = RetrievalService(
             mongo, self.embeddings, self.llm, min_score=settings.retrieval_min_score,
-            beta=self.beta if settings.beta.enabled else None,
+            beta=self.beta if settings.beta.enabled else None, answer_policy=EvidenceFirstAnswers(),
         )
         self.conversations = ConversationService(mongo, self.kbs, self.retrieval)
         self.cors_origins = self.security.get_allowed_origins()

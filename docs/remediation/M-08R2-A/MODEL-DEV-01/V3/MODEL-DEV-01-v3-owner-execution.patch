@@ -1,0 +1,670 @@
+diff --git a/backend/tests/evals/m08r2a_preflight.py b/backend/tests/evals/m08r2a_preflight.py
+--- a/backend/tests/evals/m08r2a_preflight.py
++++ b/backend/tests/evals/m08r2a_preflight.py
+@@ -4,6 +4,7 @@
+ import asyncio
+ import json
+ import os
++import re
+ from collections import Counter
+ from contextlib import contextmanager
+ from datetime import datetime, timedelta, timezone
+@@ -29,9 +30,11 @@
+ 
+ DIRECTORY = ROOT / "docs/remediation/M-08R2-A/MODEL-DEV-01/V3"
+ MANIFEST = DIRECTORY / "PREFLIGHT-MANIFEST.json"
++EXECUTION = DIRECTORY / "OWNER-EXECUTION.json"
+ IDS = ("jina-passage", "jina-query", "groq-medium64", "groq-low64", "groq-low128", "groq-low256-entity",
+        "freellm-grounded", "freellm-insufficient")
+-RISK_FIELDS = {"synthetic_privacy_and_terms", "hosted_model_provenance", "small_nonrepresentative_sample"}
++RISK_FIELDS = {"synthetic_privacy_and_terms", "hosted_model_provenance", "small_nonrepresentative_sample",
++               "meter_uncertainty"}
+ METER_SOURCES = {"provider_exact_counter", "provider_documented_upper_bound", "provider_confirmed_upper_bound"}
+ KEY_VARS = {"jina": "JINA_EVAL_API_KEY", "groq": "GROQ_EVAL_API_KEY"}
+ 
+@@ -45,10 +48,16 @@
+     return digest(path.read_bytes())
+ 
+ 
+-def load_preflight():
++def load_preflight(*, reviewed_v3=False):
+     plan = read_json(MANIFEST)
+-    require(plan["schema"] == "cyphr-model-dev-v3-preflight", "Wrong preflight schema")
+-    for path, expected in plan["pinned_evaluation_sources"].items():
++    revision = read_json(EXECUTION)
++    pins = revision["updated_evaluation_sources"]
++    require(plan["schema"] == "cyphr-model-dev-v3-preflight"
++            and revision["schema"] == "cyphr-model-dev-v3-owner-execution"
++            and sha_file(MANIFEST) == revision["reviewed_v3_manifest_sha256"]
++            and set(pins) == {"backend/tests/evals/m08r2a_preflight.py", "backend/tests/test_m08r2a_preflight.py"},
++            "Wrong preflight revision")
++    for path, expected in (plan["pinned_evaluation_sources"] | pins).items():
+         require(sha_file(ROOT / path) == expected, "Pinned preflight source changed")
+     v2, _, _ = load_plan()
+     require(sha_file(DIRECTORY.parent / "EXECUTION-MANIFEST.json") == plan["v2_manifest_sha256"]
+@@ -83,6 +92,8 @@
+     require(dict(counts) == pre["requests_by_provider"] == {"jina": 2, "groq": 4, "freellm": 2}
+             and dict(reserves) == pre["planned_tokens_by_provider"] and sum(reserves.values()) <= 50000,
+             "Preflight reservation mismatch")
++    if not reviewed_v3:
++        plan["owner_execution"] = revision
+     return plan, probes, v2["quota_planning_ceilings"]
+ 
+ 
+@@ -97,8 +108,8 @@
+ 
+ 
+ def verify_approval(plan, probes, ceilings, document, signature, raw_key, directory, *, now):
+-    authority = plan["live_authority"]
+-    require(hash_value(authority["owner_ed25519_public_sha256"])
++    authority = plan.get("owner_execution", {})
++    require(hash_value(authority.get("owner_ed25519_public_sha256"))
+             and digest(raw_key) == authority["owner_ed25519_public_sha256"], "Live owner trust anchor is unset or differs")
+     require(str(directory) == authority["one_time_journal_directory"] == document.get("journal_directory"),
+             "Live journal destination not authorized")
+@@ -107,7 +118,7 @@
+         Ed25519PublicKey.from_public_bytes(raw_key).verify(signature, canonical(document))
+     except (ValueError, InvalidSignature):
+         raise ValueError("Invalid owner signature") from None
+-    require(document["schema"] == "cyphr-model-dev-v3-owner-preflight" and document["scope"] == "preflight-only"
++    require(document["schema"] == "cyphr-model-dev-v3-owner-execution" and document["scope"] == "preflight-only"
+             and document["plan_sha256"] == digest(canonical(plan)) and document["max_spend"] == 0,
+             "Approval does not bind the zero-spend preflight plan")
+     require(isinstance(document["owner"], str) and document["owner"].strip()
+@@ -117,19 +128,37 @@
+     expires = timestamp(document["expires_utc"])
+     require(timestamp(document["approved_utc"]) <= now < expires, "Owner approval is not current")
+     meters = document["meter_bounds"]
++    policy = document["meter_policy"]
++    require(policy in {"documented_bounds", "reported_usage_research"}, "Invalid meter policy")
+     require(set(meters) == set(IDS), "Every sealed body needs conservative meter evidence")
++    unknown = 0
+     for probe in probes:
+         row = meters[probe["id"]]
+-        require(row["body_sha256"] == plan["probe_body_sha256"][probe["id"]]
+-                and row["source"] in METER_SOURCES and hash_value(row["evidence_sha256"])
++        require(row["body_sha256"] == plan["probe_body_sha256"][probe["id"]], "Wrong meter body hash")
++        if row["source"] == "unverified_research":
++            require(policy == "reported_usage_research"
++                    and all(row[key] is None for key in ("input_bound", "all_output_bound", "evidence_sha256")),
++                    "Research metering must declare unknown bounds explicitly")
++            unknown += 1
++            continue
++        require(row["source"] in METER_SOURCES and hash_value(row["evidence_sha256"])
+                 and positive(row["input_bound"]) and row["input_bound"] <= probe["inputs"]
+                 and type(row["all_output_bound"]) is int and 0 <= row["all_output_bound"] <= probe["outputs"],
+                 "Token bound missing or exceeds reservation")
++    require(bool(unknown) == (policy == "reported_usage_research"), "Meter policy does not match evidence")
+     allowances = document["allowances"]
+     require(set(allowances) == set(ceilings), "Three signed provider allowance profiles required")
+     profiles = {}
++    first_reserve, second_reserve = (p["inputs"] + p["outputs"] for p in probes[-2:])
+     for provider, maximum in ceilings.items():
+         row = allowances[provider]
++        discovery = row["balance_source"] == "approved_first_sealed_probe"
++        require(row["balance_source"] == "provider_account_evidence" or (provider == "freellm" and discovery),
++                "Unsupported quota balance source")
++        if discovery:
++            require(document.get("freellm_first_probe_discovery") == plan["probe_body_sha256"]["freellm-grounded"]
++                    and row["requests"] is None and row["tokens"] is None,
++                    "First sealed FreeLLM probe requires explicit signed discovery approval")
+         expected_scope = {"jina": "evaluation-key", "groq": "free-organization", "freellm": "same-public-ip"}[provider]
+         require(row["scope"] == expected_scope and hash_value(row["evidence_sha256"])
+                 and row["free_only"] is True and row["no_topup_or_overage"] is True
+@@ -144,22 +173,31 @@
+             require(as_of.date() == now.date() < reset.date()
+                     and reset.hour == reset.minute == reset.second == reset.microsecond == 0
+                     and (reset - now).total_seconds() <= 86400, "FreeLLM reset does not bind the current UTC day")
+-        require(all(positive(row.get(name)) for name in ("requests", "tokens", "rpm"))
++        require(positive(row.get("rpm"))
+                 and (row.get("tpm") is None if maximum["tpm"] is None else positive(row.get("tpm")))
+                 and all(row.get(name) is None or positive(row[name]) for name in ("input_tpm", "output_tpm"))
+                 and type(row.get("separate_token_limits_confirmed")) is bool
+                 and row["separate_token_limits_confirmed"], "Provider rate evidence incomplete")
+         pre = plan["limits"]["preflight"]
+-        require(row["requests"] >= pre["requests_by_provider"][provider]
+-                and row["tokens"] >= pre["planned_tokens_by_provider"][provider], "Insufficient free provider balance")
++        if not discovery:
++            require(positive(row["requests"]) and row["requests"] >= pre["requests_by_provider"][provider]
++                    and positive(row["tokens"]) and row["tokens"] >= pre["planned_tokens_by_provider"][provider],
++                    "Insufficient free provider balance")
+         profiles[provider] = {
+-            "requests": min(row["requests"], maximum["balance_requests"]),
+-            "tokens": min(row["tokens"], maximum["balance_tokens"]),
++            "requests": 1 if discovery else min(row["requests"], maximum["balance_requests"]),
++            "tokens": first_reserve if discovery else min(row["tokens"], maximum["balance_tokens"]),
++            "balance_source": row["balance_source"],
+             "rpm": min(row["rpm"], maximum["rpm"]),
+             "tpm": min(row["tpm"], maximum["tpm"]) if maximum["tpm"] is not None else None,
+             "input_tpm": row.get("input_tpm"), "output_tpm": row.get("output_tpm"),
+             "valid_until_ms": int((valid_until-now).total_seconds()*1000),
+         }
++        if discovery:
++            profiles[provider]["second_probe_reserve"] = second_reserve
++    require(document.get("freellm_first_probe_discovery") is None
++            or profiles["freellm"]["balance_source"] == "approved_first_sealed_probe", "Unapplied discovery approval")
++    for probe in probes:
++        eligible_start([], probe["provider"], profiles[probe["provider"]], 0, probe)
+     return profiles
+ 
+ 
+@@ -184,7 +222,7 @@
+ 
+ 
+ @contextmanager
+-def start_journal(directory, plan, profiles, *, mode, approval_hash=None):
++def start_journal(directory, plan, profiles, *, mode, approval_hash=None, meter_policy=None):
+     if mode == "approved-live-preflight":
+         private_parent(directory)
+     directory.mkdir(mode=0o700)
+@@ -194,6 +232,11 @@
+             "plan_sha256": digest(canonical(plan)), "approval_sha256": approval_hash,
+             "allowances_sha256": digest(canonical(profiles)), "attempts": [], "completed_cases": [],
+             "remaining": {provider: {key: row[key] for key in ("requests", "tokens")} for provider, row in profiles.items()},
++            "initial_admission_limits": {provider: {key: row[key] for key in ("requests", "tokens", "rpm", "tpm",
++                                                                              "input_tpm", "output_tpm")}
++                                         for provider, row in profiles.items()},
++            "balance_sources": {provider: row.get("balance_source", "synthetic_mock") for provider, row in profiles.items()},
++            "meter_policy": meter_policy, "started_utc": datetime.now(timezone.utc).isoformat(),
+         }, plan["limits"]["max_artifact_bytes"])
+         journal.save()
+         try:
+@@ -290,13 +333,50 @@
+     if input_seen > probe["inputs"] or max(output_seen, reasoning) > probe["outputs"] or over:
+         allowance["tokens"] -= over
+         raise RunStopped("usage_exceeded_reservation")
+-    if signed_bound:
++    if signed_bound and signed_bound["source"] != "unverified_research":
+         expected_input, expected_output = signed_bound["input_bound"], signed_bound["all_output_bound"]
+         if input_seen > expected_input or max(output_seen, reasoning) > expected_output or reported > expected_input + expected_output:
+             raise RunStopped("meter_evidence_contradicted")
+ 
+ 
+-async def dispatch(client, probe, row, deadline, clock, authorization, limits, allowance, signed_bound):
++def quota_headers(response, provider, row):
++    if provider not in {"freellm", "groq"}:
++        return {}
++    prefixes = ("remaining",) if provider == "freellm" else ("remaining", "limit", "reset")
++    observed = {}
++    for prefix in prefixes:
++        for unit in ("requests", "tokens"):
++            name = f"x-ratelimit-{prefix}-{unit}"
++            values = response.headers.get_list(name)
++            if len(values) != 1:
++                continue
++            value = values[0]
++            label = ("daily_" if provider == "freellm" or unit == "requests" else "minute_") + unit + "_" + prefix
++            if prefix != "reset" and re.fullmatch(r"[0-9]{1,12}", value):
++                observed[label] = int(value)
++            if prefix == "reset" and 1 <= len(value) <= 32 and re.fullmatch(r"(?:[0-9]+(?:\.[0-9]+)?(?:ms|s|m|h|d))+", value):
++                observed[label] = value
++    row["upstream_quota_headers"] = observed
++    return observed
++
++
++def apply_quota(provider, observed, row, allowance, profile):
++    if provider == "freellm":
++        if len(observed) != 2:
++            raise RunStopped("shared_ip_headers_unverified")
++        discovery = row.get("quota_discovery") is True
++        for key, cap in (("requests", 1), ("tokens", profile.get("second_probe_reserve", 0))):
++            allowance[key] = min(cap if discovery else allowance[key], observed[f"daily_{key}_remaining"])
++    if provider == "groq":
++        if len(observed) != 6 or any(not 0 <= observed[f"{key}_remaining"] <= observed[f"{key}_limit"]
++                                    or not observed[f"{key}_limit"] for key in ("daily_requests", "minute_tokens")):
++            raise RunStopped("groq_quota_headers_unverified")
++        allowance["requests"] = min(allowance["requests"], observed["daily_requests_remaining"])
++        profile["tpm"] = min(profile["tpm"], observed["minute_tokens_limit"])
++        profile["observed_tpm_remaining"] = observed["minute_tokens_remaining"]
++
++
++async def dispatch(client, probe, row, deadline, clock, authorization, limits, allowance, profile, signed_bound):
+     request = canonical(probe["body"])
+     headers = {"Content-Type": "application/json", "Accept-Encoding": "identity"}
+     if authorization:
+@@ -307,6 +387,9 @@
+     async with asyncio.timeout(limits["max_attempt_seconds"]):
+         async with client.stream("POST", probe["endpoint"], headers=headers, content=request) as response:
+             row["http_status"] = response.status_code
++            row["headers_utc"] = datetime.now(timezone.utc).isoformat()
++            provider = probe["provider"]
++            observed = quota_headers(response, provider, row)
+             if response.status_code == 429:
+                 row["retry_after_seconds"] = retry_after(response.headers.get("retry-after"))
+                 raise RunStopped("rate_limited")
+@@ -321,25 +404,16 @@
+             row["response_sha256"] = digest(raw)
+             data, usage = response_data(raw, probe["role"], probe["body"]["model"])
+             row["usage"] = usage
++            row["reported_usage_fields"] = data["usage"]
++            row["provider_model"] = data["model"]
++            row["assessment"] = assess(probe, data, usage)
+             check_meter(probe, data, allowance, signed_bound)
+-            if probe["provider"] == "freellm":
+-                observed = {}
+-                for key in ("requests", "tokens"):
+-                    value = response.headers.get("x-ratelimit-remaining-" + key, "")
+-                    if not value.isascii() or not value.isdecimal() or len(value) > 12:
+-                        raise RunStopped("shared_ip_headers_unverified")
+-                    observed[key] = int(value)
+-                    allowance[key] = min(allowance[key], observed[key])
+-                row["upstream_remaining"] = observed
+-            elif probe["provider"] == "groq":
+-                observed = {}
+-                for header, label in (("requests", "daily_requests"), ("tokens", "minute_tokens")):
+-                    value = response.headers.get("x-ratelimit-remaining-" + header, "")
+-                    if value.isascii() and value.isdecimal() and len(value) <= 12:
+-                        observed[label] = int(value)
+-                if "daily_requests" in observed:
+-                    allowance["requests"] = min(allowance["requests"], observed["daily_requests"])
+-                row["upstream_remaining"] = observed
++            if usage is None:
++                raise RunStopped("usage_missing_or_inconsistent")
++            if (provider == "groq" and signed_bound and signed_bound["source"] == "unverified_research"
++                    and usage["reasoning_tokens"] is None):
++                raise RunStopped("groq_reasoning_usage_unobserved")
++            apply_quota(provider, observed, row, allowance, profile)
+             return data
+ 
+ 
+@@ -351,13 +425,17 @@
+         provider = probe["provider"]
+         reserved = probe["inputs"] + probe["outputs"]
+         allowance = journal.state["remaining"][provider]
++        profile = profiles[provider]
+         row = {"probe": probe["id"], "provider": provider, "role": probe["role"], "outcome": "in_flight",
+                "endpoint": probe["endpoint"], "method": "POST",
+                "request_sha256": digest(canonical(probe["body"])), "reserved_tokens": reserved,
+                "input_reserve": probe["inputs"], "output_reserve": probe["outputs"], "usage": None}
++        if provider == "freellm" and profile.get("balance_source") == "approved_first_sealed_probe":
++            row["quota_discovery"] = probe["id"] == "freellm-grounded"
+ 
+         def stop(reason):
+             row["outcome"] = reason
++            journal.state["blocked_probe"] = probe["id"]
+             journal.stop(reason)
+             return journal.state
+ 
+@@ -369,21 +447,23 @@
+                 return stop("phase_cap")
+             if allowance["requests"] < 1 or allowance["tokens"] < reserved:
+                 return stop("no_verified_allowance")
++            if provider == "groq" and profile.get("observed_tpm_remaining", reserved) < reserved:
++                return stop("groq_observed_minute_headroom")
+             start = max(clock.now, ledger[-1]["start_ms"] + limits["start_gap_seconds"] * 1000) if ledger else clock.now
+-            start = eligible_start(ledger, provider, profiles[provider], start, probe)
++            start = eligible_start(ledger, provider, profile, start, probe)
+             if start + limits["max_attempt_seconds"] * 1000 > deadline:
+                 return stop("deadline_or_expiry")
+             await clock.wait(max(0, start - clock.now))
+             if clock.now + limits["max_attempt_seconds"] * 1000 > deadline:
+                 return stop("deadline_or_expiry")
+             row["start_ms"] = clock.now
++            row["start_utc"] = datetime.now(timezone.utc).isoformat()
+             ledger.append(row)
+             allowance["requests"] -= 1
+             allowance["tokens"] -= reserved
+             journal.save()
+             signed_bound = meter_bounds[probe["id"]] if meter_bounds is not None else None
+-            data = await dispatch(client, probe, row, deadline, clock, auth[provider], limits, allowance, signed_bound)
+-            row["assessment"] = assess(probe, data, row["usage"])
++            data = await dispatch(client, probe, row, deadline, clock, auth[provider], limits, allowance, profile, signed_bound)
+             journal.retain(row, f"{len(ledger):02d}.response.json", data)
+             row["outcome"] = "received"
+             journal.save()
+@@ -426,6 +506,9 @@
+                     usage={"prompt_tokens": 130, "completion_tokens": output, "total_tokens": 130 + output})
+         if provider == "groq":
+             body["usage"]["completion_tokens_details"] = {"reasoning_tokens": 64 if finish == "length" else 12}
++            headers = {"x-ratelimit-limit-requests": "1000", "x-ratelimit-remaining-requests": "990",
++                       "x-ratelimit-limit-tokens": "8000", "x-ratelimit-remaining-tokens": "4800",
++                       "x-ratelimit-reset-requests": "2m59.56s", "x-ratelimit-reset-tokens": "7.66s"}
+         if provider == "freellm":
+             headers = {"x-ratelimit-remaining-" + key: str(value) for key, value in remaining.items()}
+     return httpx.Response(200, content=canonical(body), headers=headers)
+@@ -451,40 +534,70 @@
+                                  {"jina": None, "groq": None, "freellm": "Bearer free"})
+ 
+ 
+-async def run_live(directory, plan, probes, ceilings, approval_path, signature_path, owner_key_path):
+-    require(hash_value(plan["live_authority"]["owner_ed25519_public_sha256"]), "Live owner trust anchor is unset")
++def read_approval(directory, plan, probes, ceilings, approval_path, signature_path, owner_key_path):
++    require(hash_value(plan.get("owner_execution", {}).get("owner_ed25519_public_sha256")),
++            "Live owner trust anchor is unset")
+     now = datetime.now(timezone.utc)
+-    clock = LiveClock()
+     approval = read_json(approval_path)
+     require(signature_path.stat().st_size == 64 and owner_key_path.stat().st_size == 32,
+             "Ed25519 signature or owner key size invalid")
+     profiles = verify_approval(plan, probes, ceilings, approval, signature_path.read_bytes(), owner_key_path.read_bytes(),
+                                directory, now=now)
++    return approval, profiles
++
++
++async def run_live(directory, plan, probes, ceilings, approval_path, signature_path, owner_key_path):
++    clock = LiveClock()
++    approval, profiles = read_approval(directory, plan, probes, ceilings, approval_path, signature_path, owner_key_path)
+     # The one pinned destination is consumed once. All checks precede network creation.
+     with start_journal(directory, plan, profiles, mode="approved-live-preflight",
+-                       approval_hash=digest(canonical(approval))) as journal:
++                       approval_hash=digest(canonical(approval)), meter_policy=approval["meter_policy"]) as journal:
+         auth = credential_headers()
+         transport = httpx.AsyncHTTPTransport(verify=True, trust_env=False, retries=0)
+         async with client_for(transport, plan["limits"]) as client:
+             return await execute(client, journal, plan, probes, profiles, clock, auth, approval["meter_bounds"])
+ 
+ 
++def receipt(state):
++    rows = state["attempts"]
++    usage = [row["usage"] for row in rows if row.get("usage") is not None]
++    low = [row["probe"] for row in rows if row["probe"] in {"groq-low64", "groq-low128"}
++           and row.get("assessment", {}).get("expected_shape_and_content") and row["outcome"] == "received"]
++    return {"schema": "cyphr-model-dev-v3-owner-execution-receipt", "journal": state,
++            "journal_state_sha256": digest(canonical(state)),
++            "attempt_count": len(rows), "retained_reservations": sum(row["reserved_tokens"] for row in rows),
++            "reported_usage_count": len(usage), "reported_total_tokens": sum(row["total_tokens"] for row in usage),
++            "groq_plain_cap_for_independent_review": low[0] if low and state["status"] == "completed" else None,
++            "configuration_adopted": False}
++
++
+ def main():
+     parser = argparse.ArgumentParser(description=__doc__)
+-    parser.add_argument("mode", choices=("mock", "live-preflight", "review", "seal-interrupted"))
++    parser.add_argument("mode", choices=("mock", "check-approval", "live-preflight", "review", "seal-interrupted", "receipt"))
+     parser.add_argument("--journal", type=Path, required=True)
+     parser.add_argument("--approval", type=Path)
+     parser.add_argument("--signature", type=Path)
+     parser.add_argument("--owner-key", type=Path)
++    parser.add_argument("--reviewed-v3", action="store_true", help="Verify an original V3 journal")
+     args = parser.parse_args()
+-    plan, probes, ceilings = load_preflight()
++    require(not args.reviewed_v3 or args.mode in {"review", "receipt"}, "Original V3 journals are review-only")
++    plan, probes, ceilings = load_preflight(reviewed_v3=args.reviewed_v3)
+     if args.mode == "mock":
+         result = asyncio.run(run_mock(args.journal, plan, probes, ceilings))
+-    elif args.mode == "live-preflight":
++    elif args.mode in {"check-approval", "live-preflight"}:
+         require(all((args.approval, args.signature, args.owner_key)), "Owner approval files required")
+-        result = asyncio.run(run_live(args.journal, plan, probes, ceilings, args.approval, args.signature, args.owner_key))
++        inputs = (args.journal, plan, probes, ceilings, args.approval, args.signature, args.owner_key)
++        if args.mode == "check-approval":
++            require(not args.journal.exists(), "One-time journal already exists")
++            approval, _ = read_approval(*inputs)
++            print(json.dumps({"status": "signature_and_schema_verified", "approval_sha256": digest(canonical(approval))}))
++            return
++        result = asyncio.run(run_live(*inputs))
+     else:
+         result = inspect_journal(args.journal, plan, seal=args.mode == "seal-interrupted")
++    if args.mode == "receipt":
++        print(json.dumps(receipt(result), indent=2))
++        return
+     total = sum(row["reserved_tokens"] for row in result["attempts"])
+     print(json.dumps({"mode": result["mode"], "attempts": len(result["attempts"]), "reserved_tokens": total,
+                       "status": result["status"], "stop_reason": result["stop_reason"]}))
+diff --git a/backend/tests/test_m08r2a_preflight.py b/backend/tests/test_m08r2a_preflight.py
+--- a/backend/tests/test_m08r2a_preflight.py
++++ b/backend/tests/test_m08r2a_preflight.py
+@@ -34,6 +34,7 @@
+     assert plan["limits"]["cumulative"] == {"attempts": 230, "reserved_tokens": 800336}
+     assert all(right["start_ms"] - left["start_ms"] >= 3000 for left, right in zip(rows, rows[1:]))
+     assert rows[5]["start_ms"] - rows[2]["start_ms"] >= 60000
++    assert rows[2]["upstream_quota_headers"]["minute_tokens_remaining"] == 4800
+     assert rows[2]["assessment"]["finish_reason"] == "length"
+     assert not rows[2]["assessment"]["has_content"]
+     assert rows[2]["usage"]["reasoning_tokens"] == rows[2]["usage"]["output_tokens"] == 64
+@@ -88,7 +89,7 @@
+         asyncio.run(precap.run_mock(path, plan, probes, ceilings, respond=respond))
+ 
+ 
+-def test_unknown_usage_keeps_full_reserve(tmp_path):
++def test_unknown_usage_keeps_full_reserve_and_stops(tmp_path):
+     plan, probes, ceilings = precap.load_preflight()
+     def respond(probe, remaining):
+         response = precap.mock_response(probe, remaining)
+@@ -96,8 +97,9 @@
+         data.pop("usage")
+         return httpx.Response(200, content=canonical(data), headers=response.headers)
+     got = asyncio.run(precap.run_mock(tmp_path / "run", plan, probes, ceilings, respond=respond))
+-    assert all(row["usage"] is None for row in got["attempts"])
+-    assert got["remaining"]["groq"]["tokens"] == ceilings["groq"]["balance_tokens"] - 8704
++    assert got["stop_reason"] == "usage_missing_or_inconsistent"
++    assert len(got["attempts"]) == 1 and got["attempts"][0]["usage"] is None
++    assert got["remaining"]["jina"]["tokens"] == ceilings["jina"]["balance_tokens"] - 256
+ 
+ 
+ def test_expiry_rechecked_after_wait_and_before_debit(tmp_path):
+@@ -160,10 +162,10 @@
+     public = key.public_key().public_bytes_raw()
+     now = datetime.now(timezone.utc)
+     directory = tmp_path / "approved"
+-    plan["live_authority"].update(owner_ed25519_public_sha256=digest(public),
+-                                  one_time_journal_directory=str(directory))
++    plan["owner_execution"].update(owner_ed25519_public_sha256=digest(public), one_time_journal_directory=str(directory))
+     tomorrow = now.replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1)
+-    document = {"schema": "cyphr-model-dev-v3-owner-preflight", "scope": "preflight-only", "max_spend": 0,
++    document = {"schema": "cyphr-model-dev-v3-owner-execution", "scope": "preflight-only", "max_spend": 0,
++                "meter_policy": "documented_bounds",
+                 "plan_sha256": digest(canonical(plan)), "journal_directory": str(directory),
+                 "owner": "Synthetic unit test signer", "approved_utc": (now - timedelta(seconds=10)).isoformat(),
+                 "expires_utc": (now + timedelta(minutes=14)).isoformat(),
+@@ -177,6 +179,7 @@
+         cap = ceilings[provider]
+         document["allowances"][provider] = {
+             "scope": scope, "requests": cap["balance_requests"], "tokens": cap["balance_tokens"],
++            "balance_source": "provider_account_evidence",
+             "rpm": cap["rpm"], "tpm": cap["tpm"], "as_of_utc": (now - timedelta(seconds=5)).isoformat(),
+             "reset_or_expiry_utc": (tomorrow if provider == "freellm" else now + timedelta(minutes=15)).isoformat(),
+             "free_only": True, "no_topup_or_overage": True, "shared_consumers_accounted_for": True,
+@@ -185,7 +188,8 @@
+     return plan, probes, ceilings, key, public, now, directory, document
+ 
+ 
+-@pytest.mark.parametrize("change", ["scope", "body", "meter", "allowance", "billing", "signature", "expiry", "path"])
++@pytest.mark.parametrize("change", ["scope", "body", "meter", "allowance", "rolling-cap", "billing", "signature",
++                                    "expiry", "path"])
+ def test_signed_approval_rejects_invalid_scope_or_evidence(tmp_path, change):
+     plan, probes, ceilings, key, public, now, directory, document = approval_material(tmp_path)
+     if change == "scope":
+@@ -196,6 +200,8 @@
+         document["meter_bounds"][probes[0]["id"]]["input_bound"] = 257
+     if change == "allowance":
+         document["allowances"]["groq"]["tokens"] = 1
++    if change == "rolling-cap":
++        document["allowances"]["groq"]["tpm"] = 2303
+     if change == "billing":
+         document["allowances"]["jina"]["no_topup_or_overage"] = False
+     if change == "expiry":
+@@ -220,15 +226,58 @@
+     assert not path.exists()
+ 
+ 
+-@pytest.mark.parametrize("counter_contradiction", [False, True])
+-def test_signed_live_branch_is_exercised_only_with_substituted_transport(tmp_path, monkeypatch, counter_contradiction):
++def allow_discovery(plan, document):
++    document["freellm_first_probe_discovery"] = plan["probe_body_sha256"]["freellm-grounded"]
++    document["allowances"]["freellm"].update(balance_source="approved_first_sealed_probe", requests=None, tokens=None)
++
++
++@pytest.mark.parametrize("bad", ["unsigned-discovery", "invented-balance", "wrong-probe", "unknown-meter", "fake-bound"])
++def test_discovery_and_research_modes_require_specific_signed_evidence(tmp_path, bad):
++    plan, probes, ceilings, key, public, now, directory, document = approval_material(tmp_path)
++    allow_discovery(plan, document)
++    if bad == "unsigned-discovery":
++        document.pop("freellm_first_probe_discovery")
++    if bad == "invented-balance":
++        document["allowances"]["freellm"]["tokens"] = 10000000
++    if bad == "wrong-probe":
++        document["freellm_first_probe_discovery"] = plan["probe_body_sha256"]["freellm-insufficient"]
++    if bad in {"unknown-meter", "fake-bound"}:
++        document["meter_bounds"]["groq-medium64"].update(source="unverified_research", input_bound=None,
++                                                        all_output_bound=None, evidence_sha256=None)
++        if bad == "fake-bound":
++            document["meter_policy"] = "reported_usage_research"
++            document["meter_bounds"]["groq-medium64"]["all_output_bound"] = 64
++    with pytest.raises(ValueError):
++        precap.verify_approval(plan, probes, ceilings, document, key.sign(canonical(document)), public, directory, now=now)
++
++
++@pytest.mark.parametrize(("event", "stop", "count"), [
++    ("success", None, 8),
++    ("research-success", None, 8),
++    ("counter-contradiction", "meter_evidence_contradicted", 1),
++    ("discovery-success", None, 8),
++    ("discovery-low", "no_verified_allowance", 7),
++    ("discovery-429", "rate_limited", 7),
++    ("discovery-missing", "shared_ip_headers_unverified", 7),
++    ("groq-minute", "groq_observed_minute_headroom", 3),
++    ("groq-daily", "no_verified_allowance", 3),
++    ("groq-malformed", "groq_quota_headers_unverified", 3),
++    ("research-hidden", "groq_reasoning_usage_unobserved", 3),
++])
++def test_signed_live_branch_with_only_substituted_transport(tmp_path, monkeypatch, event, stop, count):
+     plan, probes, ceilings, key, public, _, directory, document = approval_material(tmp_path)
+     # Make the clock well clear of the signed UTC reset for each unit test.
+     now = datetime(2026, 12, 1, 12, 0, tzinfo=timezone.utc)
+     document["approved_utc"] = now.isoformat()
+     document["expires_utc"] = (now + timedelta(minutes=14)).isoformat()
+-    if counter_contradiction:
++    if event == "counter-contradiction":
+         document["meter_bounds"]["jina-passage"]["input_bound"] = 10
++    if event.startswith("discovery"):
++        allow_discovery(plan, document)
++    if event.startswith("research"):
++        document["meter_policy"] = "reported_usage_research"
++        for row in document["meter_bounds"].values():
++            row.update(source="unverified_research", input_bound=None, all_output_bound=None, evidence_sha256=None)
+     for row in document["allowances"].values():
+         row["as_of_utc"] = now.isoformat()
+         row["reset_or_expiry_utc"] = (now + timedelta(hours=12)).isoformat()
+@@ -254,15 +303,45 @@
+         }[expected["provider"]]
+         outbound.append(expected["id"])
+         response = precap.mock_response(expected, {"requests": 90, "tokens": 30000})
++        if expected["id"] == "freellm-grounded":
++            if event == "discovery-low":
++                response.headers["x-ratelimit-remaining-tokens"] = "8191"
++            if event == "discovery-missing":
++                del response.headers["x-ratelimit-remaining-tokens"]
++            if event == "discovery-429":
++                return httpx.Response(429, headers={"retry-after": "2", "x-ratelimit-remaining-requests": "0"})
++        if expected["id"] == "groq-medium64":
++            if event == "groq-minute":
++                response.headers["x-ratelimit-remaining-tokens"] = "2111"
++                response.headers["x-ratelimit-reset-tokens"] = "0s"
++            if event == "groq-daily":
++                response.headers["x-ratelimit-remaining-requests"] = "0"
++            if event == "groq-malformed":
++                response.headers["x-ratelimit-remaining-tokens"] = "8001"
++            if event == "research-hidden":
++                payload = response.json()
++                del payload["usage"]["completion_tokens_details"]
++                return httpx.Response(200, content=canonical(payload), headers=response.headers)
+         response.headers["set-cookie"] = "transient=synthetic; Path=/; Secure"
+         return response
+     def transport(**kwargs):
+         assert kwargs == {"verify": True, "trust_env": False, "retries": 0}
+         return httpx.MockTransport(handle)
+     monkeypatch.setattr(httpx, "AsyncHTTPTransport", transport)
++    approval, _ = precap.read_approval(directory, plan, probes, ceilings, *paths)
++    assert approval == document and not directory.exists() and not outbound
+     got = asyncio.run(precap.run_live(directory, plan, probes, ceilings, *paths))
+-    expected_count = 1 if counter_contradiction else 8
+-    assert got["stop_reason"] == ("meter_evidence_contradicted" if counter_contradiction else None)
++    assert got["stop_reason"] == stop
+     with pytest.raises(FileExistsError):
+         asyncio.run(precap.run_live(directory, plan, probes, ceilings, *paths))
+-    assert len(outbound) == expected_count and "synthetic-groq" not in json.dumps(got)
++    assert len(outbound) == count and "synthetic-groq" not in json.dumps(got)
++    receipt = precap.receipt(precap.inspect_journal(directory, plan))
++    assert receipt["attempt_count"] == count
++    if event.startswith("discovery"):
++        assert got["balance_sources"]["freellm"] == "approved_first_sealed_probe"
++        assert got["attempts"][6]["quota_discovery"] is True
++        assert got["remaining"]["freellm"]["tokens"] == (8191 if event == "discovery-low" else 0)
++    if event == "discovery-429":
++        assert got["attempts"][6]["upstream_quota_headers"] == {"daily_requests_remaining": 0}
++    if event == "research-success":
++        assert receipt["groq_plain_cap_for_independent_review"] == "groq-low64"
+diff --git a/docs/remediation/M-08R2-A/MODEL-DEV-01/V3/OWNER-EXECUTION.json b/docs/remediation/M-08R2-A/MODEL-DEV-01/V3/OWNER-EXECUTION.json
+new file mode 100644
+--- /dev/null
++++ b/docs/remediation/M-08R2-A/MODEL-DEV-01/V3/OWNER-EXECUTION.json
+@@ -0,0 +1,10 @@
++{
++  "schema": "cyphr-model-dev-v3-owner-execution",
++  "reviewed_v3_manifest_sha256": "262ded73761fd09b3eff6fd784919ecbfa06a5fa20603f99f3de130a09301030",
++  "owner_ed25519_public_sha256": null,
++  "one_time_journal_directory": null,
++  "updated_evaluation_sources": {
++    "backend/tests/evals/m08r2a_preflight.py": "0917af1bbbd1f9ae81c80a887281b4d306d54faabdcea92b3f77597d87903c08",
++    "backend/tests/test_m08r2a_preflight.py": "2c978ea21feecbb897bfade7f5d0b7b306102f4a29e49e4fa41873d0c9ab29cd"
++  }
++}
+diff --git a/docs/remediation/M-08R2-A/MODEL-DEV-01/V3/OWNER-EXECUTION.md b/docs/remediation/M-08R2-A/MODEL-DEV-01/V3/OWNER-EXECUTION.md
+new file mode 100644
+--- /dev/null
++++ b/docs/remediation/M-08R2-A/MODEL-DEV-01/V3/OWNER-EXECUTION.md
+@@ -0,0 +1,63 @@
++# MODEL-DEV-01 v3 · Owner execution addendum
++
++**Awaiting owner approval and current account evidence.** The execution manifest has no trust anchor or journal destination. This addendum leaves the reviewed V3 package and the eight exact request bodies in place.
++
++## Account evidence
++
++| Provider | Owner statement | Evidence needed at execution |
++| --- | --- | --- |
++| Jina | Millions of tokens available. Exact key balance and tier are unmeasured here. | In the official API Key & Billing panel, verify the exact evaluation key has at least 768 unexpired free tokens and capacity for two calls. Record the actual key tier, request/token rate limits, known use by other clients and expiry. Verify automatic top-up, billing and any paid route are disabled. Public key limits differ across Jina pages, so the runner caps planning at 100 RPM and 100,000 TPM and honors lower documented limits. [Jina pricing and auto top-up](https://jina.ai/api-dashboard/pricing/) · [API limits](https://api.jina.ai/docs) |
++| Groq | Unused today. Organization usage, tier and balances are unmeasured here. | Verify the dedicated key belongs to the organization shown as Free, with no paid Developer or Enterprise routing. Record at least four remaining daily requests and 8,704 daily tokens after accounting for other consumers. Verify the exact reset, RPM/TPM and applicable separate input/output minute limits in Limits and Usage. The published free `openai/gpt-oss-20b` numbers are 30 RPM, 1,000 RPD, 8,000 TPM and 200,000 TPD. [Groq limits](https://console.groq.com/docs/rate-limits) · [Tier and billing](https://console.groq.com/docs/billing-faqs) |
++| FreeLLM | Unused today by the owner. Public-IP headroom, other consumers and the actual route are unmeasured here. | Confirm stable CachyOS egress without proxies, rotation or known competing callers. Review the advertised no-account/no-payment service and UTC window. Attach current same-IP evidence for two calls and 16,384 tokens, or explicitly approve discovery using the first sealed FreeLLM probe. Published caps are 10,000 requests and 10M tokens/day per IP, resetting at 00:00 UTC. [FreeLLM terms, limits and disclosures](https://apisfreellm.com/) |
++
++Keep account screenshots, quota readings and terms evidence in private operator custody. Use sanitized evidence and hashes in the signed packet. Supply the account state relevant to the exact evaluation key or organization. Never share keys, tokens, billing identifiers, account screenshots or an IP address in chat. The runner verifies signatures, schema and expiry, while the owner verifies billing and allowance facts in the provider interfaces. The public pages were reviewed on 1 December 2026, with no authenticated account or inference endpoint access.
++
++## Approval decisions
++
++- [ ] I approve one dispatch of the eight sealed synthetic requests, with at most 8 attempts and 50,000 **local reserved** tokens, zero spend, no retries or fallback and a 12-minute deadline. I reviewed the endpoint-specific data disclosures, applicable terms, retention, organization privacy settings and evidence that no paid route, overage or top-up can apply.
++- [ ] **Optional, FreeLLM discovery.** I approve `freellm-grounded` as one request against a presently unmeasured same-IP balance. I understand it may fail or use part of that shared allowance. The signed field must name this request's existing exact-body hash. This is attempt seven in the global schedule, with 8,192 tokens reserved first. Attempt eight needs both valid same-IP headers after attempt seven and at least one request and 8,192 tokens left. Lack of headroom, malformed/missing headers or 429 stops the run. There is no additional request to measure quota.
++- [ ] **Optional, research accounting.** I approve `reported_usage_research` for the individually named bodies whose hosted framing or all-output bounds cannot be verified. For those bodies I accept that the 25,856 scheduled local reservations and 50,000 ceiling bound only our reservations. They cannot prove or enforce an upper bound on provider metered tokens. I accept first-observation uncertainty only on verified nonbillable routes. Missing, inconsistent or over-reserve usage stops the run with the entire debit retained. An undocumented Groq probe also stops if its reasoning-token breakdown is missing. Reported fields cannot establish whether the provider accounts for all hidden tokens.
++
++The stricter `documented_bounds` path remains available when usable evidence exists for every body. Jina's public model materials, GPT-OSS's reference Harmony template and FreeLLM's public context claim do not establish exact hosted tokenization, system framing or hidden-token accounting. The byte hashes verify the input surface. No byte-derived token estimate, published maximum context, owner usage statement or historical measurement is substituted for a missing bound. A returned model alias records wire identity only. [GPT-OSS Harmony reference](https://github.com/openai/harmony/blob/main/docs/format.md) · [Groq reasoning](https://console.groq.com/docs/reasoning) · [FreeLLM public description](https://apisfreellm.com/)
++
++## Signed record
++
++Owner and authority ___ · reviewed package fingerprint ___ · approval UTC and expiry ___ · independent reviewer reference ___
++
++Start with the fields in the original owner form and apply the following changes to the JSON. Use raw Ed25519 artifacts and canonical JSON as documented there. [Original owner form](OWNER-APPROVAL.md)
++
++| Field | Execution revision |
++| --- | --- |
++| `schema` | `cyphr-model-dev-v3-owner-execution` |
++| `plan_sha256` | Digest of the canonical plan returned by `load_preflight()[0]` **after** the owner installs the public fingerprint and one-time journal path in `OWNER-EXECUTION.json`. |
++| `risk_disposition.meter_uncertainty`, `meter_policy` | State the chosen metering contract and its limits. Choose `documented_bounds` or explicitly approve `reported_usage_research`. |
++| `meter_bounds` | Keep each exact `body_sha256`. For any unverified body under research accounting, use `source: "unverified_research"` and JSON `null` for `input_bound`, `all_output_bound` and `evidence_sha256`. Use the original fields and acceptable evidence sources for bodies with verified bounds. |
++| `allowances.*.balance_source` | Use `provider_account_evidence` for verified balances. Only FreeLLM may use `approved_first_sealed_probe` with `requests` and `tokens` both `null`. Other signed FreeLLM evidence remains required, including current UTC window, free-only route, coordinated egress and expiry. |
++| `freellm_first_probe_discovery` | Absent or `null` when using prior measured headroom. For discovery use `eeeb01356257d05cc5b62537c9b8be3d375e5d65db3ffc5b44ecdf6c2eb52c51`. |
++
++Groq response headers can only tighten admission. Daily request headroom clamps the signed request count. The minute token limit clamps the local rolling TPM ceiling, and the latest observed minute headroom must cover the next full reservation. The runner records the reset headers and stops on insufficient observed headroom instead of assuming a reset restored it. Daily token capacity, minute request limits and any separate input/output caps come from signed account evidence. If Groq ever omits a documented quota header, sends contradictory counters or returns 429, the run stops. [Groq quota headers](https://console.groq.com/docs/rate-limits#rate-limit-headers)
++
++## Execute after explicit approval
++
++The owner installs the SHA-256 of the raw public key and a new canonical absolute journal path inside a private owner-controlled directory in [the execution manifest](OWNER-EXECUTION.json). For the commands below, `journal`, `approval`, `signature` and `owner_key` are shell variables pointing to the reviewed paths. Use the project Python 3.12 from `backend/`. Keep the provider credentials unset for the offline check.
++
++```sh
++umask 077
++export PYTHON_DOTENV_DISABLED=1
++python -c 'from tests.evals.m08r2a_preflight import load_preflight; from tests.evals.scoring import canonical, digest; print(digest(canonical(load_preflight()[0])))'
++python -m tests.evals.m08r2a_preflight check-approval --journal "$journal" \
++  --approval "$approval" --signature "$signature" --owner-key "$owner_key"
++```
++
++Load `JINA_EVAL_API_KEY` and `GROQ_EVAL_API_KEY` into the dedicated operator process from local secret custody without printing or shell tracing. Use only the verified evaluation keys. The dedicated FreeLLM adapter uses the literal public `Bearer free`. The live boundary reads credentials only after approval verification and one-time journal creation. Dispatch goes to the exact sealed HTTPS endpoints with TLS verification and no redirects, inherited proxies or cookies carried between requests.
++
++```sh
++python -m tests.evals.m08r2a_preflight live-preflight --journal "$journal" \
++  --approval "$approval" --signature "$signature" --owner-key "$owner_key"
++```
++
++After completion or a stop, export the receipt locally. Preserve incomplete runs and use `seal-interrupted` only for a killed run. Keep the journal and projections private. Use `--reviewed-v3` with `receipt` or `review` to read an original V3 journal. An exported receipt reports reservations and provider-reported usage separately. A successful plain Groq low-effort probe can suggest the smallest observed cap for independent review. The typed JSON probe is assessed separately. No configuration is adopted by the tool. Preserve separate caps for the full study and do not dispatch it under this approval.
++
++```sh
++python -m tests.evals.m08r2a_preflight receipt --journal "$journal" > preflight-receipt.json
++```

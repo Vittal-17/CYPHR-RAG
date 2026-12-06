@@ -1,0 +1,67 @@
+{
+  "schema": "cyphr-model-dev-full-study-v1",
+  "scope": "one-full-study",
+  "plan_sha256": null,
+  "journal_directory": null,
+  "approved_utc": null,
+  "expires_utc": null,
+  "max_spend": 0,
+  "meter_policy": null,
+  "freellm_first_study_answer_discovery": null,
+  "risk_disposition": {
+    "synthetic_privacy_and_terms": null,
+    "hosted_model_provenance": null,
+    "small_nonrepresentative_sample": null,
+    "meter_uncertainty": null
+  },
+  "allowances": {
+    "jina": {
+      "scope": "evaluation-key",
+      "evidence_sha256": null,
+      "as_of_utc": null,
+      "reset_or_expiry_utc": null,
+      "requests": null,
+      "tokens": null,
+      "rpm": null,
+      "tpm": null,
+      "input_tpm": null,
+      "output_tpm": null,
+      "separate_token_limits_confirmed": false,
+      "free_only": false,
+      "no_topup_or_overage": false,
+      "shared_consumers_accounted_for": false
+    },
+    "groq": {
+      "scope": "free-organization",
+      "evidence_sha256": null,
+      "as_of_utc": null,
+      "reset_or_expiry_utc": null,
+      "requests": null,
+      "tokens": null,
+      "rpm": null,
+      "tpm": null,
+      "input_tpm": null,
+      "output_tpm": null,
+      "separate_token_limits_confirmed": false,
+      "free_only": false,
+      "no_topup_or_overage": false,
+      "shared_consumers_accounted_for": false
+    },
+    "freellm": {
+      "scope": "same-public-ip",
+      "evidence_sha256": null,
+      "as_of_utc": null,
+      "reset_or_expiry_utc": null,
+      "requests": null,
+      "tokens": null,
+      "rpm": null,
+      "tpm": null,
+      "input_tpm": null,
+      "output_tpm": null,
+      "separate_token_limits_confirmed": false,
+      "free_only": false,
+      "no_topup_or_overage": false,
+      "shared_consumers_accounted_for": false
+    }
+  }
+}
