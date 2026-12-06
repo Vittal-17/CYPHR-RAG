@@ -18,8 +18,8 @@ from pathlib import Path
 from tests.evals.adapters import ROOT, FixtureEmbedding
 from tests.evals.hosted_generation import (
     CORPUS_SHA256, ENDPOINT, INSTRUCTIONS_SHA256, MAX_REQUESTS, MAX_TOKENS, MODEL,
-    HostedCompletion, SyntheticBoundary, frozen_corpus, hosted_http, payload_reservation,
-    transport_config, utc_now,
+    HostedCompletion, SyntheticBoundary, configure_campaign, frozen_corpus, hosted_http,
+    payload_reservation, transport_config, utc_now,
 )
 from tests.evals.m09v import (
     R1_PATH, evaluate_arm, persist, replay_case, stop_details, summarize_arm, totals, verify_artifacts,
@@ -32,6 +32,9 @@ from tests.evals.scoring import digest, require
 
 SCHEMA = "cyphr-m09v-current-baseline-v1"
 RUN_DEADLINE_SECONDS = 30 * 60
+ARMS = 2
+AUTHORIZED_REQUESTS = 108
+AUTHORIZED_RESERVED_TOKENS = 570_124
 
 
 def verified_control(control, r1):
@@ -55,11 +58,16 @@ async def run_locked(out, live):
     verified_control(control, r1)
     frozen = r1["engines"]["atlas"]["v2"]
 
+    reserved = sum(payload_reservation(trace.payload) for trace in traces.values())
+    require(ARMS * len(traces) <= AUTHORIZED_REQUESTS and ARMS * reserved <= AUTHORIZED_RESERVED_TOKENS,
+            "Campaign reservation exceeds the authorized free-tier bound")
+    caps = configure_campaign(max_requests=ARMS * len(traces), max_tokens=ARMS * reserved, retry_limit=0)
+
     provenance = source_metadata()
     binding = {
         "protocol": {"endpoint": ENDPOINT, "model": MODEL, "max_requests": MAX_REQUESTS, "max_tokens": MAX_TOKENS,
                      "embeddings": FixtureEmbedding.model_id, "condensation": ProtocolFixture().model_id,
-                     "transport": transport_config(), "semantic_judge": None},
+                     "transport": transport_config(), "campaign_caps": caps, "semantic_judge": None},
         "dataset": {"version": corpus["version"], "sha256": CORPUS_SHA256},
         "answer_instructions_sha256": INSTRUCTIONS_SHA256, "frozen_sha256": artifacts,
         "source_sha256": provenance["source_sha256"], "commit": provenance["commit"], "engine": control["engine"],

@@ -23,6 +23,8 @@ CORPUS_SHA256 = "93c9de3757d7fba1b28b64064fbf49caa35a4f70e1fb0c1e6c2cc5a15e1f82c
 INSTRUCTIONS_SHA256 = "b7a5f7419dbb1a4061c6823a964298a21b7df490c12702a4f8a4a84a46244c39"
 MAX_REQUESTS = 150
 MAX_TOKENS = 1_000_000
+RETRY_LIMIT = 1
+CAMPAIGN = {"max_requests": MAX_REQUESTS, "max_tokens": MAX_TOKENS, "retry_limit": RETRY_LIMIT}
 INTERVAL_SECONDS = 3.0
 RETRY_SECONDS = 15.0
 CONNECT_SECONDS = 10.0
@@ -39,8 +41,18 @@ def transport_config():
     return {"interval_seconds": INTERVAL_SECONDS, "retry_delay_seconds": RETRY_SECONDS,
             "connect_timeout_seconds": CONNECT_SECONDS, "read_timeout_seconds": READ_SECONDS,
             "write_timeout_seconds": CONNECT_SECONDS, "pool_timeout_seconds": CONNECT_SECONDS,
-            "attempt_timeout_seconds": ATTEMPT_SECONDS, "retry_limit": 1, "consecutive_failure_limit": 2,
-            "http_429_policy": "stop"}
+            "attempt_timeout_seconds": ATTEMPT_SECONDS, "retry_limit": CAMPAIGN["retry_limit"],
+            "consecutive_failure_limit": 2,
+            "http_429_policy": "stop", "campaign_caps": dict(CAMPAIGN)}
+
+
+def configure_campaign(*, max_requests, max_tokens, retry_limit=0):
+    """Tighten the dispatch bound; the frozen gate can never be widened."""
+    require(0 < max_requests <= MAX_REQUESTS and 0 < max_tokens <= MAX_TOKENS,
+            "Campaign caps may only tighten the frozen request and token gates")
+    require(0 <= retry_limit <= RETRY_LIMIT, "Campaign retries may only tighten the frozen retry limit")
+    CAMPAIGN.update(max_requests=max_requests, max_tokens=max_tokens, retry_limit=retry_limit)
+    return dict(CAMPAIGN)
 
 
 def token_charge(attempt):
@@ -133,8 +145,8 @@ class AttemptBudget:
 
     async def reserve(self, tokens):
         require(self.consecutive_failures < 2, "Stopped after two consecutive failures")
-        require(self.requests < MAX_REQUESTS, "Request cap reached")
-        require(self.token_allowance_consumed + tokens <= MAX_TOKENS, "Token cap reached")
+        require(self.requests < CAMPAIGN["max_requests"], "Request cap reached")
+        require(self.token_allowance_consumed + tokens <= CAMPAIGN["max_tokens"], "Token cap reached")
         if self.last_started is not None:
             await asyncio.sleep(max(0.0, self.last_started + INTERVAL_SECONDS - monotonic()))
         self.last_started = monotonic()
@@ -192,7 +204,7 @@ class HostedCompletion:
         # Include the complete UTF-8 wire body, output cap and chat framing.
         # Charge this reservation even for failed attempts and omitted usage.
         reserved = payload_reservation(payload)
-        for retry in range(2):
+        for retry in range(CAMPAIGN["retry_limit"] + 1):
             await self.budget.reserve(reserved)
             start = perf_counter()
             attempt = {"request": self.budget.requests, "usage": None, "http_status": None,
