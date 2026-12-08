@@ -194,7 +194,7 @@ async def run_locked(out, live, campaign, store, arms=ARMS):
         if checkpoint.attempts and checkpoint.attempts[-1]["record"]["outcome"] == "in_flight":
             checkpoint.attempts[-1]["record"].update(outcome="interrupted_in_flight", ended_utc=utc_now())
         checkpoint.finish(stop)
-        scorecard = current_scorecard(base, corpus, checkpoint, stop, probes)
+        scorecard = current_scorecard(base, corpus, checkpoint, stop, probes, arms)
         persist(out, scorecard)
         sealed = publish(out, campaign, replace=True)
 
@@ -204,10 +204,10 @@ async def run_locked(out, live, campaign, store, arms=ARMS):
     return int(scorecard["execution"] != "complete")
 
 
-def current_scorecard(base, corpus, checkpoint, stop, probes):
+def current_scorecard(base, corpus, checkpoint, stop, probes, arms=ARMS):
     attempts = [entry["record"] for entry in checkpoint.attempts]
-    arms = []
-    for number, saved in enumerate(checkpoint.runs, 1):
+    arms_run = []
+    for number, saved in enumerate(checkpoint.runs[:arms], 1):
         finalized = saved["isolation_probes"] is not None
         arm = summarize_arm(corpus, saved["cases"], saved["isolation_probes"] or probes.get(number, []),
                             base["fixture_control"]["engine"], None, finalized=finalized, metrics=finalized)
@@ -216,10 +216,10 @@ def current_scorecard(base, corpus, checkpoint, stop, probes):
         arm["usage"] = totals(items)
         durations = [item["latency_ms"] for item in items if "latency_ms" in item]
         arm["latency"]["provider_attempts"] = timing(durations) if durations else None
-        arms.append(arm)
+        arms_run.append(arm)
     return {
-        **base, "execution": "complete" if all(arm["complete"] for arm in arms) else "incomplete",
-        "stop_reason": stop, "runs": arms, "segments": [
+        **base, "execution": "complete" if all(arm["complete"] for arm in arms_run) else "incomplete",
+        "stop_reason": stop, "runs": arms_run, "segments": [
             {**segment, "model": MODEL, "transport": transport_config()} for segment in checkpoint.segments
         ],
         "attempts": attempts, "usage": {**totals(attempts),

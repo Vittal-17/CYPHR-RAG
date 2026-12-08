@@ -17,6 +17,7 @@ from tests.evals.hosted_generation import (
 )
 from tests.evals.m09v import ControlTrace
 from tests.evals.m09v_checkpoint import Checkpoint
+from tests.evals.m09v_current import current_scorecard
 from tests.evals.m09v_production import (
     ProductionBoundary, ProductionRetrieval, ProductionTrace, dispatch_order, evaluate_arm, frame_difference,
     reservation, runtime_identity,
@@ -238,14 +239,15 @@ def live_pair(corpus, boundary, controls, authorized, probes, tmp_path, monkeypa
             return await evaluate_arm(corpus, boundary, hosted=hosted, controls=controls, store="offline",
                                       journal=checkpoint), sent
 
-    return run(exercise())
+    arm, sent = run(exercise())
+    return arm, sent, checkpoint
 
 
 def test_a_model_condensed_follow_up_does_not_break_the_paired_control(tmp_path, monkeypatch):
     corpus, boundary = subset_corpus(), ProductionBoundary()
     control, controls = run(evaluate_arm(corpus, boundary, store="offline"))
-    (arm, _), sent = live_pair(corpus, boundary, controls, controls, control["isolation_probes"],
-                               tmp_path, monkeypatch)
+    (arm, _), sent, checkpoint = live_pair(corpus, boundary, controls, controls, control["isolation_probes"],
+                                           tmp_path, monkeypatch)
 
     assert sent, "the arm must actually dispatch"
     assert arm["complete"], "a paraphrase of the model's own condensation is not a control failure"
@@ -257,6 +259,13 @@ def test_a_model_condensed_follow_up_does_not_break_the_paired_control(tmp_path,
     assert live_answer["answer_prompt_sha256"] == offline_answer["answer_prompt_sha256"]
     assert live_answer["ranked"] == offline_answer["ranked"]
 
+    checkpoint.finish({"reason": "complete", "resume_allowed": False})
+    scorecard = current_scorecard({"fixture_control": control}, corpus, checkpoint,
+                                  {"reason": "complete", "resume_allowed": False},
+                                  {1: arm["isolation_probes"]}, arms=1)
+    assert scorecard["execution"] == "complete", "a single complete arm must not be graded against a phantom second"
+    assert len(scorecard["runs"]) == 1
+
 
 def test_a_different_retrieval_frame_still_fails_the_paired_control(tmp_path, monkeypatch):
     from tests.evals.hosted_generation import SyntheticBoundary
@@ -265,7 +274,7 @@ def test_a_different_retrieval_frame_still_fails_the_paired_control(tmp_path, mo
     corpus, boundary = subset_corpus(), ProductionBoundary()
     _, retired = run(historical_arm(corpus, SyntheticBoundary()))
     production, production_traces = run(evaluate_arm(corpus, boundary, store="offline"))
-    (arm, _), sent = live_pair(corpus, boundary, retired, production_traces,
-                               production["isolation_probes"], tmp_path, monkeypatch)
+    (arm, _), sent, _checkpoint = live_pair(corpus, boundary, retired, production_traces,
+                                            production["isolation_probes"], tmp_path, monkeypatch)
     assert not arm["complete"], "a gate-off retrieval frame must never pass as the production runtime"
     assert not sent, "a rejected pair must fail before it spends a request"
