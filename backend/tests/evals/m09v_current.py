@@ -16,6 +16,7 @@ import os
 from pathlib import Path
 
 from tests.evals.adapters import ROOT, FixtureEmbedding
+from tests.evals.evidence_store import EVIDENCE, campaign_id, publish
 from tests.evals.hosted_generation import (
     CORPUS_SHA256, ENDPOINT, INSTRUCTIONS_SHA256, MAX_REQUESTS, MAX_TOKENS, MODEL,
     HostedCompletion, SyntheticBoundary, configure_campaign, frozen_corpus, hosted_http,
@@ -48,7 +49,7 @@ def verified_control(control, r1):
     return frozen
 
 
-async def run_locked(out, live):
+async def run_locked(out, live, campaign):
     artifacts = verify_artifacts()
     if live:
         require(None not in artifacts.values(), "Restore the original patch exports before resuming")
@@ -87,6 +88,7 @@ async def run_locked(out, live):
     }
     if not live:
         persist(out, base)
+        publish(out, campaign)
         return 0
 
     checkpoint = Checkpoint(out / "checkpoint.json", binding, [], [], replay_case(corpus, traces))
@@ -114,9 +116,11 @@ async def run_locked(out, live):
         checkpoint.finish(stop)
         scorecard = current_scorecard(base, corpus, checkpoint, stop, probes)
         persist(out, scorecard)
+        sealed = publish(out, campaign)
 
     print(f"M-09V current baseline {scorecard['execution']}: {scorecard['usage']['requests']} cumulative requests; "
           f"case counts {[arm['completed_cases'] for arm in scorecard['runs']]}")
+    print(f"sealed evidence: {sealed['durable']} ({sealed['files']} files, manifest {sealed['sha256'][:12]})")
     return int(scorecard["execution"] != "complete")
 
 
@@ -143,22 +147,27 @@ def current_scorecard(base, corpus, checkpoint, stop, probes):
     }
 
 
-async def run(out, *, live=False):
+async def run(out, *, live=False, campaign=None):
     require(os.environ.get("PYTHON_DOTENV_DISABLED") == "1", "Disable dotenv before running M-09V")
+    campaign = campaign or campaign_id("m09v-current")
     existed = out.exists()
     require(not existed or (out / "checkpoint.json").is_file(),
             "Output directory already exists without a resumable checkpoint")
     out.mkdir(parents=True, exist_ok=existed)
     with checkpoint_lock(out):
-        return await run_locked(out, live)
+        return await run_locked(out, live, campaign)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--out", type=Path, required=True, help="New local output directory.")
+    parser.add_argument("--out", type=Path, default=None,
+                        help="Output directory; defaults to docs/remediation/evidence/<campaign>.")
+    parser.add_argument("--campaign", default=None, help="Durable evidence directory name.")
     parser.add_argument("--live", action="store_true", help="Allow the single FreeLLM HTTPS endpoint.")
     args = parser.parse_args()
-    raise SystemExit(asyncio.run(run(args.out, live=args.live)))
+    campaign = args.campaign or campaign_id("m09v-current")
+    out = args.out or EVIDENCE / campaign
+    raise SystemExit(asyncio.run(run(out, live=args.live, campaign=campaign)))
 
 
 if __name__ == "__main__":
