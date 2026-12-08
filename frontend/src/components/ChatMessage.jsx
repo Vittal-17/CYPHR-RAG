@@ -20,6 +20,10 @@ import { splitSources } from '../lib/citations';
  */
 const ChatMessage = ({ index = 0, role, content, citations, error = false, copied = false, onCopy }) => {
   const isUser = role === 'user';
+  // A failed turn arrives as metadata ({code, retryable}) once the answer was a
+  // rejected completion rather than genuine evidence abstention; older callers
+  // still pass a plain boolean.
+  const failure = error ? (typeof error === 'object' ? error : {}) : null;
   const structured = Array.isArray(citations);
   const { body, sources } = useMemo(() => {
     if (isUser) return { body: content, sources: [] };
@@ -42,24 +46,32 @@ const ChatMessage = ({ index = 0, role, content, citations, error = false, copie
       <header className="mb-2 flex items-center gap-2">
         <CyphrMark size={17} />
         <span className="eyebrow">CYPHR</span>
-        {error && (
+        {failure && (
           <span className="chip border-danger/30 bg-danger/10 py-0.5 text-label text-danger">
             <AlertTriangle className="h-3 w-3" aria-hidden="true" />
-            Failed
+            {failure.code === 'provider_refusal'
+              ? 'Answer withheld'
+              : failure.code === 'invalid_output' ? 'Answer failed validation' : 'Failed'}
           </span>
         )}
       </header>
 
-      <div className={clsx('md', error && 'text-ink-dim')}>
+      <div className={clsx('md', failure && 'text-ink-dim')}>
         {/* Model output can contain URLs assembled from private context. */}
         {structured
           ? <p className="whitespace-pre-wrap break-words">{body}</p>
           : <ReactMarkdown remarkPlugins={[remarkGfm]} disallowedElements={['img']}>{body}</ReactMarkdown>}
       </div>
 
+      {failure?.retryable && (
+        <p className="mt-2 text-label text-ink-faint">
+          The reply did not pass validation, so it was not shown. Ask again to retry.
+        </p>
+      )}
+
       <SourceList sources={sources} />
 
-      {!error && (
+      {!failure && (
         <div className="mt-2 flex items-center gap-1">
           <button
             type="button"

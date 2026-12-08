@@ -170,7 +170,7 @@ class ConversationService:
     @staticmethod
     def _response(scope, chat_id, title, version, answer):
         return {"response": answer["content"], "chat_id": chat_id, "kb_id": scope["kb_id"], "title": title,
-                "version": version, **{key: answer[key] for key in ("state", "citations") if key in answer}}
+                "version": version, **{key: answer[key] for key in ("state", "citations", "error") if key in answer}}
 
     async def _persist(self, scope, write, *, new_id=None):
         user_id, kb_id = scope["user_id"], scope["kb_id"]

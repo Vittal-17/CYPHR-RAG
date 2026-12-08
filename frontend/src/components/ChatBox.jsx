@@ -203,6 +203,7 @@ const ChatBox = ({
           role: 'assistant',
           content: res.data?.response ?? '',
           citations: res.data?.citations,
+          error: res.data?.error,
         },
       ]);
     } catch (error) {
@@ -329,7 +330,7 @@ const ChatBox = ({
                 role={message.role}
                 content={message.content}
                 citations={message.citations}
-                error={Boolean(message.error)}
+                error={message.error}
                 copied={copiedIndex === index}
                 onCopy={handleCopy}
               />

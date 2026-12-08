@@ -422,3 +422,26 @@ def test_atlas_ready_citation_is_committed_and_replayed(settings):
                 complete.assert_not_awaited()
 
     asyncio.run(scenario())
+
+
+def test_rejected_completion_and_evidence_abstention_are_distinguishable(settings):
+    from app.domains.chat_answers import ABSTENTION, ChatAnswer
+
+    async def scenario():
+        async with local_store() as store, chat_client(settings, store) as (client, generate):
+            generate.side_effect = lambda *args, **kwargs: ChatAnswer.abstain("protocol_rejection")
+            rejected = (await send(client, "malformed reply")).json()
+            assert rejected["state"] == "abstain" and rejected["error"] == {
+                "code": "invalid_output", "retryable": True,
+            }
+
+            generate.side_effect = lambda *args, **kwargs: ChatAnswer.abstain()
+            empty = (await send(client, "no evidence", chat_id=rejected["chat_id"])).json()
+            assert empty["state"] == "abstain" and "error" not in empty
+            assert ABSTENTION in empty["response"]
+
+            turns = (await client.get(f"/api/chats/{rejected['chat_id']}")).json()["messages"]
+            assert turns[1]["error"] == {"code": "invalid_output", "retryable": True}
+            assert "error" not in turns[3]
+
+    asyncio.run(scenario())

@@ -326,6 +326,32 @@ describe('components/ChatMessage', () => {
     expect(screen.getByText('Failed')).toBeInTheDocument();
     expect(screen.queryByLabelText('Copy response')).not.toBeInTheDocument();
   });
+
+  it('separates a rejected completion from a genuine evidence abstention', () => {
+    const { rerender } = render(
+      <ChatMessage
+        role="assistant"
+        content="I do not have enough information to answer."
+        error={{ code: 'invalid_output', retryable: true }}
+      />
+    );
+    expect(screen.getByText('Answer failed validation')).toBeInTheDocument();
+    expect(screen.getByText(/Ask again to retry/)).toBeInTheDocument();
+
+    rerender(
+      <ChatMessage
+        role="assistant"
+        content="I do not have enough information to answer."
+        error={{ code: 'provider_refusal', retryable: false }}
+      />
+    );
+    expect(screen.getByText('Answer withheld')).toBeInTheDocument();
+    expect(screen.queryByText(/Ask again to retry/)).not.toBeInTheDocument();
+
+    rerender(<ChatMessage role="assistant" content="I do not have enough information to answer." />);
+    expect(screen.queryByText('Answer failed validation')).not.toBeInTheDocument();
+    expect(screen.queryByText('Answer withheld')).not.toBeInTheDocument();
+  });
 });
 
 describe('components/KnowledgeBaseModal', () => {
