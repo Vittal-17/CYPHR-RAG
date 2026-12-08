@@ -63,6 +63,10 @@ build/
 # Vite cache
 .vite/
 
+# Raw evaluation evidence is private: campaigns are sealed with a checksum
+# manifest and published locally, never staged with ordinary commits.
+docs/remediation/evidence/
+
 # === OS & IDE FILES ===
 # macOS
 .DS_Store

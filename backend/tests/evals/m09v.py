@@ -59,6 +59,10 @@ class HostedControlRetrieval(TracedRetrieval):
 
 
 class ControlTrace(Trace):
+    # The historical study authorized the V1 answer prompt. A production
+    # subclass sets V2 here; the default keeps the archived lane unchanged.
+    instructions = ANSWER_INSTRUCTIONS
+
     def __init__(self, collection, boundary, protocol, case_id, hosted=None, control=None):
         super().__init__(collection, protocol)
         self.boundary = boundary
@@ -96,7 +100,7 @@ class ControlTrace(Trace):
                 self.condensation.append({"messages_sha256": digest(canonical(messages)),
                                           "query": result.choices[0].message.content})
                 return result
-            require(messages[0]["content"] == ANSWER_INSTRUCTIONS and self.payload is None,
+            require(messages[0]["content"] == self.instructions and self.payload is None,
                     "Unexpected or repeated answer prompt")
             self.payload = self.boundary.payload(self.case_id, self.rows, messages=messages, **kwargs)
             self.verify_pair()

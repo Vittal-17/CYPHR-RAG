@@ -92,6 +92,10 @@ def frozen_corpus():
 class SyntheticBoundary:
     """Authorize exact production requests built from the pinned synthetic test data."""
 
+    # The historical study authorized the V1 prompt; a production subclass may
+    # authorize V2 instead. The default keeps every archived request unchanged.
+    instructions = ANSWER_INSTRUCTIONS
+
     def __init__(self):
         self._corpus = frozen_corpus()
         self._cases = {case["id"]: case for case in self._corpus["cases"]}
@@ -117,7 +121,7 @@ class SyntheticBoundary:
             passages.append(entry.prompt_data())
         require(bool(passages), "No authorized synthetic evidence")
         expected_messages = data_messages(
-            ANSWER_INSTRUCTIONS, question=case["question"],
+            self.instructions, question=case["question"],
             history=pack_history(case.get("history"), include_first=True), evidence=passages,
         )
         require(messages == expected_messages, "Answer prompt differs from authorized synthetic inputs")
@@ -200,7 +204,15 @@ class HostedCompletion:
                     return sdk_completion(recovered)
             return await self._complete(case_id, payload)
 
-    async def _complete(self, case_id, payload):
+    async def condense(self, case_id, payload):
+        """Dispatch an authorized condensation request.
+
+        A condensation request has no answer-prompt binding, so it is accounted
+        in the transport attempts rather than the checkpoint journal.
+        """
+        return await self._complete(case_id, payload, condensation=True)
+
+    async def _complete(self, case_id, payload, *, condensation=False):
         # Include the complete UTF-8 wire body, output cap and chat framing.
         # Charge this reservation even for failed attempts and omitted usage.
         reserved = payload_reservation(payload)
@@ -209,9 +221,15 @@ class HostedCompletion:
             start = perf_counter()
             attempt = {"request": self.budget.requests, "usage": None, "http_status": None,
                        "reserved_tokens": reserved, "started_utc": utc_now(), "outcome": "in_flight"}
+            if condensation:
+                attempt["condensation"] = True
             self.attempts.append(attempt)
-            if self.journal:
-                self.journal.start_attempt(case_id, digest(payload), attempt)
+            journal_record = None
+            if self.journal and not condensation:
+                # The journal's own ordinal: a condensation request is a real
+                # dispatch but has no answer-prompt binding to journal.
+                journal_record = {**attempt, "request": self.journal.budget().requests + 1}
+                self.journal.start_attempt(case_id, digest(payload), journal_record)
             try:
                 self._http.cookies.clear()
                 async with asyncio.timeout(ATTEMPT_SECONDS):
@@ -273,8 +291,9 @@ class HostedCompletion:
                 attempt["latency_ms"] = round((perf_counter() - start) * 1000, 3)
                 if attempt["outcome"] != "in_flight":
                     attempt["ended_utc"] = utc_now()
-                    if self.journal:
-                        self.journal.finish_attempt(attempt, self.raw_completion)
+                    if journal_record is not None:
+                        journal_record.update({key: value for key, value in attempt.items() if key != "request"})
+                        self.journal.finish_attempt(journal_record, self.raw_completion)
 
             self.budget.consecutive_failures += 1
             if not retryable or self.budget.consecutive_failures >= 2 or retry:
