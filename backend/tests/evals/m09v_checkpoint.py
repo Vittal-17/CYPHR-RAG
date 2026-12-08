@@ -182,8 +182,15 @@ class Checkpoint:
         case_id, segment, raw = entry["case_id"], entry["segment"], entry["completion"]
         record = entry["record"]
         meta = self.binding["cases"][case_id]
-        require(entry["prompt_sha256"] == meta["prompt_sha256"] and record["reserved_tokens"] == meta["reserved_tokens"]
-                and type(segment) is int and 1 <= segment <= len(self.segments), "Checkpoint prompt or reservation changed")
+        if meta.get("derived"):
+            # A follow-up the runtime condenses has no pre-computable prompt: its
+            # text is model output, so the attempt is bound to its own accounting.
+            require(type(record["reserved_tokens"]) is int and record["reserved_tokens"] > 0
+                    and (segment is None or type(segment) is int and 1 <= segment <= len(self.segments)),
+                    "Checkpoint prompt or reservation changed")
+        else:
+            require(entry["prompt_sha256"] == meta["prompt_sha256"] and record["reserved_tokens"] == meta["reserved_tokens"]
+                    and type(segment) is int and 1 <= segment <= len(self.segments), "Checkpoint prompt or reservation changed")
         segment_record = self.segments[segment - 1]
         start = timestamp(record["started_utc"])
         require(start >= timestamp(segment_record["started_utc"]), "Attempt predates its segment")

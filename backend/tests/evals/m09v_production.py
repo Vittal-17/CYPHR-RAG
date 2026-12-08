@@ -59,18 +59,54 @@ class ProductionTrace(ControlTrace):
         self.condensation_payloads = []
 
     async def create(self, *, model, messages, **kwargs):
-        if not messages or messages[0]["content"] != CONDENSE_INSTRUCTIONS:
-            return await super().create(model=model, messages=messages, **kwargs)
-        payload = self.boundary.condensation(messages, **kwargs)
-        self.condensation_payloads.append(payload)
-        if self.hosted is None:
-            return await super().create(model=model, messages=messages, **kwargs)
-        # The production runtime condenses follow-ups; the transport must be able
-        # to dispatch that request rather than fail and silently fall back.
-        result = await self.hosted.condense(self.case_id, payload)
-        self.condensation.append({"messages_sha256": digest(canonical(messages)),
-                                  "query": result.choices[0].message.content})
-        return result
+        try:
+            if messages and messages[0]["content"] == CONDENSE_INSTRUCTIONS:
+                payload = self.boundary.condensation(messages, **kwargs)
+                self.condensation_payloads.append(payload)
+                if self.hosted is None:
+                    return await super().create(model=model, messages=messages, **kwargs)
+                # The production runtime condenses follow-ups; the transport must be
+                # able to dispatch that request rather than fail and fall back.
+                result = await self.hosted.condense(self.case_id, payload)
+                self.condensation.append({"messages_sha256": digest(canonical(messages)),
+                                          "query": result.choices[0].message.content})
+                return result
+            require(messages[0]["content"] == self.instructions and self.payload is None,
+                    "Unexpected or repeated answer prompt")
+            self.payload = self.boundary.payload(self.case_id, self.rows, messages=messages, **kwargs)
+            self.verify_pair()
+            if self.hosted is None:
+                return await Trace.create(self, model=model, messages=messages, **kwargs)
+            self.prompt = "\n".join(message["content"] for message in messages)
+            self.prompt_evidence = json.loads(messages[1]["content"])["evidence"]
+            # A condensed follow-up prompt is the model's own text, so the control's
+            # bytes cannot be its expectation; the runtime's payload is.
+            expected = self.payload if self.condensation else self.control.payload
+            return await self.hosted.create(case_id=self.case_id, rows=self.rows, expected_payload=expected,
+                                            model=model, messages=messages, **kwargs)
+        except ValueError as exc:
+            self.error = str(exc)
+            raise
+
+    def verify_pair(self):
+        """Compare against the control where the comparison is well defined.
+
+        Condensation is a model output: the follow-up prompt and the retrieval it
+        drives are derived from that text, so they cannot equal the deterministic
+        offline control. What must match is the condensation request itself; the
+        frame claims are only made for cases the runtime answers without one.
+        """
+        if self.control is None:
+            return
+        live, frozen = self.snapshot(), self.control.snapshot()
+        require([item["messages_sha256"] for item in live["condensation"]] ==
+                [item["messages_sha256"] for item in frozen["condensation"]],
+                "Paired condensation prompts differ")
+        if live["condensation"]:
+            require(self.payload is not None, "Follow-up produced no answer prompt")
+            return
+        require(live == frozen, "Candidate/routing/prompt mismatch in paired control")
+        require(self.payload == self.control.payload, "Paired request bytes differ")
 
 
 def runtime_identity():

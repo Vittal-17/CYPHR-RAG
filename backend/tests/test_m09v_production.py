@@ -189,3 +189,83 @@ def test_the_current_evaluator_dispatches_exact_bytes_through_the_mock_transport
         sum(payload_reservation(payload) for payload in condensation)
     assert reservation(hosted_traces)["reserved_tokens"] == reserved["reserved_tokens"]
     assert [row["dispatched"] for row in arm["cases"]] == [row["dispatched"] for row in control["cases"]]
+
+
+def live_pair(corpus, boundary, controls, authorized, probes, tmp_path, monkeypatch):
+    """Run one arm against a mock transport whose condensation text is chosen here."""
+    monkeypatch.setattr("tests.evals.hosted_generation.INTERVAL_SECONDS", 0.0)
+    protocol = ProtocolFixture("v2")
+    expected = {}
+    for case_id, trace in authorized.items():
+        for payload in ([trace.payload] if trace.payload else []) + getattr(trace, "condensation_payloads", []):
+            body = json.loads(payload)
+            answer = run(protocol.create(model=MODEL, messages=body["messages"]))
+            expected[digest(payload)] = answer.choices[0].message.content
+    condense_bytes = {payload for trace in authorized.values()
+                      for payload in getattr(trace, "condensation_payloads", [])}
+    sent = []
+    fallback = next(iter(expected.values()))
+
+    def condense(content):
+        return "Where was the tagged batch kept?"
+
+    def handler(request):
+        content = request.content
+        sent.append(content)
+        if content in condense_bytes:
+            return httpx.Response(200, json=messages(condense(content)))
+        # A condensed follow-up builds a prompt the offline control never saw; the
+        # transport still answers it with a well-formed protocol completion.
+        return httpx.Response(200, json=messages(expected.get(digest(content), fallback)))
+
+    dispatch = dispatch_order(authorized)
+    reserved = reservation(authorized)
+    binding = {"case_order": dispatch, "isolation_probes": probes,
+               "cases": {case_id: ({"derived": True, "requests": 1}
+                                   if getattr(authorized[case_id], "condensation_payloads", None)
+                                   else {"prompt_sha256": digest(authorized[case_id].payload),
+                                         "reserved_tokens": payload_reservation(authorized[case_id].payload),
+                                         "requests": 1})
+                         for case_id in dispatch}}
+    configure_campaign(max_requests=reserved["requests"] + 1, max_tokens=reserved["reserved_tokens"] + 4096,
+                       retry_limit=0)
+    checkpoint = Checkpoint(tmp_path / "checkpoint.json", binding, [], [], None)
+    run(checkpoint.begin())
+
+    async def exercise():
+        async with hosted_http(transport=httpx.MockTransport(handler)) as http:
+            hosted = HostedCompletion(http, boundary, checkpoint.budget(), checkpoint)
+            return await evaluate_arm(corpus, boundary, hosted=hosted, controls=controls, store="offline",
+                                      journal=checkpoint), sent
+
+    return run(exercise())
+
+
+def test_a_model_condensed_follow_up_does_not_break_the_paired_control(tmp_path, monkeypatch):
+    corpus, boundary = subset_corpus(), ProductionBoundary()
+    control, controls = run(evaluate_arm(corpus, boundary, store="offline"))
+    (arm, _), sent = live_pair(corpus, boundary, controls, controls, control["isolation_probes"],
+                               tmp_path, monkeypatch)
+
+    assert sent, "the arm must actually dispatch"
+    assert arm["complete"], "a paraphrase of the model's own condensation is not a control failure"
+    live_follow = next(row for row in arm["cases"] if row["id"] == "follow-01")
+    offline_follow = next(row for row in control["cases"] if row["id"] == "follow-01")
+    assert live_follow["answer_prompt_sha256"] != offline_follow["answer_prompt_sha256"]
+    live_answer = next(row for row in arm["cases"] if row["id"] == "fact-01")
+    offline_answer = next(row for row in control["cases"] if row["id"] == "fact-01")
+    assert live_answer["answer_prompt_sha256"] == offline_answer["answer_prompt_sha256"]
+    assert live_answer["ranked"] == offline_answer["ranked"]
+
+
+def test_a_different_retrieval_frame_still_fails_the_paired_control(tmp_path, monkeypatch):
+    from tests.evals.hosted_generation import SyntheticBoundary
+    from tests.evals.m09v import evaluate_arm as historical_arm
+
+    corpus, boundary = subset_corpus(), ProductionBoundary()
+    _, retired = run(historical_arm(corpus, SyntheticBoundary()))
+    production, production_traces = run(evaluate_arm(corpus, boundary, store="offline"))
+    (arm, _), sent = live_pair(corpus, boundary, retired, production_traces,
+                               production["isolation_probes"], tmp_path, monkeypatch)
+    assert not arm["complete"], "a gate-off retrieval frame must never pass as the production runtime"
+    assert not sent, "a rejected pair must fail before it spends a request"

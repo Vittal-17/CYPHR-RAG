@@ -96,7 +96,7 @@ def verified_control(control, replay, corpus):
     return required_evidence(control, corpus)
 
 
-async def run_locked(out, live, campaign, store):
+async def run_locked(out, live, campaign, store, arms=ARMS):
     artifacts = verify_artifacts()
     if live:
         require(None not in artifacts.values(), "Restore the original patch exports before resuming")
@@ -115,12 +115,12 @@ async def run_locked(out, live, campaign, store):
     reserved = reservation(traces)
     no_dispatch = {row["id"]: {"state": row["state"], "abstention_reason": row["abstention_reason"]}
                    for row in control["cases"] if not row["dispatched"]}
-    authorized = ARMS * reserved["requests"] <= AUTHORIZED_REQUESTS and \
-        ARMS * reserved["reserved_tokens"] <= AUTHORIZED_RESERVED_TOKENS
-    caps = campaign_limits(reserved, ARMS)
+    authorized = arms * reserved["requests"] <= AUTHORIZED_REQUESTS and \
+        arms * reserved["reserved_tokens"] <= AUTHORIZED_RESERVED_TOKENS
+    caps = campaign_limits(reserved, arms)
     if live:
-        require(authorized, f"Exact reservation {ARMS * reserved['requests']} requests / "
-                            f"{ARMS * reserved['reserved_tokens']} tokens exceeds the authorized bound "
+        require(authorized, f"Exact reservation {arms * reserved['requests']} requests / "
+                            f"{arms * reserved['reserved_tokens']} tokens exceeds the authorized bound "
                             f"{AUTHORIZED_REQUESTS} / {AUTHORIZED_RESERVED_TOKENS}")
         require(caps["max_requests"] <= MAX_REQUESTS and caps["max_tokens"] <= MAX_TOKENS,
                 "Exact reservation exceeds the frozen campaign caps")
@@ -140,9 +140,10 @@ async def run_locked(out, live, campaign, store):
         "frozen_sha256": artifacts,
         "source_sha256": provenance["source_sha256"], "commit": provenance["commit"], "engine": control["engine"],
         "isolation_probes": control["isolation_probes"], "case_order": dispatch,
-        "cases": {case_id: {"prompt_sha256": digest(traces[case_id].payload),
-                            "reserved_tokens": payload_reservation(traces[case_id].payload),
-                            "requests": 1}
+        "cases": {case_id: ({"derived": True, "requests": 1} if getattr(traces[case_id], "condensation_payloads", None)
+                            else {"prompt_sha256": digest(traces[case_id].payload),
+                                  "reserved_tokens": payload_reservation(traces[case_id].payload),
+                                  "requests": 1})
                   for case_id in dispatch},
     }
     base = {
@@ -150,9 +151,9 @@ async def run_locked(out, live, campaign, store):
         "dataset": binding["dataset"], "runtime": identity,
         "answer_instructions_sha256": identity["answer_instructions_sha256"],
         "protocol": binding["protocol"],
-        "reservation": {"requests": reserved["requests"] * ARMS, "reserved_tokens": reserved["reserved_tokens"] * ARMS,
+        "reservation": {"requests": reserved["requests"] * arms, "reserved_tokens": reserved["reserved_tokens"] * arms,
                         "per_case": reserved["per_case"], "dispatched_cases": dispatch,
-                        "no_dispatch": no_dispatch,
+                        "no_dispatch": no_dispatch, "arms": arms,
                         "authorization": {"max_requests": AUTHORIZED_REQUESTS,
                                           "max_tokens": AUTHORIZED_RESERVED_TOKENS,
                                           "within_authorization": authorized}},
@@ -177,7 +178,7 @@ async def run_locked(out, live, campaign, store):
         async with hosted_http() as http:
             hosted = HostedCompletion(http, boundary, checkpoint.budget(), checkpoint)
             deadline = asyncio.get_running_loop().time() + RUN_DEADLINE_SECONDS
-            while checkpoint.runs[1]["isolation_probes"] is None:
+            while checkpoint.runs[arms - 1]["isolation_probes"] is None:
                 number = checkpoint.run_number
                 arm, _ = await production_arm(corpus, boundary, hosted=hosted, controls=traces, store=store,
                                               deadline=deadline, journal=checkpoint)
@@ -227,7 +228,7 @@ def current_scorecard(base, corpus, checkpoint, stop, probes):
     }
 
 
-async def run(out, *, live=False, campaign=None, store="offline"):
+async def run(out, *, live=False, campaign=None, store="offline", arms=ARMS):
     require(os.environ.get("PYTHON_DOTENV_DISABLED") == "1", "Disable dotenv before running M-09V")
     campaign = campaign or campaign_id("m09v-current")
     existed = out.exists()
@@ -235,7 +236,7 @@ async def run(out, *, live=False, campaign=None, store="offline"):
             "Output directory already exists without a resumable checkpoint")
     out.mkdir(parents=True, exist_ok=existed)
     with checkpoint_lock(out):
-        return await run_locked(out, live, campaign, store)
+        return await run_locked(out, live, campaign, store, arms)
 
 
 def main():
@@ -246,10 +247,12 @@ def main():
     parser.add_argument("--store", choices=("offline", "atlas"), default="offline",
                         help="Retrieval store; offline is the deterministic fixture, atlas is Atlas Local.")
     parser.add_argument("--live", action="store_true", help="Allow the single FreeLLM HTTPS endpoint.")
+    parser.add_argument("--arms", type=int, choices=(1, 2), default=ARMS,
+                        help="Independent production passes; the reservation and the authorization scale with it.")
     args = parser.parse_args()
     campaign = args.campaign or campaign_id("m09v-current")
     out = args.out or RUNS / campaign
-    raise SystemExit(asyncio.run(run(out, live=args.live, campaign=campaign, store=args.store)))
+    raise SystemExit(asyncio.run(run(out, live=args.live, campaign=campaign, store=args.store, arms=args.arms)))
 
 
 if __name__ == "__main__":
