@@ -254,7 +254,12 @@ def comparison_sources(rows, topics, filenames, *, costs=None, budget=None):
     for index, row in enumerate(rows):
         if costs is not None and costs[index] > budget:
             continue
-        if len(topical_words(row["text"]) & stems) >= 2:
+        # The unnamed path needs the same discipline as comparison_covers: a file's
+        # name words are not a position, so a passage matching only what its own
+        # filename already announces cannot stand in for the compared topic.
+        named = topical_words(row.get("filename") or "") & stems
+        hits = topical_words(row["text"]) & stems
+        if len(hits) >= 2 and (not (stems - named) or bool(hits - named)):
             source = row["filename"] if filenames else row.get("doc_id")
             if source is not None:
                 sources.setdefault(source, index)
@@ -290,9 +295,13 @@ def comparison_answer(answer, query, filenames, *, rows=None, topics=None):
         len(filenames) > 1 and comparison
         and not set(filenames).issubset(citation.filename for citation in answer.citations)
     )
-    needs_distinct = SOURCE_COMPARISON.search(query) and len(filenames) != 1 and len({
-        citation.doc_id for citation in answer.citations
-    }) < 2
+    # Two distinct topical positions in the pack is itself a request for two
+    # attributed positions: an answer that cites only one of them is incomplete
+    # even when the turn never spells out "both sources".
+    distinct = len({citation.doc_id for citation in answer.citations}) >= 2
+    needs_distinct = len(filenames) != 1 and not distinct and (
+        bool(SOURCE_COMPARISON.search(query)) or len(comparison_sources(rows or (), topics or set(), filenames)) >= 2
+    )
     # A citation from a named file does not by itself supply that file's
     # requested position: the passage must also carry the compared topic.
     named_rows = [row for row in rows or () if isinstance(row.get("filename"), str)]

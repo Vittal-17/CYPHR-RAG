@@ -337,3 +337,39 @@ def test_comparison_without_named_files_is_unaffected_by_the_position_rule():
         rows=rows, topics=comparison_topics(COMPARISON_QUESTION, COMPARISON_FILES),
     )
     assert result.state == "answer"
+
+
+def single_side_answer():
+    return ChatAnswer(
+        "The field handbook caps the west gangway at 34 knots. [C1]", "answer",
+        (Citation("C1", "policy", "policy-2", "Field Handbook.pdf", 1, 1, "The west gangway limit."),),
+    )
+
+
+def test_unnamed_comparison_with_two_positions_requires_both_attributions():
+    rows = comparison_rows("The storm muster point at Tern Station is the northern buoy.")
+    topics = comparison_topics(COMPARISON_QUESTION, [])
+    assert comparison_sources(rows, topics, []) == {"policy": 0, "station": 1}
+    result = comparison_answer(single_side_answer(), COMPARISON_QUESTION, [], rows=rows, topics=topics)
+    assert result.state == "partial_answer" and result.response.endswith(PARTIAL_NOTICE)
+
+
+def test_unnamed_comparison_with_one_position_does_not_force_a_second_attribution():
+    rows = comparison_rows("")[:1]
+    topics = comparison_topics(COMPARISON_QUESTION, [])
+    assert comparison_sources(rows, topics, []) == {"policy": 0}
+    result = comparison_answer(single_side_answer(), COMPARISON_QUESTION, [], rows=rows, topics=topics)
+    assert result.state == "answer" and not result.response.endswith(PARTIAL_NOTICE)
+
+
+def test_self_naming_passage_is_not_a_comparison_position():
+    rows = comparison_rows("Tern Station is a floating research platform in Alder Bay.")
+    assert comparison_sources(rows, comparison_topics(COMPARISON_QUESTION, COMPARISON_FILES), []) == {"policy": 0}
+
+
+def test_inflected_west_gangway_passage_remains_a_comparison_position():
+    rows = comparison_rows("The western gangway closes when gusts exceed 38 knots.")
+    topics = comparison_topics(
+        "Is there conflicting guidance about the west gangway wind-speed threshold? Give both limits with attribution.", [],
+    )
+    assert comparison_sources(rows, topics, []) == {"policy": 0, "station": 1}
