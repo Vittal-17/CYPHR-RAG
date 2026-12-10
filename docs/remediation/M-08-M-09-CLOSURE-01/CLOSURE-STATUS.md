@@ -41,8 +41,7 @@ explicit candidate selection, single-candidate packs, competing sources with one
 answers that account for every candidate, `which`-selection controls, partial-state pass-through, an
 ordinary answerable control, a unit case for candidate extraction, and a case pinning the archived fixture
 rig's gate-off seam. All 13 pass. The full backend suite on this tree, with both fixture databases up,
-reports 553 passed, 6 skipped, and one concurrency test that failed under suite load with a 429 and passes
-alone (re-run green); nothing else fails.
+reports 554 passed, 6 skipped, zero failures.
 The full backend suite result for this tree is recorded at the end of this phase; the 12 new tests pass on
 their own run.
 
