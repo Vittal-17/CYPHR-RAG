@@ -178,6 +178,11 @@ class Trace:
 
 
 class TracedRetrieval(RetrievalService):
+    # The archived fixture protocol reproduces historical generation behaviour
+    # for the binding comparator. The clarification gate is a current-runtime
+    # generation policy; the production adapter opts in explicitly.
+    _entity_clarification = False
+
     async def retrieve_candidates(self, provider, query, filters, scope, limit, num_candidates, **options):
         if options.get("recover_named", True):
             restriction = filters.get("filename", {})

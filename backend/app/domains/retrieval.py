@@ -286,6 +286,56 @@ def comparison_covers(rows, topics, filenames):
     return covered
 
 
+# An unqualified request must not receive a definitive answer while the evidence
+# pack itself names several distinct candidates for the requested noun, such as
+# "cold cabinet" and "dry cabinet" for "the cabinet". The check is lexical and
+# bound to the pack: it never invents entities, it stands aside when the wording
+# selects a candidate, and it keeps an answer that accounts for all of them.
+ENTITY_MODIFIER = re.compile(r"[^\W_]{3,}")
+WHICH = re.compile(r"\bwhich\b")
+ENTITY_FRAMING = frozenset("""
+a about after all an and any are as at be been before being between both but by can
+could did do does during each every few for from had has have how i if in into is it
+its many may me might more most must my no not of on or other our same several should
+so some such than that the their them then there these they this those to too under up
+us various was we were what when where which who whom whose why will with would you your
+""".split())
+ENTITY_NONQUALIFIERS = frozenset("""
+certain different entire first general last main new next old only particular previous
+second single small large
+""".split())
+
+
+def entity_candidates(question, passages):
+    """Named '<modifier> <noun>' candidates for the question's nouns in the pack."""
+    nouns = {word for word in ENTITY_MODIFIER.findall(normalized(question)) if word not in ENTITY_FRAMING}
+    text = " ".join(normalized(passage) for passage in passages)
+    best = set()
+    for noun in nouns:
+        modifiers = set()
+        for match in re.finditer(rf"([^\W_]+)\s+{re.escape(noun)}\b", text):
+            modifier = match.group(1)
+            if (modifier != noun and modifier not in ENTITY_FRAMING
+                    and modifier not in ENTITY_NONQUALIFIERS):
+                modifiers.add(modifier)
+        if len(modifiers) >= 2 and len(modifiers) > len({phrase.split()[0] for phrase in best}):
+            best = {f"{modifier} {noun}" for modifier in modifiers}
+    return best
+
+
+def entity_clarification(answer, question, evidence):
+    """Ask which candidate is meant when the pack holds two the answer picks between."""
+    if answer.state != "answer" or WHICH.search(normalized(question)):
+        return answer
+    candidates = entity_candidates(question, [entry.text for entry in evidence.values()])
+    if any(candidate in normalized(question) for candidate in candidates):
+        return answer
+    claims = normalized(" ".join(claim.text for claim in answer.claims))
+    if all(candidate in claims for candidate in candidates):
+        return answer
+    return ChatAnswer(CLARIFICATION, "clarify")
+
+
 def comparison_answer(answer, query, filenames, *, rows=None, topics=None):
     if answer.state != "answer":
         return answer
@@ -409,6 +459,7 @@ def scope_filter(provider, scope):
 
 class RetrievalService:
     _comparison_coverage = True
+    _entity_clarification = True
 
     def __init__(
         self, mongo: MongoStore, embeddings: EmbeddingClients, llm: ProviderClients, *,
@@ -766,9 +817,11 @@ class RetrievalService:
                 temperature=0.2, max_completion_tokens=MAX_COMPLETION_TOKENS,
             )
         result = validate_completion(response, evidence)
-        return comparison_answer(
-            result, query, current_filenames or filenames, rows=results, topics=topics,
-        ) if self._comparison_coverage else result
+        if not self._comparison_coverage:
+            return result
+        if self._entity_clarification:
+            result = entity_clarification(result, query, evidence)
+        return comparison_answer(result, query, current_filenames or filenames, rows=results, topics=topics)
 
     async def generate_auto_title(self, query: str) -> str:
         """Generates a short punchy title based on the first query."""

@@ -35,6 +35,7 @@ class ProductionRetrieval(TracedRetrieval):
     """The default retrieval service: the comparison coverage gate stays on."""
 
     _comparison_coverage = True
+    _entity_clarification = True
 
 
 class ProductionBoundary(SyntheticBoundary):
@@ -112,6 +113,8 @@ class ProductionTrace(ControlTrace):
 def runtime_identity():
     """What pins this diagnostic to the production runtime."""
     require(ProductionRetrieval._comparison_coverage is True, "The production comparison gate is disabled")
+    require(ProductionRetrieval._entity_clarification is True,
+            "The production entity clarification gate is disabled")
     require(ProductionTrace.instructions is ANSWER_INSTRUCTIONS_V2
             and ProductionBoundary.instructions is ANSWER_INSTRUCTIONS_V2, "The production prompt is not selected")
     return {"retrieval": RUNTIME, "comparison_coverage": True, "answer_prompt": ANSWER_PROMPT,
