@@ -38,9 +38,12 @@ def row(chunk_id, text, filename="field.pdf", score=0.9, **extra):
     ("Is the reading room open to night staff?", []),
     ("Summarise the reading room", ["reading room.pdf"]),
     ("What does the reading room file say?", ["reading room.pdf"]),
+    # A filename-shaped stem is its own reference, with or without intent verbs.
+    ("Look at vittal_jg_resume please", ["Vittal_JG_Resume.pdf"]),
 ])
 def test_filename_boundaries_and_multiple_matches(query, expected):
-    names = ["test.pdf", "bio.pdf", "Café.pdf", "staff_guide.pdf", "field_guide.pdf", "reading room.pdf"]
+    names = ["test.pdf", "bio.pdf", "Café.pdf", "staff_guide.pdf", "field_guide.pdf", "reading room.pdf",
+             "Vittal_JG_Resume.pdf"]
     assert match_target_documents(query, names) == expected
 
 

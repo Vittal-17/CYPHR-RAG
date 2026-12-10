@@ -146,27 +146,35 @@ authorisation before it can run:
 ## 6. Legacy security-test environment restoration
 
 `backend/verify_security.py` is a legacy unittest module (178 tests) that builds the real application via
-`tests/app_support.make_test_app()`. At `cdde234` it reports 18 failures and 73 errors, identical at
-`ffab889`; this phase did not change or skip any of them. The causes are environmental, in three groups:
+`tests/app_support.make_test_app()`. At `cdde234` it reported 18 failures and 73 errors, all environmental:
+the suite builds a real embedding provider with no credential, `Settings.from_env()` had no reachable
+MongoDB, `PROVIDER_PRIVACY_APPROVALS` was empty, and the OAuth tests never reached the handler.
 
-- **67 embedding errors:** the suite builds a real `JinaEmbeddingProvider` and no Jina credential is set,
-  so every test that reaches ingestion or retrieval fails before asserting.
-- **13 HTTP 503s:** `Settings.from_env()` has no reachable MongoDB, so readiness stays closed.
-- **7 provider-privacy failures:** `PROVIDER_PRIVACY_APPROVALS` is empty, so provider calls raise
-  `ProviderPolicyError`.
+The environment was restored with variable names only; no credential value is recorded here:
 
-Restoration steps (no test file changes):
+- `MONGODB_URI` → the existing fixture `cyphr-m09p-mongo` at 127.0.0.1:27028, with a `MONGODB_DB_NAME`
+  distinct from the modular suite's, and `PYTHON_DOTENV_DISABLED=1` from `backend/`.
+- `JWT_SECRET_KEY`, `PROVIDER_PRIVACY_APPROVALS=gemini,groq,jina`, `LLM_GROQ_ENABLED`/`LLM_GEMINI_ENABLED`
+  and non-credential placeholders for the three provider key variables, so the suite's mocked transports
+  resolve providers without any hosted call.
+- Non-credential `GITHUB_CLIENT_ID`/`GITHUB_CLIENT_SECRET` and `FRONTEND_URL`, so the OAuth redirect tests
+  reach the handler instead of the "server misconfigured" branch.
 
-1. Start the existing fixture container (`cyphr-m09p-mongo`, 127.0.0.1:27028) and confirm
-   `ttlMonitorSleepSecs` is 1; it is the same fixture the modular suite uses, and only one backend suite
-   may run against it at a time.
-2. Export `MONGODB_URI='mongodb://127.0.0.1:27028/?directConnection=true'` and run with
-   `PYTHON_DOTENV_DISABLED=1` from `backend/`.
-3. Set `PROVIDER_PRIVACY_APPROVALS` to the providers the suite exercises (the synthetic fixture id used by
-   the modular privacy tests is the minimal set; the exact list is in `tests/test_m02b_provider_privacy.py`).
-4. Provide the embedding provider the suite expects, or point it at the existing synthetic embedding
-   configuration used by the modular tests; no new test seam is added.
-5. Re-run `python verify_security.py` and record the counts; treat any remaining failures as product or
-   historical-test defects, not environment, only after the three groups above are gone.
+With that environment the suite reports **178 tests, OK, exit 0**.
 
-This plan preserves all existing tests and changes no assertion.
+Two failures survived the environment, and each was diagnosed before it was touched:
+
+- `test_github_oauth_success_uses_hash_fragment_and_evicts_cookie` — environment only; it passes once the
+  GitHub client variables are set.
+- `test_enterprise_rag_smart_document_routing_and_affinity` — a genuine product regression from the
+  D-11/Q35 correction (`228d97a`). `match_target_document("Look at vittal_jg_resume please",
+  ["Vittal_JG_Resume.pdf"])` returned `None` here and the filename on the pre-D-11 tree, because the
+  corrected rule binds a bare stem only in turns with file intent: `FILE_INTENT` has no "look at" and
+  `identifier_tokens` requires a digit, so an underscored filename-shaped stem lost its binding. The
+  correction is minimal and generalizable — a stem containing `_` is a file reference on its own, since a
+  content question does not type the underscored form. Phrase-shaped stems such as `reading room` still
+  require file intent, so the D-11 control set is unchanged; the case is added to
+  `tests/test_m08_retrieval.py`. The frozen comparator is unaffected: v2 stays at 11 frozen failures and
+  v1 at 127, with recall@6 and MRR identical.
+
+No assertion was changed, no test was skipped or deleted, and no historical evidence was re-sealed.

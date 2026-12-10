@@ -115,7 +115,12 @@ def match_target_documents(query: str, all_filenames: list[str]) -> list[str]:
             name for name, stem in stems.items() if len(stem) >= 3 and re.search(document_stem_pattern(stem, explicit=True), remaining)
         ]
     else:
-        matches = direct
+        # A filename-shaped stem is a file reference on its own: typing the
+        # underscored form is not a phrase a content question would contain.
+        matches = direct + [
+            name for name, stem in stems.items()
+            if len(stem) >= 3 and "_" in stem and re.search(document_pattern(stem), remaining)
+        ]
     if matches:
         return matches
 
